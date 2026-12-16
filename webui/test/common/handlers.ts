@@ -89,6 +89,7 @@ export const createHandlers = (data: MockData): Handlers => {
       const tag = data.getTag(params.id);
       return tag ? { json: tag } : notFound;
     },
+    searchPerson: () => ({ json: [] }),
     getSearchSuggestions: () => ({ json: [] }),
 
     updatePeople: ({ body }) => ({ json: data.updatePeople(body.people) }),

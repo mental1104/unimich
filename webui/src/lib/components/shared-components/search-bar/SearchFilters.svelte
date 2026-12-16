@@ -4,11 +4,13 @@
   import SearchPresetModal from '#lib/modals/SearchPresetModal.svelte';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
+  import type { Match } from '#lib/queries/quick-search.ts';
   import { Button, Icon, modalManager } from '@immich/ui';
   import { mdiChevronDown, mdiChevronRight, mdiClose, mdiMagnify, mdiTune } from '@mdi/js';
   import { tick } from 'svelte';
   import { t } from 'svelte-i18n';
   import PixelSizeEditor from './PixelSizeEditor.svelte';
+  import QuickSearch from './QuickSearch.svelte';
   import SearchButton from './SearchButton.svelte';
   import SearchExifSection from './SearchExifSection.svelte';
   import SearchHistorySection from './SearchHistorySection.svelte';
@@ -46,6 +48,7 @@
   }: Props = $props();
 
   const config = createPreloadedQuery(getUserConfigQuery);
+  let quickSearch = $state<ReturnType<typeof QuickSearch>>();
   let searchHistory = $state<SearchHistorySection>();
   let searchExifSection = $state<ReturnType<typeof SearchExifSection>>();
   let editorElement = $state<HTMLElement>();
@@ -107,14 +110,45 @@
     onKeepOpen();
     void modalManager.show(SearchPresetModal, {});
   }
+  function choose({ field, value }: Match) {
+    if (!commitPendingCondition()) return;
+    searchManager.applyPreset({});
+    const filter = searchManager.filter;
+    filter.query = '';
+    switch (field) {
+      case 'person': {
+        filter.personIds.add(value);
+        break;
+      }
+      case 'country':
+      case 'state':
+      case 'city': {
+        filter.location = { [field]: value };
+        delete filter.geo;
+        break;
+      }
+      case 'make':
+      case 'model': {
+        filter.camera = { [field]: value };
+        delete filter.deviceModels;
+        break;
+      }
+      case 'lensModel': {
+        filter.camera.lensModel = value;
+        break;
+      }
+    }
+    onSearch();
+  }
   export function moveSelection(increment: 1 | -1) {
-    searchHistory?.moveSelection(increment);
+    if (!quickSearch?.moveSelection(increment)) searchHistory?.moveSelection(increment);
   }
   export function clearSelection() {
+    quickSearch?.clearSelection();
     searchHistory?.clearSelection();
   }
   export function selectActiveOption() {
-    searchHistory?.selectActiveOption();
+    if (!quickSearch?.selectActiveOption()) searchHistory?.selectActiveOption();
   }
 </script>
 
@@ -127,6 +161,7 @@
     data-testid="search-filter-panel"
   >
     <div class="min-h-0 overflow-y-auto overscroll-contain" data-testid="search-filter-scroll">
+      <QuickSearch bind:this={quickSearch} onChoose={choose} {onActiveSelectionChange} />
       <div class="border-b border-light-200 px-4 py-3 sm:px-5 dark:border-dark-600">
         <SearchTextSection />
       </div>
