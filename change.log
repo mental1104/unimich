@@ -1,3 +1,7 @@
+2026-12-17 | 独立视频目录修正部署与验收
+- 基于 dev 6c7c2119a，官方基线仍为 Immich v3.4.2，未同步上游。生产源码以 category-sync-1217-r1 的隔离快照复现运行二进制 SHA-256，再仅叠加独立视频目录修正；原 API、客户端协议和数据库结构未变，保留已有 Fork 功能。
+- Mac mini 构建 linux/amd64 API，NAS 更新为 unimich-api:video-correction-1217-r2；镜像配置摘要、运行二进制、健康、匿名鉴权与 Web 入口核对通过。21 个独立视频迁移并通过目标相簿规则确认；原片 SHA-256 全部一致。目录监视后 21 条内容索引曾标记 changed，已通过既有逐资产稳定读取及 RecordInventory 重新核验并确认 ready。3 个超过 64 MiB 的原片被现有文件大小限制拒绝，未移动。未验证官方客户端和并发负载。异常时按 NAS video-correction-1217-r1/previous.yml 回退 API；文件与相簿规则须单独按事务记录恢复。
+
 2026-12-17 | 相簿分区顺序按账号同步，Mac 素材中心保留空分区
 - 源自 dev acd487f3e，沿用 Immich v3.4.2，未同步上游。Web 相册页及 browse-snapshot 只同步 albums.categoryOrder，旧浏览器仅初始化缺失偏好。Go browse_snapshot 校验账号权限和 UUID 序列，album_categories 仅对可见分区排序，未排序项留在末尾。沿用 Fork 偏好表和分区接口，未改官方协议、SDK、表结构或原片。
 - editor-bridge selection/directory、macOS Browse、Picker 及 README 保留 0 本分区，区分已有分组和空目录，默认分区置顶，智能相簿仍不导入。Mac mini 检查、签名安装、实机刷新全部八区及空提示通过。Web build、ESLint、tsc 和 Chromium Vitest 三项通过。HTTP 测试通过，存储依赖 Linux，改用隔离 Linux PostgreSQL 17 运行快照与分区排序两项通过。
@@ -10,7 +14,7 @@
 
 2026-12-17 | 独立视频安全调整目录
 - 基于 dev acd487f3e，沿用 Immich v3.4.2 基线，未同步上游。pending_correction.go 将已有可恢复目录迁移扩展至已确认日期的独立外部视频，要求目标规则显式限定视频，保留摘要、索引、事务日志、共享规则及关联文件校验。已有照片行为、API 请求结构和数据库结构不变。
-- Mac mini 交叉编译 Linux amd64 测试程序，在隔离 PostgreSQL 17 测试库验证视频迁移及摘要、索引保留，并拒绝 sidecar、Live Photo、未确认或运行中日期任务和未完成回执；既有照片与跨挂载测试通过。未验证生产视频迁移、官方客户端或并发负载。若需回退则恢复本次提交并部署旧 API；已迁移文件须使用迁移机制另行处理，不能仅靠回退镜像恢复。
+- Mac mini 交叉编译 Linux amd64 测试程序，在隔离 PostgreSQL 17 测试库验证视频迁移及摘要、索引保留，并拒绝 sidecar、Live Photo、未确认或运行中日期任务和未完成回执；既有照片与跨挂载测试通过。该阶段未验证生产视频迁移、官方客户端或并发负载。若需回退则恢复本次提交并部署旧 API；已迁移文件须使用迁移机制另行处理，不能仅靠回退镜像恢复。
 
 2026-12-17 | Mac 素材中心按个人分区浏览相簿
 - 基于 dev 70dd42211，沿用官方 v3.4.2，未同步上游。保留 Fork editor-bridge，selection/directory.go 和 picker.go 在本机只读组合 albums 与 fork/album-categories，macos/Browse、Picker 先显示有内容的分区，大分区按已有分组展开，跨区检索并保留手选。网页本地排序不跨端同步。无 NAS 服务端 API、数据库或官方客户端改动。
