@@ -72,6 +72,7 @@ test('people graph keeps me centered and separates group suggestions from links'
   await page.locator('[data-node="' + b + '"]').click();
   await expect(page.locator('aside .tile')).toHaveCount(1);
   await expect(page.locator('.detail')).toHaveCount(0);
+  await expect(page.locator('aside [data-connection]')).toContainText('people_graph.connect');
   await analysis();
   await expect(page.locator('.detail')).toContainText('Family');
   await page.getByText('people_graph.connect').click();
@@ -558,13 +559,22 @@ test('people graph keeps both legs of shared connections beyond the first ring a
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
   const [me, a, b, c, d, e] = people.map((p) => p.id);
   const rejected = [a, d].sort().join(':');
-  await page.route('**/api/fork/browse-preferences/people-graph?*', (r) =>
-    r.fulfill({ json: { self: me, [rejected]: 'rejected' } }),
-  );
+  const writes: Record<string, string>[] = [];
+  const relations: Record<string, string> = { self: me, [rejected]: 'rejected' };
+  await page.route('**/api/fork/browse-preferences/people-graph?*', (r) => {
+    if (r.request().method() === 'PATCH') {
+      const patch = r.request().postDataJSON();
+      writes.push(patch);
+      Object.assign(relations, patch);
+      return r.fulfill({ status: 204 });
+    }
+    return r.fulfill({ json: relations });
+  });
   await page.route('**/api/fork/browse-preferences/people-headings?*', (r) => r.fulfill({ json: {} }));
   await page.route('**/api/fork/people/graph', (r) =>
     r.fulfill({
       json: [
+        [a, b],
         [me, d],
         [me, a],
         [me, b],
@@ -586,6 +596,24 @@ test('people graph keeps both legs of shared connections beyond the first ring a
   await node(b).click();
   await expect(page.locator('[data-picked]')).toHaveCount(2);
   await expect(node(c)).toHaveClass(/shared/);
+  const ab = [a, b].sort().join(':');
+  const row = (key: string) => page.locator('[data-connection="' + key + '"]');
+  const direct = page.locator('line[data-direct]');
+  await expect(direct).toHaveAttribute('aria-pressed', 'false');
+  // 两人分居圆心两侧，连线正中会被“我”的头像挡住，点击靠近端点的一段。
+  const point = await direct.evaluate((el: SVGLineElement) => {
+    const p = el.getPointAtLength(el.getTotalLength() * 0.2).matrixTransform(el.getScreenCTM()!);
+    return { x: p.x, y: p.y };
+  });
+  await page.mouse.click(point.x, point.y);
+  await expect(direct).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-edge="' + ab + '"]')).not.toHaveAttribute('stroke-dasharray', /.+/);
+  await expect(page.locator('[data-picked]')).toHaveCount(2);
+  expect(writes).toEqual([{ [ab]: 'confirmed' }]);
+  await expect(row(ab)).toContainText('people_graph.confirmed');
+  await direct.press('Enter');
+  await expect(direct).toHaveAttribute('aria-pressed', 'false');
+  await expect(row(ab)).toContainText('people_graph.connect');
   await expect(page.locator('[data-edge][data-shared]')).toHaveCount(4);
   await expect(node(d)).toHaveCSS('filter', 'blur(2px)');
   await expect(node(c)).toHaveCSS('filter', 'none');
@@ -608,6 +636,18 @@ test('people graph keeps both legs of shared connections beyond the first ring a
   await node(e).click();
   await expect(page.locator('aside .leg .tile')).toHaveCount(2);
   await expect(page.locator('aside .leg .tile img')).toHaveCount(4);
+  const ae = [a, e].sort().join(':');
+  const be = [b, e].sort().join(':');
+  await expect(row(ab)).toHaveCount(0);
+  await page.getByText('people_graph.confirm_both').click();
+  const solid = page.locator('[data-shared]:not([stroke-dasharray])');
+  await expect(solid).toHaveCount(2);
+  expect(writes.at(-1)).toEqual({ [ae]: 'confirmed', [be]: 'confirmed' });
+  await row(ae).getByText('undo').click();
+  await expect(solid).toHaveCount(1);
+  await expect(row(be)).toContainText('people_graph.confirmed');
+  await row(ae).getByText('people_graph.connect').click();
+  await expect(solid).toHaveCount(2);
   await expect(page.locator('[data-edge][data-shared]')).toHaveCount(2);
   await page.locator('aside .empty button').click();
   await node(a).click();

@@ -828,6 +828,7 @@ test('grouped directory keeps headings together and pages only ungrouped portrai
 
 test('people graph keeps face rings on visible faces in photo details and fades them out', async ({
   page,
+  context,
   api,
   data,
   app,
@@ -835,7 +836,7 @@ test('people graph keeps face rings on visible faces in photo details and fades 
   const person = factory.person({ name: 'Ari' });
   const other = factory.person({ name: 'Bo' });
   const hidden = factory.person({ isHidden: true });
-  await page.route('**/api/fork/scene-stacks/query', (r) => r.fulfill({ json: { groups: [] } }));
+  await context.route('**/api/fork/scene-stacks/query', (r) => r.fulfill({ json: { groups: [] } }));
   const ignored = factory.person({ name: 'Cal' });
   const photo = factory.asset({ ownerId: data.user.id });
   data.addPeople([person, other]).addAssets(photo);

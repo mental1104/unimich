@@ -1,3 +1,7 @@
+2026-12-17 | Web 人物图谱点选连线确认关系
+- 基于 dev 92bc17c2c，沿用官方 v3.4.2，未同步上游。Fork people/graph 的 +page.svelte、graph.ts、Evidence.svelte 和三语文案突出所选两人已有连线，点虚线确认、点实线撤销，其他连线仍查看证据。右侧显示双方和状态，可单独或同时确认第三人与前两人的两条关联。沿用账号偏好 PATCH，失败不改界面状态，未改接口、数据库、SDK、DAG 和原生客户端。保留本机工作室发布范围。
+- Mac mini Web 构建、ESLint、tsc 和 Svelte 检查通过。修复右栏空间不足时撤销被遮挡、交叉连线点击测试及照片详情模拟请求生命周期。Chrome for Testing 156 模拟数据 55 项通过，中文交互验证点线、刷新、批量确认和单独撤销。NAS Web 入口 db2d2a0d 摘要、备份、健康及匿名鉴权通过，线上页面模拟接口 9 项通过。未写真实账号关系，Safari 和原生端未验证。复用 Web 构建目录，清理三份过渡压缩包约 100 MiB。异常用 web-confirm-links-20261217/previous.tar.gz 恢复静态入口并重启 API，已保存关系可单独撤销。
+
 2026-12-17 | Web 二级导航和人物列表默认分组
 - 基于 dev 6997bb335，沿用 Immich v3.4.2，未同步上游。app.css、GroupTab、PeopleTabs、Studies、相簿与人物路由统一分段导航和键盘焦点。人物图谱仍为首页，宽屏入口并入页头，窄屏独立一行。列表默认读取自定义小标题及排序，显式 peopleSort=recent 保留时间顺序，合并候选沿用列表选择。保留 Fork 分组分页和忽略管理，未改 API、数据库、SDK 或原生端。
 - Mac mini ESLint、Prettier、tsc、svelte-check 与 Vite 构建通过。Chrome for Testing 156 模拟数据检查中文浅深色 1440/360 宽布局。修正相簿重名按钮定位和人物排序预期，早轮个别拖动断言间歇失败，最终 111 项通过。NAS Web 入口 633fe800 文件摘要、服务健康及匿名鉴权通过，线上页面配模拟 API 复测 9 项通过。Safari、真实账号和原生客户端未验证。复用 Web 隔离构建及缓存，重建前已移除本轮失效压缩包约 33 MiB。若排序或导航异常，用 web-people-tabs-20261217/previous.tar.gz 恢复静态入口并重启 API。

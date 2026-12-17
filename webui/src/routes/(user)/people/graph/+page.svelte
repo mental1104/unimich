@@ -204,7 +204,16 @@
   let canvasHeight = $state(0);
   // 保持纵向 640 单位，横向按实际宽高比扩展，头像与连线共用同一坐标系。
   const aspect = $derived(canvasHeight && canvasWidth ? canvasWidth / canvasHeight : 1);
-  const chart = $derived(project(scene, selected, zoom, panX, panY, aspect, common.edges));
+  const direct = $derived(picked.length === 2 ? pairKey(picked[0], picked[1]) : '');
+  const directPair = $derived(prefs[direct] === 'rejected' ? undefined : graph.pairs.get(direct));
+  const chart = $derived(project(scene, selected, zoom, panX, panY, aspect, common.edges, directPair));
+  function activateEdge(edge: (typeof chart.edges)[number]) {
+    if (edge.key !== direct) {
+      inspect(edge.a, edge.b, edge.facts[0]);
+      return;
+    }
+    if (!saving) void save({ [edge.key]: edge.confirmed ? '' : 'confirmed' });
+  }
   function reset(scale = 1) {
     zoom = scale;
     panX = 0;
@@ -326,12 +335,20 @@
 
   const key = $derived(anchor && selected && anchor !== selected ? pairKey(anchor, selected) : '');
   const pair = $derived(graph.pairs.get(key));
+
+  // 三人模式只审阅第三人与前两人的两条边，不推断前两人也已获确认。
+  const legs = $derived(
+    picked.length === 3 && common.nodes.has(picked[2]) ? picked.slice(0, 2).map((id) => pairKey(id, picked[2])) : [],
+  );
   const person = $derived(people.get(selected));
   const hint = $derived(
     selected && (titles[selected] ?? '') === '' ? suggestion(graph.adjacent.get(selected) ?? [], titles) : undefined,
   );
   function name(id: string) {
     return (!hideNames && people.get(id)?.name) || '#' + id.slice(0, 6);
+  }
+  function relationName(id: string) {
+    return id === me ? $t('people_graph.me') : name(id);
   }
   const matches = $derived.by(() => {
     if (me && !searching) return [];
@@ -376,7 +393,7 @@
     };
   });
   async function retry() {
-    if (await save('self', me)) revision++;
+    if (await save({ self: me })) revision++;
   }
   async function load() {
     status = 'loading';
@@ -400,12 +417,13 @@
     void load();
     return () => clearTimeout(pendingClick);
   });
-  async function save(field: string, value: string) {
+  async function save(patch: Record<string, string>) {
+    if (saving) return false;
     saving = true;
     try {
-      await account.save({ [field]: value });
-      prefs = { ...prefs, [field]: value };
-      if (field === 'self') {
+      await account.save(patch);
+      prefs = { ...prefs, ...patch };
+      if ('self' in patch) {
         picked = [];
         home();
       }
@@ -449,6 +467,30 @@
   }
 </script>
 
+{#snippet connection(a: string, b: string)}
+  {const id = $derived(pairKey(a, b))}
+  <div class="connection" data-connection={id}>
+    <div class="ends">
+      {#each [a, b] as participant, i (participant)}
+        {const entry = $derived(people.get(participant))}
+        {const label = $derived(relationName(participant))}
+        {#if i}↔{/if}
+        {#if entry}<img src={getPeopleThumbnailUrl(entry)} alt="" />{/if}
+        <span title={label}>{label}</span>
+      {/each}
+    </div>
+    {#if prefs[id]}
+      <span class:green={prefs[id] === 'confirmed'} role="status"
+        >{prefs[id] === 'confirmed' ? $t('people_graph.confirmed') : $t('people_graph.rejected')}</span
+      >
+      <button type="button" class="link" disabled={saving} onclick={() => save({ [id]: '' })}>{$t('undo')}</button>
+    {:else}
+      <Button variant="outline" size="small" disabled={saving} onclick={() => save({ [id]: 'confirmed' })}
+        >{$t('people_graph.connect')}</Button
+      >
+    {/if}
+  </div>
+{/snippet}
 <OnEvents {onPersonUpdate} />
 {#snippet peopleHeader()}
   <span class="me-3 text-base font-semibold">{$t('people')}</span>
@@ -605,6 +647,11 @@
             {#if picked.length === 1}
               <span>{$t('people_graph.next_person')}</span>
             {:else if focusing}
+              {#if directPair && chart.edges.at(-1)?.key === direct}
+                <strong class:green={directPair.confirmed} aria-live="polite"
+                  >{directPair.confirmed ? $t('people_graph.edge_undo') : $t('people_graph.edge_confirm')}</strong
+                >
+              {/if}
               {#if picked.length === 2 && common.nodes.size > 0}<strong
                   >{common.nodes.size} {$t('people_graph.mutual')}</strong
                 >{/if}
@@ -654,6 +701,7 @@
                     stroke-dasharray="3 6"
                   />{/each}
               {/if}{#each chart.edges as e (e.key)}
+                {const actionable = $derived(e.key === direct)}
                 {const shared = $derived(common.edges.has(e.key))}
                 {const style = $derived(
                   e.confirmed
@@ -667,20 +715,28 @@
                 {const marker = $derived('url(#arrow' + (shared ? 4 : style) + ')')}
                 <line
                   class="hit"
+                  data-direct={actionable || undefined}
+                  aria-pressed={actionable ? e.confirmed : undefined}
+                  aria-disabled={(actionable && saving) || undefined}
                   role="button"
-                  aria-label={name(e.a) + ' — ' + name(e.b)}
+                  aria-label={name(e.a) +
+                    ' — ' +
+                    name(e.b) +
+                    (actionable ? ' · ' + (e.confirmed ? $t('undo') : $t('people_graph.connect')) : '')}
                   tabindex="0"
                   x1={e.x1}
                   y1={e.y1}
                   x2={e.x2}
                   y2={e.y2}
                   stroke="transparent"
-                  stroke-width={zoom < 0.5 ? 5 : 12}
-                  onclick={() => inspect(e.a, e.b, e.facts[0])}
+                  stroke-width={actionable ? 20 : zoom < 0.5 ? 5 : 12}
+                  onclick={(event) => {
+                    if (event.detail < 2) activateEdge(e);
+                  }}
                   onkeydown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault();
-                      inspect(e.a, e.b, e.facts[0]);
+                      if (!event.repeat) activateEdge(e);
                     }
                   }}
                 />
@@ -693,15 +749,25 @@
                   x2={e.x2}
                   y2={e.y2}
                   stroke={['#5485ca', '#8696aa', '#13977a', '#ab70de', '#e68719'][shared ? 4 : style]}
-                  stroke-width={shared
-                    ? 3.5
-                    : e.confirmed
-                      ? 3
-                      : zoom < 0.5
-                        ? 1.25
-                        : 1.5 + Math.min(1, Math.log2(1 + e.score) / 4)}
-                  stroke-dasharray={e.confirmed ? undefined : style === 3 ? '2 4' : zoom < 0.5 ? '4 3' : '6 4'}
-                  opacity={shared
+                  stroke-width={actionable
+                    ? 4
+                    : shared
+                      ? 3.5
+                      : e.confirmed
+                        ? 3
+                        : zoom < 0.5
+                          ? 1.25
+                          : 1.5 + Math.min(1, Math.log2(1 + e.score) / 4)}
+                  stroke-dasharray={e.confirmed
+                    ? undefined
+                    : actionable
+                      ? '8 4'
+                      : style === 3
+                        ? '2 4'
+                        : zoom < 0.5
+                          ? '4 3'
+                          : '6 4'}
+                  opacity={shared || e.key === direct
                     ? 1
                     : focusing
                       ? 0.11
@@ -812,7 +878,7 @@
                 onclick={inspected ? dismiss : clearSelection}>✕</button
               >
             </div>
-            {#if !me}<Button size="small" disabled={saving} onclick={() => save('self', selected)}
+            {#if !me}<Button size="small" disabled={saving} onclick={() => save({ self: selected })}
                 >{$t('people_graph.set')}</Button
               >{/if}
             {#if me && selected !== center}
@@ -826,6 +892,7 @@
                 >{$t('people_graph.analysis')}</button
               >
             </div>
+            {#if key}{@render connection(anchor, selected)}{/if}
             <div hidden={analysis} class="roll">
               {#key selected + ':' + anchor + ':' + (initial?.kind ?? '') + ':' + (initial?.from ?? '') + ':' + (pair?.facts.length ?? 0)}
                 <Album facts={pair?.facts ?? []} {initial} {name} id={selected} />
@@ -837,8 +904,6 @@
                     {$t('people_graph.suggest')} · {hint[0]} ({hint[1]})
                   </p>{/if}
                 {#if key}
-                  <div class="row">{name(anchor)} · {name(selected)}</div>
-
                   {#if pair?.facts.length}
                     <div class="summary">
                       {$t('people_graph.strength')}
@@ -870,41 +935,38 @@
                       {/each}
                     </div>{/if}
                   {#if !pair?.facts.length}<p>{$t('people_graph.none')}</p>{/if}
-                  <div class="row">
-                    {#if prefs[key]}
-                      <strong
-                        >{prefs[key] === 'confirmed'
-                          ? $t('people_graph.confirmed')
-                          : $t('people_graph.rejected')}</strong
-                      >
-                      <Button size="small" variant="outline" disabled={saving} onclick={() => save(key, '')}
-                        >{$t('undo')}</Button
-                      >
-                    {:else}
-                      <Button size="small" disabled={saving} onclick={() => save(key, 'confirmed')}
-                        >{$t('people_graph.connect')}</Button
-                      >
-                      {#if pair}<Button
-                          size="small"
-                          variant="outline"
-                          disabled={saving}
-                          onclick={() => save(key, 'rejected')}>{$t('people_graph.reject')}</Button
-                        >{/if}
-                    {/if}
-                  </div>
+                  {#if (prefs[key] ?? '') === '' && pair}
+                    <Button size="small" variant="outline" disabled={saving} onclick={() => save({ [key]: 'rejected' })}
+                      >{$t('people_graph.reject')}</Button
+                    >
+                  {/if}
                 {/if}
                 <div class="row">
                   {#if me}<button
                       type="button"
                       disabled={saving}
                       class="link"
-                      onclick={() => save('self', selected === me ? '' : selected)}
+                      onclick={() => save({ self: selected === me ? '' : selected })}
                       >{selected === me ? $t('people_graph.unset') : $t('people_graph.set')}</button
                     >{/if}
                 </div>
               </div>
             {/if}
           {:else if picking && picked.length > 0}
+            {#if direct}
+              {@render connection(picked[0], picked[1])}
+            {:else if legs.length === 2}
+              {@render connection(picked[0], picked[2])}
+              {@render connection(picked[1], picked[2])}
+              {#if legs.every((id) => (prefs[id] ?? '') === '')}
+                <Button
+                  size="small"
+                  disabled={saving}
+                  onclick={() => save({ [legs[0]]: 'confirmed', [legs[1]]: 'confirmed' })}
+                  >{$t('people_graph.confirm_both')}</Button
+                >
+              {/if}
+            {/if}
             {#key picked.join(':')}
               <Album
                 facts={[]}
@@ -920,7 +982,7 @@
                       {const link = $derived(graph.pairs.get(pairKey(other, picked[2])))}
                       {#if link}
                         <section class="leg">
-                          <strong>{name(other)} · {name(picked[2])}</strong>
+                          <strong>{relationName(other)} · {relationName(picked[2])}</strong>
                           <Album
                             facts={link.facts}
                             initial={link.facts.find((f) => f.kind === 'together') ?? link.facts[0]}
@@ -1288,6 +1350,9 @@
   .hit {
     cursor: pointer;
   }
+  .hit:focus:not(:focus-visible) {
+    outline: none;
+  }
   .hit:hover,
   .hit:focus {
     stroke: #5a97fc45;
@@ -1403,6 +1468,34 @@
     flex: 1;
     font-weight: 500;
     font-size: 13px;
+  }
+  .connection,
+  .ends {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .connection {
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #8994a338;
+    font-size: 13px;
+  }
+  .ends {
+    flex: 1 1 155px;
+    font-weight: 600;
+  }
+  .ends img {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+  }
+  .ends span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .leg {
     --photo-height: 20dvh;

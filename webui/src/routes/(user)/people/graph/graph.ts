@@ -282,6 +282,7 @@ export function project(
   y: number,
   aspect = 1,
   highlights?: Set<string>,
+  direct?: Pair,
 ) {
   const center = chart.anchor;
   const nodes = new Map<string, { id: string; x: number; y: number; r: number }>();
@@ -304,7 +305,9 @@ export function project(
   }
   const edges = [];
   const connected = new Set<string>();
-  for (const p of chart.links) {
+  // 选中两人时保留其已有连线，最后绘制，优先接收交叉点上的点击。
+  const links = direct ? [...chart.links.filter((link) => link.key !== direct.key), direct] : chart.links;
+  for (const p of links) {
     const a = nodes.get(p.a),
       b = nodes.get(p.b);
     if (!a || !b) continue;
@@ -315,6 +318,7 @@ export function project(
     // 已按确认状态和强度排序。除主干和选中关系外，每人补一条最强的可见横向联系。
     if (!chart.parents.has(p.key) && p.a !== chart.anchor && p.b !== chart.anchor) {
       if (
+        p !== direct &&
         !highlights?.has(p.key) &&
         !p.confirmed &&
         p.a !== selected &&
@@ -340,6 +344,9 @@ export function project(
       forward: both || p.facts.some((f) => f.to === p.b),
     });
   }
-  if (highlights?.size) edges.sort((a, b) => Number(highlights.has(a.key)) - Number(highlights.has(b.key)));
+  if (highlights?.size) {
+    const priority = (key: string) => (key === direct?.key ? 2 : Number(highlights.has(key)));
+    edges.sort((a, b) => priority(a.key) - priority(b.key));
+  }
   return { nodes: [...nodes.values()], edges };
 }
