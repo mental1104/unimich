@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -71,6 +72,49 @@ func TestPendingFileMove(t *testing.T) {
 			}
 			check(to, from)
 		})
+	}
+}
+
+func TestPendingLargeVideoMove(t *testing.T) {
+	root := t.TempDir()
+	old, next := filepath.Join(root, "old"), filepath.Join(root, "new")
+	for _, dir := range []string{old, next} {
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	from, to := filepath.Join(old, "sample.mov"), filepath.Join(next, "sample.mov")
+	file, err := os.OpenFile(from, os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = file.Truncate(64*1024*1024 + 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = file.Seek(0, io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
+	one, two := sha1.New(), sha256.New()
+	if _, err = io.Copy(io.MultiWriter(one, two), file); err != nil {
+		t.Fatal(err)
+	}
+	if err = file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	sum := PendingDigests{one.Sum(nil), two.Sum(nil)}
+	wrong := PendingDigests{sum.SHA1, bytes.Clone(sum.SHA256)}
+	wrong.SHA256[0] ^= 1
+	if err = CheckPendingFile(t.Context(), from, to, wrong); err == nil {
+		t.Fatal("wrong digest accepted")
+	}
+	if err = MovePendingFile(t.Context(), from, to, sum); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = os.Stat(from); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("source remains", err)
+	}
+	if info, err := os.Stat(to); err != nil || info.Size() != 64*1024*1024+1 {
+		t.Fatal("target missing or changed", err)
 	}
 }
 

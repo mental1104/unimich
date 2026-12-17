@@ -123,7 +123,7 @@ func pendingStat(fd int, name string, dir bool) (pendingIdentity, error) {
 		if s.Mode&unix.S_IFMT != unix.S_IFDIR {
 			return pendingIdentity{}, unix.ENOTDIR
 		}
-	} else if s.Mode&unix.S_IFMT != unix.S_IFREG || s.Nlink != 1 || s.Size == 0 || s.Size > 64*1024*1024 {
+	} else if s.Mode&unix.S_IFMT != unix.S_IFREG || s.Nlink != 1 || s.Size == 0 {
 		return pendingIdentity{}, errors.New("pending source is not a single regular file")
 	}
 	return pendingIdentity{s.Mnt_id, s.Ino, s.Size, s.Dev_major, s.Dev_minor, s.Ctime}, nil
@@ -193,6 +193,9 @@ func pendingCompanions(ctx context.Context, dir *os.File, name string, source bo
 				}
 				file := os.NewFile(uintptr(fd), "pending-independent")
 				before, e := pendingStat(fd, "", false)
+				if e == nil && before.size > 64*1024*1024 && domain.MediaType(filepath.Ext(other)) != "VIDEO" {
+					e = errors.New("pending independent image is too large")
+				}
 				if e == nil {
 					one, two := sha1.New(), sha256.New()
 					var n int64
@@ -286,6 +289,10 @@ func pendingFile(ctx context.Context, from, to string, checksum PendingDigests, 
 	before, err := pendingStat(sfd, name, false)
 	if err != nil {
 		return err
+	}
+	// 图片维持既有大小保护；视频流式计算摘要，受调用方超时约束。
+	if before.size > 64*1024*1024 && domain.MediaType(filepath.Ext(from)) != "VIDEO" {
+		return errors.New("pending image is too large")
 	}
 	if before.mount != left.mount {
 		return unix.EXDEV

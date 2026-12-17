@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -268,6 +269,55 @@ func TestPendingCorrectionDatabase(t *testing.T) {
 		}
 		if data, e := os.ReadFile(to); e != nil || !bytes.Equal(data, body) {
 			t.Fatalf("video file changed: %v", e)
+		}
+		if e = os.Remove(to); e != nil {
+			t.Fatal(e)
+		}
+		exec(`DELETE FROM fork_asset_task_status WHERE "assetId"=$1`, asset)
+		exec(`DELETE FROM asset WHERE id=$1`, asset)
+		exec(`UPDATE fork_search_preset SET conditions=$2 WHERE id=$1`, preset, rule)
+	})
+	t.Run("large confirmed video", func(t *testing.T) {
+		from, to := filepath.Join(inbox, "large-video.mp4"), filepath.Join(target, "large-video.mp4")
+		videoRule, _ := json.Marshal(map[string]any{"directory": map[string]any{"path": target, "recursive": true}, "mediaType": "video"})
+		exec(`UPDATE fork_search_preset SET conditions=$2 WHERE id=$1`, preset, videoRule)
+		add(asset, from)
+		file, e := os.OpenFile(from, os.O_RDWR, 0)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = file.Truncate(64*1024*1024 + 1); e != nil {
+			t.Fatal(e)
+		}
+		one, two := sha1.New(), sha256.New()
+		if _, e = io.Copy(io.MultiWriter(one, two), file); e != nil {
+			t.Fatal(e)
+		}
+		if e = file.Close(); e != nil {
+			t.Fatal(e)
+		}
+		sha1sum, sha256sum := one.Sum(nil), two.Sum(nil)
+		exec(`DELETE FROM asset_metadata WHERE "assetId"=$1`, asset)
+		exec(`UPDATE asset SET type='VIDEO',"contentChecksum"=$2 WHERE id=$1`, asset, sha1sum)
+		exec(`UPDATE fork_content_index SET status='ready',signature=jsonb_build_object('path',$2::text,'updateId',(SELECT "updateId" FROM asset WHERE id=$1),'file',$3::text)::text,"fileSHA1"=$4,"fileSHA256"=$5 WHERE "assetId"=$1`, asset, from, signature(from), sha1sum, sha256sum)
+		exec(`INSERT INTO fork_asset_task_status VALUES($1,'timeline-date-freeze','completed','TIMELINE_VIDEO_USER_CONFIRMED')`, asset)
+		cmd := domain.PendingCorrection{AssetID: asset, Action: "directory"}
+		plan, e := store.CorrectPending(ctx, owner, preset, cmd)
+		if e != nil {
+			t.Fatal("preview", e)
+		}
+		cmd.Confirm = plan.Proof
+		result, e := store.CorrectPending(ctx, owner, preset, cmd)
+		if e != nil || !result.Applied {
+			t.Fatal("apply", e)
+		}
+		var valid bool
+		e = pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM asset a JOIN fork_content_index i ON i."assetId"=a.id WHERE a.id=$1 AND a."originalPath"=$2 AND i.status='ready' AND i."fileSHA1"=$3 AND i."fileSHA256"=$4)`, asset, to, sha1sum, sha256sum).Scan(&valid)
+		if e != nil || !valid {
+			t.Fatal("index not preserved", e)
+		}
+		if info, e := os.Stat(to); e != nil || info.Size() != 64*1024*1024+1 {
+			t.Fatal("target changed", e)
 		}
 		if e = os.Remove(to); e != nil {
 			t.Fatal(e)
