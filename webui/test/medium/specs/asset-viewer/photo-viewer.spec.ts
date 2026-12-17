@@ -81,6 +81,26 @@ test.describe('photo viewer', () => {
     await expect(video).toHaveCSS('opacity', '1');
   });
 
+  test('fits a high resolution preview to the viewport before zooming', async ({ page, data, api, app }) => {
+    const asset = factory.asset({ width: 6048, height: 4032 });
+    data.addAssets(asset);
+    await page.addInitScript(() => {
+      if (location.protocol.startsWith('http')) localStorage.setItem('IMAGE_RASTER.MAX_PIXELS', '16000000');
+    });
+    try {
+      await page.goto(Route.viewAsset({ id: asset.id }));
+      const preview = app.viewer.image('preview');
+      await expect(preview).toBeVisible();
+      const sizes = await preview.evaluate((el) => [el.clientWidth, Math.round(el.getBoundingClientRect().width)]);
+      expect(Math.abs(sizes[0] - sizes[1])).toBeLessThanOrEqual(1);
+      expect(api.downloadAsset.calls).toHaveLength(0);
+      await zoomIn(page);
+      await expect(app.viewer.image('original')).toBeVisible();
+    } finally {
+      await page.evaluate(() => localStorage.removeItem('IMAGE_RASTER.MAX_PIXELS'));
+    }
+  });
+
   test('loads the original when zoomed and right-click targets the image', async ({ page, data, api, app }) => {
     const asset = factory.asset();
     data.addAssets(asset);

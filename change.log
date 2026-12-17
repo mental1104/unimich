@@ -1,3 +1,9 @@
+2026-12-17 | 减少 Web 照片详情适屏渲染和版本焦点读取开销
+- 来源 dev 6733e4b57，基于已部署的 web-version-select-20261217 隔离构建，仅叠加本轮修改。沿用 Immich v3.4.2、Remmich 86410ce84，未同步上游。AdaptiveImage.svelte 适屏时按可见尺寸布局，放大且原图就绪后才查询设备上限，按像素密度折算放大倍率，保留 Chromium HDR 防接缝与 SVG 处理。AssetViewer.svelte 和 version-focus.query.ts 复用 ID、数量匹配的堆叠，保留成员、归属校验和缺失时回源。不改 API、SDK、数据库、原片和原生客户端。
+- photo-viewer.spec.ts 与 stack.spec.ts 两项断言旧版均失败，新版通过，分支样例打开版本树从 3 次 GET 降至最多 2 次。ESLint、tsc、svelte-check、Vite 构建与本地 56 项 Playwright 通过。NAS web-edge-fix-20261217 包 SHA256 b0f57b03ee7bdf162916c81f9f1170e6c9b90a5bad810a990fabfd422cd1685f，静态文件校验、健康、ping、匿名 401 与回退包校验通过。线上页面配模拟 API 31 项通过。
+- Mac mini M6 24 GiB 内置 SSD，Chrome for Testing 156.0.8078.4，单 worker，独立浏览器上下文、进程复用，系统缓存未清。模拟 6048×4032、JPEG 预览 1920×1280，1600×960 DPR 2，固定 1600 万像素上限。单张、两张、20 张堆叠各三轮，预览元素布局尺寸均由 4899×3266 降至 1440×960，可见宽度不变。Vite preview 打开后等待 1.2 秒，CDP 累计 TaskDuration 中位数 115→108 ms，非加载时延或 GPU 显存测量。
+- 静态服务器复测各 9 项，TaskDuration 中位数 107→120 ms，未见稳定提速。含固定等待约 0.35 例/秒，/usr/bin/time -l 测试进程 user/sys 8.82/2.08→8.58/2.05 s，最大 RSS 462→407 MiB，块输入输出均报 0，旧版复测与部分线上测试重叠。清理临时解包约 69 MiB。未在用户 Edge、真实图库、HDR 屏幕、Safari 或原生端验证。若缩放异常或焦点错位，从部署目录 previous.tar.gz 恢复入口并重启服务，保留旧哈希资源。
+
 2026-12-17 | 减少移动端图库同步扫描与温热时的屏外预取
 - 来源 dev 8fb48cc94，沿用 Immich v3.4.2 和 Remmich 86410ce84 基线，未同步上游。保留 Fork 的原生 SQLite 共享摘要、双向预览、回滑缓存和优先可见加载。SQLiteLibraryIndexStore 发布分组索引时在原事务中收集失去成员关系的 ID，直接保存月份也检查失去引用的摘要。无删除跳过清理，整月移除、重复 ID 清空重写或超过 4096 个候选沿用全量检查，仍校验相簿、其他分组和已接受时间线。无结构迁移，不触碰原片、服务端、API 或官方客户端。
 - RootView、MediaLibraryController 在系统温热或低电量时保留最多 48 个邻近和落点预取，严重或危急时暂停列表推测预取。可见请求和预览不降级。LibraryIndexController 在非正常温度状态下让自动缩略图缓存等到停止滑动至少 6 秒，正常仍为 2 秒，沿用原温控暂停。AccountStorageArchitectureTests、LibraryIndexSynchronizationTests、LocalPhotoDisplayReadLeaseTests 覆盖引用、温控和预取优先级。

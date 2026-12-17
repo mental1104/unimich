@@ -46,7 +46,10 @@
     }
   }
 
-  const maxRasterPixels = getMaxRasterPixels();
+  let maxRasterPixels: number | undefined;
+  function rasterLimit() {
+    return (maxRasterPixels ??= getMaxRasterPixels());
+  }
 </script>
 
 <script lang="ts">
@@ -65,6 +68,7 @@
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import type { AssetResponseDto, SharedLinkResponseDto } from '@immich/sdk';
   import { untrack, type Snippet } from 'svelte';
+  import { devicePixelRatio } from 'svelte/reactivity/window';
 
   type Props = {
     asset: AssetResponseDto;
@@ -100,7 +104,6 @@
 
   const vectorImage = $derived(isSvgImage(asset));
   // SVG 由浏览器按缩放重新绘制，避免 Chromium 位图纹理缓存固定在低分辨率。
-  const rasterBudget = $derived(vectorImage ? 0 : maxRasterPixels);
 
   const afterThumbnail = (loader: AdaptiveImageLoader) => {
     if (assetViewerManager.zoom > 1) {
@@ -158,6 +161,11 @@
     return { width: 1, height: 1 };
   });
 
+  const { status } = $derived(adaptiveImageLoader);
+  // 适屏预览按显示尺寸绘制，放大且原图就绪后再启用 Chromium 的 HDR 防接缝处理。
+  const rasterBudget = $derived(
+    !vectorImage && assetViewerManager.zoom > 1 && status.quality.original === 'success' ? rasterLimit() : 0,
+  );
   const { insetInlineStart, top, displayWidth, displayHeight, rasterWidth, rasterHeight, rasterScale } = $derived.by(
     () => {
       const scaleFn = objectFit === 'cover' ? scaleToCover : scaleToFit;
@@ -173,8 +181,9 @@
           rasterScale: 1,
         };
       }
-      const nativeRatio = imageDimensions.width / width;
-      const budgetRatio = Math.sqrt(rasterBudget / Math.max(width * height, 1));
+      const density = Math.max(1, devicePixelRatio.current ?? 1);
+      const nativeRatio = imageDimensions.width / Math.max(width * density, 1);
+      const budgetRatio = Math.sqrt(rasterBudget / Math.max(width * height, 1)) / density;
       const rasterRatio = Math.max(1, Math.min(nativeRatio, budgetRatio));
       return {
         insetInlineStart: (container.width - width) / 2 + 'px',
@@ -188,7 +197,6 @@
     },
   );
 
-  const { status } = $derived(adaptiveImageLoader);
   const alt = $derived(status.urls.preview ? $getAltText(toTimelineAsset(asset)) : '');
 
   const show = $derived.by(() => {

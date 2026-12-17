@@ -13,6 +13,7 @@ import {
   getStack,
   updateAssetMetadata,
   type AssetResponseDto,
+  type StackResponseDto,
 } from '@immich/sdk';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
@@ -42,7 +43,13 @@ function provesCrop(parent: Asset, child: Asset, recipe: string) {
   bytes[8] = (bytes[8] & 63) | 128;
   return bytesToHex(bytes.subarray(0, 16)) === child.id.replaceAll('-', '');
 }
-async function baseFor(asset: Asset, signal: AbortSignal, external: boolean, depth = 0): Promise<Base | undefined> {
+async function baseFor(
+  asset: Asset,
+  signal: AbortSignal,
+  external: boolean,
+  depth = 0,
+  knownStack?: StackResponseDto,
+): Promise<Base | undefined> {
   const frame = original(asset);
   if (!frame || depth > 12) return;
   const own = { root: asset, output: frame };
@@ -80,7 +87,10 @@ async function baseFor(asset: Asset, signal: AbortSignal, external: boolean, dep
     return { root, output: { ...frame, matrix: saved.matrix } };
   }
   if (!asset.stack) return own;
-  const stack = await getStack({ id: asset.stack.id }, { signal });
+  const stack =
+    knownStack?.id === asset.stack.id && knownStack.assets.length === asset.stack.assetCount
+      ? knownStack
+      : await getStack({ id: asset.stack.id }, { signal });
   if (stack.assets.every((a) => a.id !== asset.id)) return;
   const ids = new Set(stack.assets.filter((a) => a.ownerId === asset.ownerId && a.id !== asset.id).map((a) => a.id));
   for (const { assetId } of index.projects.filter((p) => ids.has(p.assetId)).slice(0, 16)) {
@@ -93,7 +103,7 @@ async function baseFor(asset: Asset, signal: AbortSignal, external: boolean, dep
     if (!parent) return;
     const recipe = record.note?.slice('Unimich crop '.length);
     if (record.note?.startsWith('Unimich crop ') && provesCrop(parent, asset, recipe)) {
-      const base = await baseFor(parent, signal, false, depth + 1);
+      const base = await baseFor(parent, signal, false, depth + 1, stack);
       const output = base && geometry(base.output, JSON.parse(recipe));
       if (base && output && output.width === frame.width && output.height === frame.height) return { ...base, output };
       return;
@@ -128,8 +138,14 @@ export async function saveGeometry(asset: Asset, id: string, edits: Operation[])
   };
   await updateAssetMetadata({ id, assetMetadataUpsertDto: { items: [{ key, value }] } }, { signal });
 }
-async function load(asset: Asset, signal: AbortSignal, external: boolean, manual: boolean): Promise<Projection | null> {
-  const base = await baseFor(asset, signal, external);
+async function load(
+  asset: Asset,
+  signal: AbortSignal,
+  external: boolean,
+  manual: boolean,
+  knownStack?: StackResponseDto,
+): Promise<Projection | null> {
+  const base = await baseFor(asset, signal, external, 0, knownStack);
   if (!base || (!asset.isEdited && base.root.id === asset.id)) return null;
   const { root } = base;
   let output = base.output;
@@ -147,7 +163,13 @@ async function load(asset: Asset, signal: AbortSignal, external: boolean, manual
   }
   return map;
 }
-export function versionFocusQuery(asset: Asset, enabled: boolean, external: boolean, manual = false) {
+export function versionFocusQuery(
+  asset: Asset,
+  enabled: boolean,
+  external: boolean,
+  manual = false,
+  knownStack?: StackResponseDto,
+) {
   return queryOptions({
     queryKey: [
       key,
@@ -159,6 +181,7 @@ export function versionFocusQuery(asset: Asset, enabled: boolean, external: bool
       asset.updatedAt,
       asset.isEdited,
       asset.stack?.id,
+      asset.stack?.assetCount,
       asset.exifInfo?.exifImageWidth,
       asset.exifInfo?.exifImageHeight,
       asset.exifInfo?.orientation,
@@ -174,6 +197,6 @@ export function versionFocusQuery(asset: Asset, enabled: boolean, external: bool
       (asset.isEdited || internal(asset) || (external && !!asset.stack)),
     retry: false,
     gcTime: 0,
-    queryFn: ({ signal }) => load(asset, signal, external, manual).catch(() => null),
+    queryFn: ({ signal }) => load(asset, signal, external, manual, knownStack).catch(() => null),
   });
 }

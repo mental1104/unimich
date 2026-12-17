@@ -35,6 +35,7 @@ test('compares siblings and branch tips without attaching unrecorded files', asy
     factory.asset({ originalFileName }),
   );
   const stack = factory.stack({ assets: [root, warm, cold, retouch, unknown] });
+  let stackReads = 0;
   data.addStacks(stack);
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
   await page.route('**/api/assets/*/metadata', (r) => r.fulfill({ json: [] }));
@@ -57,16 +58,19 @@ test('compares siblings and branch tips without attaching unrecorded files', asy
       },
     }),
   );
-  await page.route('**/api/stacks/' + stack.id, (r) =>
-    r.request().method() === 'PUT'
+  await page.route('**/api/stacks/' + stack.id, (r) => {
+    if (r.request().method() === 'GET') stackReads++;
+    return r.request().method() === 'PUT'
       ? r.fulfill({ json: { ...stack, primaryAssetId: r.request().postDataJSON().primaryAssetId } })
-      : r.fallback(),
-  );
+      : r.fallback();
+  });
   await page.goto(Route.viewAsset({ id: root.id }));
   await app.viewer.waitForAsset(root);
   await page.getByTestId('viewer-versions').click();
   const panel = page.getByTestId('version-panel');
   await expect(panel.getByText('version_picker.unlinked')).toHaveCount(1);
+  // 查看器首次读取和打开版本树时的重新校验。焦点投影不应再读取堆叠。
+  expect(stackReads).toBeLessThanOrEqual(2);
   await panel.getByTestId('branch-compare').first().click();
   const dialog = page.getByRole('dialog', { name: 'version_picker.picker' });
   await expect(dialog.getByRole('img')).toHaveCount(2);

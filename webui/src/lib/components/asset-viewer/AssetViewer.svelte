@@ -261,6 +261,8 @@
       { ...asset, exifInfo: photoExif },
       ownPhoto && canReadMetadata && !previewStackedAsset,
       versions.matched,
+      false,
+      stack,
     ),
   );
   const canReview = $derived(ownPhoto && asset.visibility === AssetVisibility.Timeline && review.hasCaptureExposure);
