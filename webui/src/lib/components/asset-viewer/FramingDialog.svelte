@@ -140,40 +140,42 @@
     onpoint={(manual) => void update({ topic: chosen, manual })}
   >
     {#snippet feedback()}
-      <div class="grid gap-2">
-        <span class="text-sm font-semibold">{$t('framing.feedback')}</span>
-        {#each framingTopics as item (item)}
-          {const label = $derived(entry?.[item === 'snow' ? 'snowLabel' : 'portraitLabel'])}
-          <div class="flex flex-wrap items-center gap-1" role="group" aria-label={$t(`framing.${item}`)}>
-            <span class="me-auto text-sm">{$t(`framing.${item}`)}</span>
-            {#each actions as [action, icon] (action)}
-              {const active = $derived(label === action)}
-              <button
+      <details open={!!topic} data-testid="composition-feedback">
+        <summary>{$t('framing.feedback')}</summary>
+        <div class="grid gap-2">
+          {#each framingTopics as item (item)}
+            {const label = $derived(entry?.[item === 'snow' ? 'snowLabel' : 'portraitLabel'])}
+            <div class="flex flex-wrap items-center gap-1" role="group" aria-label={$t(`framing.${item}`)}>
+              <span class="me-auto text-sm">{$t(`framing.${item}`)}</span>
+              {#each actions as [action, icon] (action)}
+                {const active = $derived(label === action)}
+                <button
+                  type="button"
+                  aria-label={$t(`framing.${item}`) + ' · ' + $t(`framing.${action}`)}
+                  title={$t(`framing.${action}`)}
+                  aria-pressed={active}
+                  class="flex size-9 items-center justify-center rounded-full hover:bg-white/20 {active
+                    ? 'bg-white text-black'
+                    : ''}"
+                  disabled={busy}
+                  onclick={() => void update({ topic: item, label: active ? 'reset' : action })}
+                  ><Icon {icon} size="18" /></button
+                >
+              {/each}
+            </div>
+            {#if label}<button
                 type="button"
-                aria-label={$t(`framing.${item}`) + ' · ' + $t(`framing.${action}`)}
-                title={$t(`framing.${action}`)}
-                aria-pressed={active}
-                class="flex size-9 items-center justify-center rounded-full hover:bg-white/20 {active
-                  ? 'bg-white text-black'
-                  : ''}"
+                class="flex items-center gap-1 text-xs opacity-85"
                 disabled={busy}
-                onclick={() => void update({ topic: item, label: active ? 'reset' : action })}
-                ><Icon {icon} size="18" /></button
-              >
-            {/each}
-          </div>
-          {#if label}<button
-              type="button"
-              class="flex items-center gap-1 text-xs opacity-85"
-              disabled={busy}
-              onclick={() => void update({ topic: item, label: 'reset' })}
-              ><Icon icon={mdiRestore} size="14" />{$t(`framing.${item}`)} · {$t(`framing.${label}`)} · {$t(
-                'framing.undo',
-              )}</button
-            >{/if}
-        {/each}
-        <span class="text-xs opacity-75">{$t('framing.help')}</span>
-      </div>
+                onclick={() => void update({ topic: item, label: 'reset' })}
+                ><Icon icon={mdiRestore} size="14" />{$t(`framing.${item}`)} · {$t(`framing.${label}`)} · {$t(
+                  'framing.undo',
+                )}</button
+              >{/if}
+          {/each}
+          <span class="text-xs opacity-75">{$t('framing.help')}</span>
+        </div>
+      </details>
     {/snippet}
   </CompositionReview>
 {:else}

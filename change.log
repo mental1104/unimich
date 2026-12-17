@@ -1,3 +1,7 @@
+2026-12-17 Web 构图复盘精简
+- dev f8cf90514，未同步上游，官方 v3.4.2 无此 Fork 复盘页。CompositionReview、PortraitReadout、FramingDialog 按选点、偏移和裁切排序，说明按需展开，保留手动标注与工作室只读保护。API、SDK、数据库及原生端无改动。
+- Mac mini 复用 Web 构建目录与线上无工作室版本，保留部署包和回退包。Vite、ESLint、tsc、Svelte 检查通过，Chrome for Testing 156 模拟接口 16 项通过，中文模拟图 1280×720、390×844 检查。NAS Web a5e4038b77fc，健康与匿名 401 核验，线上资源模拟接口 6 项通过。真实图库、Safari 和原生端未验证。布局或裁切回归时恢复 web-framing-clean-20261217/previous.tar.gz 并重启 API。
+
 2026-12-17 | 独立视频目录修正部署与验收
 - 基于 dev 6c7c2119a，官方基线仍为 Immich v3.4.2，未同步上游。生产源码以 category-sync-1217-r1 的隔离快照复现运行二进制 SHA-256，再仅叠加独立视频目录修正；原 API、客户端协议和数据库结构未变，保留已有 Fork 功能。
 - Mac mini 构建 linux/amd64 API，NAS 更新为 unimich-api:video-correction-1217-r2；镜像配置摘要、运行二进制、健康、匿名鉴权与 Web 入口核对通过。21 个独立视频迁移并通过目标相簿规则确认；原片 SHA-256 全部一致。目录监视后 21 条内容索引曾标记 changed，已通过既有逐资产稳定读取及 RecordInventory 重新核验并确认 ready。3 个超过 64 MiB 的原片被现有文件大小限制拒绝，未移动。未验证官方客户端和并发负载。异常时按 NAS video-correction-1217-r1/previous.yml 回退 API；文件与相簿规则须单独按事务记录恢复。

@@ -11,6 +11,7 @@
     rule,
   }: { subject: Portrait; composition: ReturnType<typeof portraitFrame>; crop: Crop; center?: Marker; rule: Rule } =
     $props();
+  let expanded = $state(false);
   const anchor = $derived(composition.anchor);
   const percent = (v: number) => Number((v * 100).toFixed(1)) + '%';
   const axes = $derived(portraitAxes(subject, crop, rule));
@@ -32,62 +33,67 @@
   </div>
 {/snippet}
 
-<h3>
-  {$t(`portrait_readout.${composition.scale}`)}
-  {#if composition.height !== undefined}
-    <small>{$t('portrait_readout.height', { values: { value: percent(composition.height) } })}</small>
+<details bind:open={expanded}>
+  <summary>
+    {$t(`portrait_readout.${composition.scale}`)}
+    {#if composition.height !== undefined}
+      <small>{$t('portrait_readout.height', { values: { value: percent(composition.height) } })}</small>
+    {/if}
+  </summary>
+  {#if anchor}{@render position(anchor, 'var(--gold)')}{/if}
+  {#if subject.eyes}{@render position(subject.eyes, '#e1b7ff')}{:else if subject.face}{@render position(
+      subject.face,
+      '#e1b7ff',
+    )}{/if}
+  {#if center}{@render position(center, 'var(--blue)')}{/if}
+  {#if composition.top !== undefined && composition.bottom !== undefined}
+    <div class="row">
+      <span>{$t('portrait_readout.space')}</span>
+      <strong>{percent(Math.max(0, composition.top))} · {percent(Math.max(0, composition.bottom))}</strong>
+    </div>
   {/if}
-</h3>
-{#if anchor}{@render position(anchor, 'var(--gold)')}{/if}
-{#if subject.eyes}{@render position(subject.eyes, '#e1b7ff')}{:else if subject.face}{@render position(
-    subject.face,
-    '#e1b7ff',
-  )}{/if}
-{#if center}{@render position(center, 'var(--blue)')}{/if}
-{#if composition.top !== undefined && composition.bottom !== undefined}
-  <div class="row">
-    <span>{$t('portrait_readout.space')}</span>
-    <strong>{percent(Math.max(0, composition.top))} · {percent(Math.max(0, composition.bottom))}</strong>
-  </div>
-{/if}
-{#if axes}
-  <div data-testid="composition-axes" class="axes">
-    <div class="row">
-      <span
-        >{$t('portrait_readout.body_x')} · {$t(
-          `portrait_readout.${axes.vertical === 0.5 ? 'middle_x' : axes.vertical < 0.5 ? 'left_line' : 'right_line'}`,
-        )}</span
-      >
-      <strong>{distance(axes.dx, 'x')}</strong>
+  {#if axes}
+    <div data-testid="composition-axes" class="axes">
+      <div class="row">
+        <span
+          >{$t('portrait_readout.body_x')} · {$t(
+            `portrait_readout.${axes.vertical === 0.5 ? 'middle_x' : axes.vertical < 0.5 ? 'left_line' : 'right_line'}`,
+          )}</span
+        >
+        <strong>{distance(axes.dx, 'x')}</strong>
+      </div>
+      <div class="row">
+        <span
+          >{$t('portrait_readout.eye_y')} · {$t(
+            `portrait_readout.${axes.horizontal === 0.5 ? 'middle_y' : axes.horizontal < 0.5 ? 'upper_line' : 'lower_line'}`,
+          )}</span
+        >
+        <strong>{distance(axes.dy, 'y')}</strong>
+      </div>
     </div>
-    <div class="row">
-      <span
-        >{$t('portrait_readout.eye_y')} · {$t(
-          `portrait_readout.${axes.horizontal === 0.5 ? 'middle_y' : axes.horizontal < 0.5 ? 'upper_line' : 'lower_line'}`,
-        )}</span
-      >
-      <strong>{distance(axes.dy, 'y')}</strong>
-    </div>
-  </div>
-{/if}
+  {/if}
+</details>
 {#if composition.nearJoint}
   <p class="warn">
     {$t('portrait_readout.joint_edge', { values: { joint: $t(`composition_review.${composition.nearJoint.kind}`) } })}
   </p>
 {:else if composition.cropped}
   <p class="warn">{$t('portrait_readout.cut')}</p>
-{:else if subject.group}
-  <p>{$t('portrait_readout.pick')}</p>
-{:else if !anchor}
-  <p>{$t('portrait_readout.face_hint')}</p>
-{:else if apart}
-  <p>{$t('portrait_readout.separate')}</p>
-{:else if outside}
-  <p>{$t('portrait_readout.background')}</p>
-{:else if subject.silhouette}
-  <p>{$t('portrait_readout.mask_hint')}</p>
-{:else}
-  <p>{$t('portrait_readout.box_hint')}</p>
+{/if}
+{#if expanded && !composition.nearJoint && !composition.cropped}
+  {#if subject.group}
+    <p>{$t('portrait_readout.pick')}</p>
+  {:else if !anchor}
+    <p>{$t('portrait_readout.face_hint')}</p>
+  {:else if apart}
+    <p>{$t('portrait_readout.separate')}</p>
+  {:else if outside}
+    <p>{$t('portrait_readout.background')}</p>
+  {:else if subject.silhouette}
+    <p>{$t('portrait_readout.mask_hint')}</p>
+  {:else}
+    <p>{$t('portrait_readout.box_hint')}</p>
+  {/if}
 {/if}
 
 <style>
@@ -100,21 +106,19 @@
   .axes strong {
     color: var(--gold);
   }
-  h3,
+  summary,
   .row,
   .row span {
     display: flex;
     align-items: center;
     gap: 8px;
   }
-  h3,
+  summary,
   .row {
     justify-content: space-between;
   }
-  h3 {
-    font-size: 15px;
+  summary {
     font-weight: 600;
-    margin-bottom: 10px;
   }
   small,
   .row {

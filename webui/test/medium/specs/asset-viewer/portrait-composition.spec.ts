@@ -58,6 +58,14 @@ test('a standing portrait distinguishes silhouette centroid, eye midpoint and bo
   await expect(measure).toContainText('32.5% · 45%');
   const summary = page.getByTestId('composition-portrait-summary');
   await expect(summary).toBeVisible();
+  await expect(summary.locator('details')).not.toHaveAttribute('open');
+  await expect(page.getByTestId('composition-offsets')).toContainText('portrait_readout.left');
+  await expect(page.getByTestId('composition-align')).toBeInViewport();
+  await expect(page.getByTestId('composition-feedback')).not.toHaveAttribute('open');
+  await page.getByTestId('composition-coordinates').locator('summary').click();
+  await expect(measure.locator('dl')).toBeVisible();
+  await summary.locator('summary').click();
+  await expect(page.getByTestId('composition-axes')).toBeVisible();
   await expect(summary).toContainText('portrait_readout.full');
   await expect(summary).toContainText('32.5% · 45%');
   await expect(summary).toContainText('35.5% · 17%');

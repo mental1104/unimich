@@ -167,6 +167,11 @@
   const peak = $derived(active?.kind === 'peak' || (active?.kind === 'manual' && analysis?.topic === 'snow'));
   const percent = (v: number) => Number((v * 100).toFixed(1)) + '%';
   const css = (v: number) => v * 100 + '%';
+  function offset(delta: number, axis: 'x' | 'y') {
+    if (Math.abs(delta) < 0.0005) return $t('portrait_readout.aligned');
+    const direction = axis === 'x' ? (delta < 0 ? 'left' : 'right') : delta < 0 ? 'above' : 'below';
+    return $t(`portrait_readout.${direction}`, { values: { value: percent(Math.abs(delta)) } });
+  }
   const signed = (v: number) => (v >= 0.0005 ? '+' : '') + percent(v);
   const text = (p: Point) => percent(p.x) + '  ·  ' + percent(p.y);
   const guidance = $derived.by(() => {
@@ -512,12 +517,6 @@
                 {#if projected && active}
                   {@render region(active)}
                   <span class="anchor" style:left={css(projected.x)} style:top={css(projected.y)}></span>
-                  <span
-                    class="badge"
-                    class:flip={projected.x > 0.5}
-                    style:left={css(projected.x)}
-                    style:top={'clamp(15px, ' + css(projected.y) + ', 100% - 15px)'}>{active.name}</span
-                  >
                 {/if}
               </span>
             {/if}
@@ -584,11 +583,6 @@
             <p>{guidance}</p>
           </section>
         {/if}
-        {#if subject && composition && measure?.axes === 'xy'}
-          <section data-testid="composition-portrait-summary">
-            <PortraitReadout {subject} {composition} {crop} {center} {rule} />
-          </section>
-        {/if}
         <section aria-live="polite" data-testid="composition-measure">
           <h3>
             <span class="gold"></span>{active.name}
@@ -596,23 +590,28 @@
               <small>{$t('composition_review.confidence', { values: { percent: percent(active.confidence) } })}</small>
             {/if}
           </h3>
-          <dl>
-            <dt>{$t('composition_review.position')}</dt>
-            <dd>{text(projected)}</dd>
-            {#if measure?.axes === 'x' || measure?.axes === 'y'}
-              <dt>{$t(measure.axes === 'x' ? 'portrait_sort.guide_x' : 'portrait_sort.guide_y')}</dt>
-              <dd>{percent(target[measure.axes])}</dd>
-              <dt>{$t(measure.axes === 'x' ? 'portrait_sort.width_delta' : 'portrait_sort.height_delta')}</dt>
-            {:else}
-              <dt>{$t('composition_review.intersect')}</dt>
-              <dd>{text(target)}</dd>
-              <dt>{$t('composition_review.offset')}</dt>
-              <dd class="value">{signed(projected.x - target.x)} · {signed(projected.y - target.y)}</dd>
-              <dt>{$t('composition_review.distance')}</dt>
-            {/if}
-            <dd>{percent(distance)}</dd>
-          </dl>
-          {#if measure?.axes === 'xy'}<p>{$t('composition_review.axes')}</p>{/if}
+          <div class="offsets" data-testid="composition-offsets">
+            {#if measure?.axes !== 'y'}<strong>{offset(projected.x - target.x, 'x')}</strong>{/if}
+            {#if measure?.axes !== 'x'}<strong>{offset(projected.y - target.y, 'y')}</strong>{/if}
+          </div>
+          <details data-testid="composition-coordinates">
+            <summary>{$t('composition_review.position')}<span>{text(projected)}</span></summary>
+            <dl>
+              {#if measure?.axes === 'x' || measure?.axes === 'y'}
+                <dt>{$t(measure.axes === 'x' ? 'portrait_sort.guide_x' : 'portrait_sort.guide_y')}</dt>
+                <dd>{percent(target[measure.axes])}</dd>
+                <dt>{$t(measure.axes === 'x' ? 'portrait_sort.width_delta' : 'portrait_sort.height_delta')}</dt>
+              {:else}
+                <dt>{$t('composition_review.intersect')}</dt>
+                <dd>{text(target)}</dd>
+                <dt>{$t('composition_review.offset')}</dt>
+                <dd class="value">{signed(projected.x - target.x)} · {signed(projected.y - target.y)}</dd>
+                <dt>{$t('composition_review.distance')}</dt>
+              {/if}
+              <dd>{percent(distance)}</dd>
+            </dl>
+            {#if measure?.axes === 'xy'}<p>{$t('composition_review.axes')}</p>{/if}
+          </details>
         </section>
         <section>
           <h3>
@@ -648,7 +647,7 @@
             <button type="button" class="primary" data-testid="composition-save" disabled={saving} onclick={saveFrame}
               >{$t('crop_as_version')}</button
             >
-          {:else}
+          {:else if cropped}
             <p>{$t('composition_review.crop_hint')}</p>
           {/if}
           {#if crop.scale === minScale && distance > 0.0005}
@@ -658,9 +657,13 @@
             <p class="warn">{$t('composition_review.crop_warning')}</p>
           {/if}
         </section>
-        <section>
+        {#if subject && composition && measure?.axes === 'xy'}
+          <section data-testid="composition-portrait-summary">
+            <PortraitReadout {subject} {composition} {crop} {center} {rule} />
+          </section>
+        {/if}
+        <section class="overlays">
           <h3>{$t('composition_review.overlay')}</h3>
-          <p>{$t('composition_review.compare_hint')}</p>
           {#if nearestAf}
             <label class="af">
               <input type="checkbox" bind:checked={showFocus} disabled={!show} />
@@ -671,7 +674,6 @@
                   : $t('composition_review.outside')}</strong
               >
             </label>
-            <p>{$t('composition_review.focus_note')}</p>
           {:else}
             <p>{$t(asset.isEdited ? 'photo_review.edited' : 'composition_review.no_focus')}</p>
           {/if}
@@ -685,9 +687,20 @@
                   : $t('composition_review.outside')}</strong
               >
             </label>
-            <p>
-              {$t(center.kind === 'saliency' ? 'composition_review.saliency_note' : 'composition_review.contrast_note')}
-            </p>
+          {/if}
+          {#if nearestAf || center}
+            <details>
+              <summary>{$t('details')}</summary>
+              <p>{$t('composition_review.compare_hint')}</p>
+              {#if nearestAf}<p>{$t('composition_review.focus_note')}</p>{/if}
+              {#if center}<p>
+                  {$t(
+                    center.kind === 'saliency'
+                      ? 'composition_review.saliency_note'
+                      : 'composition_review.contrast_note',
+                  )}
+                </p>{/if}
+            </details>
           {/if}
         </section>
       {/if}
@@ -695,40 +708,44 @@
         <section>{@render feedback()}</section>
       {/if}
       {#if cameraFields.length > 0}
-        <section>
-          <h3>{$t('photo_review.settings')}</h3>
-          <dl>
-            {#each cameraFields as [label, value] (label)}
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            {/each}
-          </dl>
+        <section class="fold">
+          <details>
+            <summary>{$t('photo_review.settings')}</summary>
+            <dl>
+              {#each cameraFields as [label, value] (label)}
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              {/each}
+            </dl>
+          </details>
         </section>
       {/if}
       {#if frame}
-        <section class="tips">
-          <h3>{$t('composition_review.tip')}</h3>
-          <p>
-            {$t(
-              peak
-                ? 'composition_review.peak_tip'
-                : subject && composition
-                  ? `portrait_readout.tip_${composition.scale}`
-                  : portrait
-                    ? 'composition_review.portrait_tip'
-                    : 'composition_review.general_tip',
-            )}
-          </p>
-          {#if portrait && seconds && seconds >= 1 / 100 && exif?.exposureTime && exif.iso && exif.iso > 0 && Number.isFinite(exif.iso)}
-            <p>{$t('composition_review.slow_tip', { values: { time: exif.exposureTime } })}</p>
-          {:else if portrait && exif?.fNumber && exif.fNumber > 0 && exif.fNumber <= 2.8}
-            <p>{$t('composition_review.depth_tip', { values: { aperture: exif.fNumber } })}</p>
-          {:else if peak && (exif?.whiteBalance || exif?.capture?.wbMode || exif?.capture?.temperatureK)}
-            <p>{$t('composition_review.snow_tip')}</p>
-          {/if}
-          {#if clipped >= 0.001}
-            <p>{$t('composition_review.highlights', { values: { percent: percent(clipped) } })}</p>
-          {/if}
+        <section class="tips fold">
+          <details>
+            <summary>{$t('composition_review.tip')}</summary>
+            <p>
+              {$t(
+                peak
+                  ? 'composition_review.peak_tip'
+                  : subject && composition
+                    ? `portrait_readout.tip_${composition.scale}`
+                    : portrait
+                      ? 'composition_review.portrait_tip'
+                      : 'composition_review.general_tip',
+              )}
+            </p>
+            {#if portrait && seconds && seconds >= 1 / 100 && exif?.exposureTime && exif.iso && exif.iso > 0 && Number.isFinite(exif.iso)}
+              <p>{$t('composition_review.slow_tip', { values: { time: exif.exposureTime } })}</p>
+            {:else if portrait && exif?.fNumber && exif.fNumber > 0 && exif.fNumber <= 2.8}
+              <p>{$t('composition_review.depth_tip', { values: { aperture: exif.fNumber } })}</p>
+            {:else if peak && (exif?.whiteBalance || exif?.capture?.wbMode || exif?.capture?.temperatureK)}
+              <p>{$t('composition_review.snow_tip')}</p>
+            {/if}
+            {#if clipped >= 0.001}
+              <p>{$t('composition_review.highlights', { values: { percent: percent(clipped) } })}</p>
+            {/if}
+          </details>
         </section>
       {/if}
     </aside>
@@ -798,7 +815,7 @@
     color: #a5afbf;
     font-size: 13px;
   }
-  header button,
+  header span + button,
   h3 small,
   strong {
     margin-inline-start: auto;
@@ -835,7 +852,7 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(316px, 28vw, 386px);
+    grid-template-columns: minmax(0, 1fr) clamp(304px, 25vw, 352px);
   }
   .viewer {
     display: grid;
@@ -845,14 +862,16 @@
     padding: 8px 16px 12px;
   }
   .strip {
+    justify-content: safe center;
     overflow: auto;
     min-width: 0;
     scrollbar-width: thin;
     padding: 2px 3px 10px;
   }
   .strip button {
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     font-size: 13px;
+    color: #b4bfcd;
     border-radius: 24px;
   }
   .strip button[aria-pressed='true'] {
@@ -965,18 +984,6 @@
     background: var(--gold);
     border-radius: 50%;
   }
-  .badge {
-    transform: translate(16px, -50%);
-    color: var(--gold);
-    background: #131823e6;
-    padding: 3px 7px;
-    border-radius: 5px;
-    font-size: 12px;
-    white-space: nowrap;
-  }
-  .badge.flip {
-    transform: translate(calc(-100% - 16px), -50%);
-  }
   .diamond {
     border: 2px solid var(--blue);
     width: 12px;
@@ -1071,6 +1078,69 @@
   .hint {
     text-align: center;
     margin: 4px 0 0;
+  }
+
+  .offsets {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .offsets strong {
+    flex: 1;
+    padding: 9px 4px;
+    text-align: center;
+    color: var(--gold);
+    background: #10151c;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .fold {
+    padding-block: 4px;
+  }
+  aside :global(summary) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    list-style: none;
+    color: #c6cfdd;
+    font-size: 13px;
+    min-height: 34px;
+  }
+  aside :global(summary::-webkit-details-marker) {
+    display: none;
+  }
+  aside :global(summary)::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-inline-end: 1.5px solid;
+    border-bottom: 1.5px solid;
+    transform: rotate(-45deg);
+    margin-inline-start: auto;
+    margin-inline-end: 4px;
+  }
+  aside :global(details[open] > summary)::after {
+    transform: rotate(45deg);
+  }
+  aside :global(summary:hover) {
+    color: white;
+  }
+  summary span {
+    margin-inline-start: auto;
+  }
+  summary:has(span)::after {
+    margin-inline-start: 2px;
+  }
+  details dl {
+    padding: 8px 0;
+  }
+  .overlays details {
+    margin-top: 6px;
+  }
+  .overlays {
+    padding-bottom: 6px;
   }
   .actions button {
     flex: 1;
