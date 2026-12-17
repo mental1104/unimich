@@ -132,7 +132,7 @@
         <Icon icon={mdiSourceBranch} size="18" /><span class="max-sm:sr-only">{$t('version_picker.versions')}</span>
       </button>
     {/if}
-    {#if canReview && !asset.isEdited && !asset.exifInfo?.projectionType}
+    {#if canReview && (!asset.isEdited || review.projection) && !asset.exifInfo?.projectionType}
       <button
         type="button"
         data-testid="viewer-thirds"

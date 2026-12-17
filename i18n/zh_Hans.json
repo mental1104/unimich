@@ -815,6 +815,9 @@
     "outside": "裁切框外"
   },
   "version_picker": {
+    "outside": "原对焦点已被裁出",
+    "estimate": "预览匹配估算位置",
+    "inherited": "原片手动点",
     "adjusted": "调节版本",
     "detach": "删除节点",
     "detachHint": "从堆叠中移出这张照片？图库仍会保留文件。",

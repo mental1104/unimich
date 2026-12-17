@@ -149,7 +149,7 @@
   {/if}
 {/snippet}
 
-{#if settings.exposure.length || settings.whiteBalance.length || capture || histogram || pin}
+{#if settings.exposure.length || settings.whiteBalance.length || capture || histogram || pin || boxes.length || points.length || review.focus.outside}
   <div class="divide-y divide-gray-200 text-[13px] dark:divide-gray-700" data-testid="photo-review">
     {#if settings.exposure.length || settings.whiteBalance.length || pin}
       <div class="pb-2">
@@ -204,9 +204,13 @@
         }}
       />
     {/if}
-    {#if asset.isEdited && (hasTarget || codes.length || histogram)}
+    {#if asset.isEdited && !review.projection && (hasTarget || codes.length || histogram)}
       <p class="py-2 text-xs text-gray-600 dark:text-gray-400">{$t('photo_review.edited')}</p>
     {/if}
+    {#if review.focus.outside && boxes.length === 0 && points.length === 0}<p class="py-2 text-xs">
+        {$t('version_picker.outside')}
+      </p>{/if}
+    {#if review.focus.estimated && boxes.length > 0}<p class="py-2 text-xs">{$t('version_picker.estimate')}</p>{/if}
     {#if focus || status || hasTarget || codes.length}
       <section class="space-y-1.5 py-3">
         <div class="flex flex-wrap items-center justify-between gap-1">
@@ -284,7 +288,7 @@
               <p class="text-xs/relaxed tabular-nums">{codes.join(' · ')}</p>
             </details>
           {/if}
-          {#if !asset.isEdited}
+          {#if !asset.isEdited || review.projection}
             <p class="text-xs text-gray-600 dark:text-gray-400">
               {$t(points.length > 0 ? 'photo_review.point_hint' : 'photo_review.codes_only')}
             </p>

@@ -1,5 +1,6 @@
 import type { PortraitGuide } from '#lib/queries/framing.query.ts';
 import { estimateFocusPoints, projectRegion, type PhotoExif } from '#lib/utils/photo-review.ts';
+import { projectFocus, type Projection } from '#lib/utils/version-geometry.ts';
 import { AssetTypeEnum, type AssetResponseDto } from '@immich/sdk';
 import type { ZoomImageWheelState } from '@zoom-image/core';
 import { exposureSeconds } from './composition-geometry.ts';
@@ -33,12 +34,16 @@ export class PhotoReviewSession {
     getAsset: () => AssetResponseDto,
     getExif: () => PhotoExif | undefined,
     readonly portrait?: PortraitContext,
+    private readonly mapping: () => Projection | null | undefined = () => undefined,
   ) {
     this.showThirds = !!portrait;
     this.getAsset = getAsset;
     this.getExif = getExif;
   }
 
+  get projection() {
+    return this.mapping();
+  }
   // 与摄影索引使用相同的拍摄参数，等当前照片的详情就绪再开放构图复盘。
   get hasCaptureExposure() {
     const exif = this.getExif();
@@ -51,7 +56,21 @@ export class PhotoReviewSession {
     const asset = this.getAsset();
     const exif = asset.type === AssetTypeEnum.Image ? this.getExif() : undefined;
     const key = photoReviewKey(asset);
-    const frame = exif && !asset.isEdited && this.frame?.key === key ? this.frame : undefined;
+    const frame = exif && (!asset.isEdited || this.projection) && this.frame?.key === key ? this.frame : undefined;
+    const mapped = frame && this.projection ? projectFocus(this.projection, frame) : undefined;
+    if (mapped) {
+      const targets = mapped.boxes.filter((box) => !box.subject);
+      const subject = targets.length === 0 && mapped.boxes.find((box) => box.subject);
+      if (subject) targets.push(subject);
+      return {
+        ...mapped,
+        frame,
+        hasTarget: targets.length > 0,
+        subject: !!subject,
+        codes: mapped.points.map((p) => p.code),
+        boxes: targets,
+      };
+    }
     const regions = Array.isArray(exif?.capture?.regions) ? exif.capture.regions : [];
     // 相机可以同时记录多个对焦框。只有缺少相机框时才单独展示主体区域。
     const targets = regions.filter((r) => r.kind === 'af_box');
@@ -63,7 +82,7 @@ export class PhotoReviewSession {
       : [];
     const hasTarget = targets.length > 0;
     const points = exif && frame && !hasTarget && codes.length > 0 ? estimateFocusPoints(exif, frame) : [];
-    return { frame, hasTarget, subject: !!subject, codes, boxes, points };
+    return { frame, hasTarget, subject: !!subject, codes, boxes, points, outside: 0, estimated: false };
   });
 
   readonly focusLabel = $derived(
@@ -87,5 +106,5 @@ export class PhotoReviewSession {
 }
 
 export function photoReviewKey(asset: AssetResponseDto) {
-  return [asset.id, asset.checksum, asset.thumbhash].join(':');
+  return [asset.id, asset.checksum, asset.thumbhash, asset.isEdited, asset.updatedAt].join(':');
 }

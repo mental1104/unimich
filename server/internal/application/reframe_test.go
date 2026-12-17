@@ -19,3 +19,13 @@ func TestCropRecipe(t *testing.T) {
 		}
 	}
 }
+
+func TestCropVersionID(t *testing.T) {
+	id := func(checksum, recipe string) string {
+		return cropVersionID(photoOriginalOperationID("asset", checksum, recipe))
+	}
+	v := id("source", "crop")
+	if len(v) != 36 || v[14] != '4' || !slices.Contains([]byte("89ab"), v[19]) || v != id("source", "crop") || v == id("other", "crop") || v == id("source", "mirror") {
+		t.Fatal(v)
+	}
+}

@@ -1,6 +1,7 @@
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
+import { createHash } from 'node:crypto';
 
 const bins = Array.from({ length: 256 }, () => 1);
 const histogram = {
@@ -35,6 +36,10 @@ const capture = {
 };
 
 test.beforeEach(async ({ context, api }) => {
+  await context.route('**/api/fork/photo-edit-advice', (route) => route.fulfill({ json: { projects: [] } }));
+  await context.route('**/api/assets/*/edits', (route) =>
+    route.fulfill({ json: { assetId: route.request().url().split('/').at(-2), edits: [] } }),
+  );
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
   await context.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
 });
@@ -680,4 +685,103 @@ test('closing details clears the review session and focus zoom, preserving manua
   await expect(panel).toHaveCount(0);
   await app.viewer.infoButton.click();
   await expect(zoom).toHaveText('photo_review.reset');
+});
+
+for (const cropped of [false, true]) {
+  test('focus follows saved mirror with crop outside ' + cropped, async ({ page, app, api, data }) => {
+    const asset = factory.asset({
+      width: 1200,
+      height: 800,
+      isEdited: true,
+      exifInfo: { orientation: '1', exifImageWidth: 1200, exifImageHeight: 800, fNumber: 4, exposureTime: '1/500' },
+    });
+    data.addAssets(asset);
+    api.on({ getAssetInfo: () => ({ json: { ...asset, exifInfo: { ...asset.exifInfo, capture } } }) });
+    await page.route('**/api/assets/*/edits', (route) =>
+      route.fulfill({
+        json: {
+          assetId: asset.id,
+          edits: [
+            ...(cropped ? [{ action: 'crop', parameters: { x: 600, y: 400, width: 600, height: 400 } }] : []),
+            { action: 'mirror', parameters: { axis: 'horizontal' } },
+          ],
+        },
+      }),
+    );
+    await page.goto(Route.viewAsset({ id: asset.id }));
+    await app.viewer.waitForAsset(asset);
+    const region = page.getByTestId('review-region');
+    if (cropped) {
+      await app.viewer.openDetailPanel();
+      await page.getByTestId('capture-tab').click();
+      await expect(app.viewer.detailPanel).toContainText('version_picker.outside');
+      await expect(region).toHaveCount(0);
+    } else {
+      await expect(region).toBeVisible();
+      await expect(region).toHaveAttribute('style', /left: 62.5%/);
+      await expect(region).toHaveAttribute('style', /top: 30%/);
+    }
+  });
+}
+
+test('reads a cumulative transform without a parent, rejects stale source and retains the current manual point', async ({
+  page,
+  api,
+  app,
+  data,
+}) => {
+  const root = factory.asset({ width: 1200, height: 800 });
+  const child = factory.asset({
+    id: '22c66551-87f8-4c63-801b-2d09ab94ce4c',
+    originalFileName: 'crop-22c66551-87f8-4c63-801b-2d09ab94ce4c.jpg',
+    width: 600,
+    height: 400,
+  });
+  data.addAssets([child]);
+  const hash = (v: string) => createHash('sha256').update(v).digest('hex');
+  const snapshot = {
+    source: hash(child.id + ':' + root.id),
+    sourceChecksum: hash(root.checksum),
+    checksum: hash(child.checksum),
+    sourceWidth: 1200,
+    sourceHeight: 800,
+    width: 600,
+    height: 400,
+    matrix: [-1, 0, 0, 1, 700, -100],
+  };
+  await page.route('**/api/fork/photo-edit-advice', (r) => r.fulfill({ json: { projects: [{ assetId: root.id }] } }));
+  await page.route('**/api/assets/' + child.id + '/metadata', (r) =>
+    r.fulfill({ json: [{ key: 'fork.crop-geometry-v1', value: snapshot }] }),
+  );
+  for (const asset of [root, child])
+    await page.route('**/api/fork/framing/' + asset.id, (r) =>
+      r.fulfill({
+        json: {
+          id: asset.id,
+          version: '1',
+          snow: 0,
+          portrait: 0,
+          manual: asset === child ? { x: 0.3, y: 0.2 } : { x: 0.25, y: 0.25 },
+        },
+      }),
+    );
+  api.on({
+    getAssetInfo: ({ params }) => ({
+      json: params.id === child.id ? child : { ...root, exifInfo: { ...root.exifInfo, capture } },
+    }),
+  });
+  await page.goto(Route.viewAsset({ id: child.id }));
+  await app.viewer.waitForAsset(child);
+  const region = page.getByTestId('review-region');
+  await expect(region).toHaveAttribute('style', /left: 41.66/);
+  await expect(region).toHaveAttribute('style', /top: 35%/);
+  await page.getByRole('button', { name: 'composition_review.title' }).click();
+  await expect(page.getByTestId('composition-focus1')).toBeVisible();
+  await expect(page.getByTestId('composition-manual1')).toHaveText('composition_review.manual');
+  snapshot.sourceChecksum = 'changed';
+  const done = page.waitForResponse('**/api/assets/' + root.id);
+  await page.reload();
+  await done;
+  await app.viewer.waitForAsset(child);
+  await expect(region).toHaveCount(0);
 });

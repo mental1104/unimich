@@ -815,6 +815,9 @@
     "outside": "Outside crop"
   },
   "version_picker": {
+    "outside": "Focus outside crop",
+    "estimate": "Estimated from preview alignment",
+    "inherited": "Original manual point",
     "adjusted": "Adjustment",
     "detach": "Remove node",
     "detachHint": "Remove from the stack? The photo stays in your library.",

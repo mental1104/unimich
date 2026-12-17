@@ -101,7 +101,7 @@
   const isHighlighting = $derived(highlightedBoxes.length > 0);
   const canReview = $derived(
     asset.hasMetadata &&
-      !asset.isEdited &&
+      (!asset.isEdited || !!review?.projection) &&
       !vectorImage &&
       !asset.duration &&
       !asset.exifInfo?.projectionType &&
@@ -125,7 +125,7 @@
     if (!session) return;
     const image = assetViewerManager.imgRef;
     const quality = assetViewerManager.imageLoaderStatus?.quality;
-    const { width, height } = asset;
+    const { width, height } = review?.projection?.output ?? asset;
     if (
       canReview &&
       image &&
@@ -150,13 +150,15 @@
     const points = review.showFocus && focus.points.length > 0 ? focus.points : undefined;
     const mask = review.mask?.key === reviewKey && !isHighlighting ? review.mask : undefined;
     const label = [
+      focus.estimated && boxes.length > 0 ? $t('version_picker.estimate') : undefined,
+      focus.outside && boxes.length === 0 && !points ? $t('version_picker.outside') : undefined,
       boxes.length > 0 && focus.subject ? $t('photo_review.subject') : undefined,
       points ? (points.length === 1 ? points[0].code + ' · ' : '') + $t('photo_review.estimated_points') : undefined,
       mask?.label,
     ]
       .filter(Boolean)
       .join(' · ');
-    return { boxes, points, mask: mask?.image, label };
+    return { boxes, points, estimated: focus.estimated, mask: mask?.image, label };
   });
   let maskCanvas = $state<HTMLCanvasElement>();
   $effect(() => {
@@ -386,7 +388,11 @@
               class={[
                 'absolute -translate-1/2',
                 multiple ? 'shadow-[0_0_0_1px_#0006]' : 'shadow-[0_0_0_1px_#0009,inset_0_0_0_1px_#0006]',
-                box.subject ? 'border-dashed border-white' : 'border-[#67ffdc]',
+                overlay.estimated
+                  ? 'border-dashed border-amber-300'
+                  : box.subject
+                    ? 'border-dashed border-white'
+                    : 'border-[#67ffdc]',
                 box.round && 'rounded-full',
               ]}
               style:left={box.x * 100 + '%'}

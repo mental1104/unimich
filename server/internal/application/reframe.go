@@ -77,14 +77,15 @@ func (c *PhotoEditCommitter) Crop(ctx context.Context, actor domain.Actor, w *Ph
 		return row, fault(domain.Unavailable, "Crop renderer busy")
 	}
 	recipe, _ := json.Marshal(edits)
-	version := photoOriginalOperationID(id, checksum, string(recipe))
+	legacy := photoOriginalOperationID(id, checksum, string(recipe))
+	version := cropVersionID(legacy)
 	rows, e := c.service.versions.PhotoEditVersions(ctx, actor.User.ID, id)
 	if e != nil {
 		return row, e
 	}
 	for _, existing := range rows {
-		if existing.ID == version {
-			return c.Commit(ctx, actor, id, version)
+		if existing.ID == version || existing.ID == legacy {
+			return c.Commit(ctx, actor, id, existing.ID)
 		}
 	}
 	renderer, ok := w.workspace.(interface {
@@ -120,4 +121,9 @@ func (c *PhotoEditCommitter) Crop(ctx context.Context, actor domain.Actor, w *Ph
 		return row, e
 	}
 	return c.Commit(ctx, actor, id, row.ID)
+}
+
+// 资产接口只接受 v4 格式。保留操作摘要的其他位，确保重复提交得到相同的资产 ID。
+func cropVersionID(operation string) string {
+	return operation[:14] + "4" + operation[15:]
 }

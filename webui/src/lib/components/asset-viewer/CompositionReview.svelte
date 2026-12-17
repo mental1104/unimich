@@ -1,12 +1,15 @@
 <script lang="ts">
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { eventManager } from '#lib/managers/event-manager.svelte.ts';
+  import { queryClient } from '#lib/queries/client.ts';
   import { saveCropVersion } from '#lib/queries/crop-version.query.ts';
+  import { versionFocusQuery } from '#lib/queries/version-focus.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { getDimensions } from '#lib/utils/asset-utils.ts';
   import { getNaturalSize, scaleToFit, type Point } from '#lib/utils/container-utils.ts';
   import { matchesAspect, samplePreview, validHistogram, type PhotoExif } from '#lib/utils/photo-review.ts';
+  import { projectFocus } from '#lib/utils/version-geometry.ts';
   import {
     AssetEditAction,
     AssetMediaSize,
@@ -16,6 +19,7 @@
   } from '@immich/sdk';
   import { Icon, toastManager } from '@immich/ui';
   import { mdiClose, mdiCrop, mdiCrosshairs, mdiGrid, mdiInformationOutline, mdiRestore } from '@mdi/js';
+  import { createQuery } from '@tanstack/svelte-query';
   import { onMount, type Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
   import PortraitReadout from './PortraitReadout.svelte';
@@ -102,7 +106,23 @@
   const size = $derived(frame ? scaleToFit(frame, { width, height }) : { width: 0, height: 0 });
   const mismatch = $derived(!!(analysis && frame && !matchesAspect(analysis, frame)));
   const detected = $derived(frame ? analysisMarkers(analysis, frame) : []);
-  const camera = $derived(frame ? cameraMarkers(exif, frame, asset.isEdited) : []);
+  const mapping = createQuery(
+    () => versionFocusQuery(asset, permitted, true, true),
+    () => queryClient,
+  );
+  const mapped = $derived(permitted && frame && mapping.data ? projectFocus(mapping.data, frame) : undefined);
+  const camera = $derived.by((): Marker[] => {
+    if (!mapped) return frame ? cameraMarkers(exif, frame, asset.isEdited) : [];
+    return [
+      ...mapped.boxes.map(({ x, y, width, height, subject }): Marker => ({
+        x,
+        y,
+        kind: mapped.estimated ? 'estimated' : subject ? 'subject' : 'focus',
+        box: width ? { x: x - width / 2, y: y - height / 2, width, height } : undefined,
+      })),
+      ...mapped.points.map(({ x, y }): Marker => ({ x, y, kind: 'estimated' })),
+    ];
+  });
   const af = $derived(camera.filter((p) => p.kind !== 'subject'));
   const center = $derived(detected.find((p) => p.kind === 'saliency') ?? frame?.contrast);
   const candidates = $derived.by(() => {
@@ -115,13 +135,19 @@
     if (firstCamera) points.push(firstCamera);
     if (center) points.push(center);
     points.push(...camera.slice(1));
-    if (correction) points.unshift({ kind: 'manual', x: correction.x, y: correction.y });
+    const chosen = correction ?? mapped?.manual;
+    if (chosen) points.unshift({ kind: 'manual', x: chosen.x, y: chosen.y });
     const counts: Partial<Record<Marker['kind'], number>> = {};
     return points.map((p) => {
       const order = (counts[p.kind] ?? 0) + 1;
       counts[p.kind] = order;
       const n = points.some((other) => other !== p && other.kind === p.kind) ? ' ' + order : '';
-      return { ...p, key: p.kind + order, name: $t(`composition_review.${p.kind}`) + n };
+      return {
+        ...p,
+        key: p.kind + order,
+        name:
+          p.kind === 'manual' && !correction ? $t('version_picker.inherited') : $t(`composition_review.${p.kind}`) + n,
+      };
     });
   });
   const initial = $derived(mismatch ? undefined : ranked?.measure);
@@ -402,7 +428,7 @@
             onclick={() => pick(point.key)}
             data-testid={'composition-' + point.key}>{point.name}</button
           >
-          {#if point.kind === 'manual'}
+          {#if point.kind === 'manual' && correction}
             <button
               type="button"
               disabled={busy}
@@ -664,6 +690,7 @@
         {/if}
         <section class="overlays">
           <h3>{$t('composition_review.overlay')}</h3>
+          {#if mapped?.estimated && nearestAf}<p>{$t('version_picker.estimate')}</p>{/if}
           {#if nearestAf}
             <label class="af">
               <input type="checkbox" bind:checked={showFocus} disabled={!show} />
@@ -675,7 +702,15 @@
               >
             </label>
           {:else}
-            <p>{$t(asset.isEdited ? 'photo_review.edited' : 'composition_review.no_focus')}</p>
+            <p>
+              {$t(
+                mapped?.outside
+                  ? 'version_picker.outside'
+                  : asset.isEdited && !mapped
+                    ? 'photo_review.edited'
+                    : 'composition_review.no_focus',
+              )}
+            </p>
           {/if}
           {#if center}
             <label class="balance">

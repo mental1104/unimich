@@ -17,6 +17,7 @@
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
   import { getStackPhotoDetails } from '#lib/queries/asset.query.ts';
   import { versionLabel } from '#lib/queries/photo-versions.svelte.ts';
+  import { versionFocusQuery } from '#lib/queries/version-focus.query.ts';
   import { getAssetActions } from '#lib/services/asset.service.ts';
   import { getPersonAssetActions } from '#lib/services/person.service.ts';
   import { faceManager } from '#lib/stores/face.svelte.ts';
@@ -197,6 +198,7 @@
     () => asset,
     () => photoExif,
     untrack(() => initialPortrait),
+    () => (ownPhoto && canReadMetadata ? projection.data : undefined),
   );
   $effect(() => {
     // 只在用户收起侧栏时结束本轮对比，切图或遇到缺失元数据的照片不中断。
@@ -233,6 +235,13 @@
       asset.ownerId === authManager.user.id &&
       asset.type === AssetTypeEnum.Image &&
       !asset.isTrashed,
+  );
+  const projection = createQuery(() =>
+    versionFocusQuery(
+      { ...asset, exifInfo: photoExif },
+      ownPhoto && canReadMetadata && !previewStackedAsset,
+      versions.matched,
+    ),
   );
   const canReview = $derived(ownPhoto && asset.visibility === AssetVisibility.Timeline && review.hasCaptureExposure);
   const canCropVersion = $derived(

@@ -4,6 +4,9 @@ import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 
 test.beforeEach(async ({ context, api }) => {
+  await context.route('**/api/assets/*/edits', (route) =>
+    route.fulfill({ json: { assetId: route.request().url().split('/').at(-2), edits: [] } }),
+  );
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
   await context.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
 });
@@ -61,13 +64,28 @@ test('saves manual corrections in original coordinates, restores them and closes
   await page.getByTestId('composition-align').click();
   await expect(page.getByTestId('composition-reset')).toBeEnabled();
   const versions: unknown[] = [];
+  const child = factory.asset({ id: '12c66551-87f8-4c63-801b-2d09ab94ce4c' });
+  const snapshots: unknown[] = [];
+  await page.route('**/api/assets/' + child.id, (r) => r.fulfill({ json: child }));
+  await page.route('**/api/assets/' + child.id + '/metadata', (r) => {
+    expect(r.request().method()).toBe('PUT');
+    const { items } = r.request().postDataJSON();
+    snapshots.push(...items);
+    return r.fulfill({ json: items });
+  });
   await context.route('**/api/fork/assets/' + asset.id + '/crop-version', async (route) => {
     versions.push(route.request().postDataJSON());
-    await route.fulfill({ json: { id: 'new-photo' } });
+    await route.fulfill({ json: { id: child.id } });
   });
   expect(versions).toHaveLength(0);
   await page.getByTestId('composition-save').click();
   await expect.poll(() => versions.length).toBe(1);
+  await expect.poll(() => snapshots.length).toBe(1);
+  expect(snapshots[0]).toMatchObject({
+    key: 'fork.crop-geometry-v1',
+    value: { sourceWidth: 1200, sourceHeight: 800, matrix: [1, 0, 0, 1, expect.any(Number), expect.any(Number)] },
+  });
+  expect(JSON.stringify(snapshots)).not.toContain(asset.id);
   expect(versions[0]).toMatchObject({
     checksum: asset.checksum,
     edits: [{ action: 'crop', parameters: { width: expect.any(Number), height: expect.any(Number) } }],
