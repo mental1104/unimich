@@ -39,6 +39,8 @@ import SwiftUI
     setShortcut(shortcuts[shortcuts.indices.contains(index) ? index : 0])
     NotificationCenter.default.addObserver(
       self, selector: #selector(showHub), name: Notification.Name("hubShortcut"), object: nil)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(showAffinity), name: Notification.Name("affinityPicker"), object: nil)
     DistributedNotificationCenter.default().addObserver(
       self, selector: #selector(reopenHub(_:)), name: Notification.Name("local.unimich.show"),
       object: nil)
@@ -61,6 +63,10 @@ import SwiftUI
     } else {
       model?.shortcutWarning = ""
     }
+  }
+  @objc func showAffinity() {
+    model?.choose("affinity")
+    present()
   }
   @objc func quitHub() { NSApp.terminate(nil) }
   @objc func reopenHub(_ note: Notification) {

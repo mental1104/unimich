@@ -88,6 +88,10 @@ enum PublishError: String, LocalizedError {
 }
 
 enum UploadKey {
+  static func valid(_ key: String) -> Bool {
+    key.range(of: "^[A-Za-z0-9_+=/-]{32,128}$", options: .regularExpression) != nil
+  }
+
   static func query(_ origin: String) -> [String: Any] {
     [
       kSecClass as String: kSecClassGenericPassword,
@@ -282,11 +286,17 @@ enum Publisher {
     let site = library.origin
     let credential: String?
     if let key { credential = key }
+    else if let session = library.uploadSession, session.site == site { credential = session.key }
     else {
       credential = try await Task.detached { try UploadKey.read(site, interactive: false) }.value
     }
-    guard let credential, credential.range(of: "^[A-Za-z0-9_+=/-]{32,128}$", options: .regularExpression) != nil else { throw PublishError.credential }
-    try await commit(site, source: source, version: version, key: credential)
+    guard let credential, UploadKey.valid(credential) else { throw PublishError.credential }
+    do {
+      try await commit(site, source: source, version: version, key: credential)
+    } catch PublishError.denied {
+      library.uploadSession = nil
+      throw PublishError.denied
+    }
   }
 }
 
@@ -324,6 +334,7 @@ struct PublishPane: View {
         else { throw PublishError.credential }
         if needsKey {
           try UploadKey.store(secret, origin: library.origin)
+          library.uploadSession = nil
           needsKey = false
           key = ""
         }

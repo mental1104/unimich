@@ -33,21 +33,13 @@ struct ReturnQueue: Codable {
     for path in files {
       let working = URL(fileURLWithPath: path)
       let directory = working.deletingLastPathComponent()
-      let batch = directory.deletingLastPathComponent().deletingLastPathComponent()
-      let id = directory.lastPathComponent
-      let original = batch.appendingPathComponent("Media/" + id + "/" + working.lastPathComponent)
-      guard directory.deletingLastPathComponent().lastPathComponent == "Edits",
-        batch.deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL.path == root.resolvingSymlinksInPath().path,
-        directory.resolvingSymlinksInPath().path == directory.path,
-        original.resolvingSymlinksInPath().path == original.path, Stamp(original) != nil,
-        let manifest = try? String(contentsOf: batch.appendingPathComponent("selection.tsv"), encoding: .utf8),
-        manifest.components(separatedBy: "\n").contains(id + "\tMedia/" + id + "/" + working.lastPathComponent),
+      guard let original = source(working, root: root),
         let entries = try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
       else { continue }
       for entry in entries {
         let file = directory.appendingPathComponent(entry.lastPathComponent)
         guard let stamp = Stamp(file), finished[file.path] != stamp,
-          let output = Output(file, selected: []), !output.video, output.sources == [id] else { continue }
+          let output = Output(file, selected: []), !output.video, output.sources == [directory.lastPathComponent] else { continue }
         if pending[file.path] == stamp { choices.append((output, stamp, original)) }
         pending[file.path] = stamp
       }
@@ -71,10 +63,17 @@ struct ReturnQueue: Codable {
     let site = origin
     Task {
       defer { authorizing = false }
-      let ready = await Task.detached { (try? UploadKey.read(site)) != nil }.value
-      versionStatus = ready ? "已读取上传密钥" : "未获授权，请在成片入库中配置上传密钥"
+      let key = await Task.detached { try? UploadKey.read(site) }.value
+      guard site == origin, automaticVersions else { return }
       versionSource = nil
-      if ready { failedReturns.removeAll() }
+      guard let key, UploadKey.valid(key) else {
+        uploadSession = nil
+        versionStatus = "未获授权，请在成片入库中配置上传密钥"
+        return
+      }
+      uploadSession = (site, key)
+      versionStatus = "本次运行已授权，关闭自动叠放后清除。"
+      failedReturns.removeAll()
     }
   }
 
@@ -85,10 +84,14 @@ struct ReturnQueue: Codable {
       returns = saved
       returns.pending = [:]
     }
+    if let archive {
+      for path in returns.files { try? returns.mark(URL(fileURLWithPath: path), root: archive) }
+    }
     returnTask = Task { [weak self] in
       while !Task.isCancelled {
         try? await Task.sleep(for: .seconds(4))
         guard let self else { return }
+        self.receiveAffinityAction()
         await self.scanReturns()
       }
     }

@@ -33,6 +33,16 @@ import Foundation
     queue.register(working)
     queue.register(working)
     precondition(queue.files.count == 1)
+    try queue.mark(working, root: root)
+    try queue.mark(working, root: root)
+    let marker = try String(contentsOf: edits.appendingPathComponent(".unimich-source"), encoding: .utf8)
+    precondition(marker == "a.jpg")
+    precondition(queue.originalID("view " + id) == id)
+    precondition(queue.originalID("view " + other) == nil)
+    precondition(queue.originalID("view ../" + id) == nil)
+    precondition(queue.source(working, root: batch) == nil)
+    precondition(queue.source(edits.appendingPathComponent("still.jpg"), root: root) == nil)
+    try Data([4]).write(to: edits.appendingPathComponent(".Unimich-test.png"))
     let saved = try JSONEncoder().encode(queue)
     queue = try JSONDecoder().decode(ReturnQueue.self, from: saved)
     precondition(queue.ready(root: root).isEmpty)
@@ -48,6 +58,10 @@ import Foundation
     precondition(queue.ready(root: root).first?.0.file.path == working.path)
     precondition(queue.ready(root: batch).isEmpty)
     let state = Library(base: URL(string: "http://127.0.0.1:1/check/")!)
+    state.uploadSession = ("https://example.invalid", "test")
+    state.automaticVersions = false
+    precondition(state.uploadSession == nil)
+    state.automaticVersions = true
     func asset(_ i: Int, _ supported: Bool = true) -> Asset {
       Asset(
         ID: String(i), OriginalFileName: "image.jpg", Type: "IMAGE", FileCreatedAt: "", Width: 100,

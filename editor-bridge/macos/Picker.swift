@@ -204,13 +204,17 @@ struct Filter: Encodable {
   }
 
   var returns = ReturnQueue()
+  var uploadSession: (site: String, key: String)?
   var returnTask: Task<Void, Never>?
   var failedReturns: [String: ReturnQueue.Stamp] = [:]
   @Published var versionStatus = ""
   @Published var versionSource: String?
   @Published var authorizing = false
   @Published var automaticVersions = !UserDefaults.standard.bool(forKey: "disableVersionReturn") {
-    didSet { UserDefaults.standard.set(!automaticVersions, forKey: "disableVersionReturn") }
+    didSet {
+      if !automaticVersions { uploadSession = nil }
+      UserDefaults.standard.set(!automaticVersions, forKey: "disableVersionReturn")
+    }
   }
   @Published var affinityFiles: [URL] = []
 
@@ -223,7 +227,13 @@ struct Filter: Encodable {
     do {
       let editor = try await NSWorkspace.shared.open(affinityFiles, withApplicationAt: app, configuration: config)
       if automaticVersions {
-        for working in affinityFiles { returns.register(working) }
+        for working in affinityFiles {
+          returns.register(working)
+          if let archive {
+            do { try returns.mark(working.resolvingSymlinksInPath(), root: archive) }
+            catch { versionStatus = "工作文档关联失败，请重新发送。"; versionSource = nil }
+          }
+        }
         saveQueue()
       }
       editor.unhide()
@@ -480,6 +490,14 @@ struct PickerWindow: View {
           .help("保存工作副本或导出到同目录后，自动叠放至 Unimich 原图，单张最大 32 MiB")
       }
       if library.affinity && library.automaticVersions {
+        Menu("Affinity 脚本") {
+          ForEach(AffinityAction.allCases, id: \.rawValue) { action in
+            Button("复制「" + action.title + "」") { library.copyScript(action) }
+          }
+        }.disabled(library.archive == nil)
+        Button("从剪贴板保存新版本…") { library.pasteVersion() }
+          .disabled(library.sending || library.selected.count != 1)
+          .help("在 Affinity 中复制合并的画面，再勾选曾发送的原片。")
         Button(library.authorizing ? "等待钥匙串授权…" : "授权自动叠放…") {
           library.authorizeReturns()
         }.disabled(library.authorizing)

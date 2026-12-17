@@ -1,3 +1,8 @@
+2026-12-17 | Affinity 脚本交接和剪贴板版本回传
+- 基于 dev 5cfa31563，沿用官方 v3.4.2，未同步上游。保留 Fork 独立 editor-bridge，affinity/Unimich.js 和 macos/Affinity.swift 按当前工作文档及登记清单匹配原片，提供选片、整图 PNG 回传及查看原片脚本。Picker、Hub、Returns 和 Publish 支持剪贴板确认、站点限定的本次运行授权和已有版本判重。未改 HTTP API、数据库、Web、iOS 或 Resolve 导入。
+- Mac mini 复用内置盘缓存，工作区有其他任务未提交改动，构建范围仅 editor-bridge。./unimich editor-bridge check、build、签名检查通过，原位更新签名 Picker，保留助手。Go vet/test、Swift 检查、Node 模拟 SDK 三项通过，含同名文件隔离、拒绝未登记文档、超限和导出失败。保留已有钥匙串弃用警告。Affinity 3.3.3 已核对菜单复制、拷贝合并项和确认框控件，取消未提交。模拟渲染回放已提交的相同 PNG，实际 Picker 队列完成并只读核对无重复，临时副本约 10 MiB 已移入废纸篓。
+- 脚本开关关闭，远程界面无法切换。真实脚本执行、剪贴板确认后提交、后台授权新版本、重启持久授权、全新安装和 Windows 未验证。若关联或上传异常，关闭自动叠放，退出后从安装目录 .affinity-upgrade.*/before.app 恢复原 Picker，保留工作批次和服务器版本。
+
 2026-12-17 | Web 相册页大分区排序
 - 基于 dev ccf4c5661，沿用官方 v3.4.2，未同步上游。Fork AlbumCategories.svelte 复用卡片排序工具，支持拖到自定义分区前后和 Alt 加左右键移动，默认分区固定首位并保留相册投放。browse-preferences.ts 按浏览器账号保存分区 ID 顺序，新分区追加，跨设备不同步。无接口、数据库、SDK 或原生端变更，工作室仍仅本机。
 - Mac mini 复用 Web 构建目录，清理两份过渡包约 66 MiB。构建、ESLint、tsc、Svelte 检查通过。group-menu.spec.ts 验证双向拖拽、默认首位、选中态、刷新和键盘。初测小标题弹窗超时及卡片拖动失准，custom-order.spec.ts 固定拖动视口后 Chrome for Testing 156 模拟接口全套相册 36 项通过。NAS Web 入口 401f6535、健康、匿名鉴权和备份校验通过，线上页面模拟接口 21 项通过。真实图库、Safari 与原生端未验证。异常用 web-album-partition-order-20261217/previous.tar.gz 恢复静态入口并重启 API，旧版忽略本地顺序。
