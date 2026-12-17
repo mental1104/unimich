@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"crypto/rand"
+	"crypto/sha256"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -150,8 +151,8 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 		}
 		defer active.Unlock()
 		var ids []string
-		if r.URL.Path == "/send-album" {
-			var input struct{ Album, Type string }
+		if r.URL.Path == "/send-album" || r.URL.Path == "/album-plan" {
+			var input struct{ Album, Type, Digest string }
 			if (target != "resolve" && target != "lightroom") || runtime.GOOS != "darwin" || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&input) != nil {
 				http.Error(w, "请选择相簿", 400)
 				return
@@ -163,6 +164,18 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 			ids, err = client.AlbumSnapshot(r.Context(), input.Album, input.Type)
 			if err != nil {
 				http.Error(w, err.Error(), 409)
+				return
+			}
+			digest := albumDigest(target, input.Album, input.Type, ids)
+			if r.URL.Path == "/album-plan" {
+				json.NewEncoder(w).Encode(struct {
+					Count  int
+					Digest string
+				}{len(ids), digest})
+				return
+			}
+			if input.Digest != digest {
+				http.Error(w, "相簿已变化，请重新核对后导入", 409)
 				return
 			}
 			// 每次整簿导入独立生成当次快照，不能复用手选拖放的旧路径。
@@ -283,6 +296,7 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 	})
 	mux.HandleFunc("POST /prepare", stage)
 	mux.HandleFunc("POST /send", stage)
+	mux.HandleFunc("POST /album-plan", stage)
 	mux.HandleFunc("POST /send-album", stage)
 	routes := http.StripPrefix(prefix[:len(prefix)-1], mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -296,4 +310,10 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 		}
 		routes.ServeHTTP(w, r)
 	})
+}
+
+// 只在本机传递摘要，确认后重新读取相簿，成员或顺序变化时拒绝交接。
+func albumDigest(target, album, kind string, ids []string) string {
+	data, _ := json.Marshal([]any{target, album, kind, ids})
+	return fmt.Sprintf("%x", sha256.Sum256(data))
 }

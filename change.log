@@ -1,3 +1,8 @@
+2026-12-17 | Mac 素材中心照片墙、连续对比与导入范围确认
+- 基于 dev 245da4789，沿用官方 v3.4.2，未同步上游。保留 Fork editor-bridge。macos/Picker、Browse、Hub 改用日期分组、自动翻页、常驻胶片条、连续预览、双图缩放、RAW/JPEG 配对和静音悬停预览，收拢连接与设置。selection/browse.go 读取既有 localDateTime。手选含结果外素材时确认，picker.go 本机新增 /album-plan，/send-album 核对相簿快照摘要。须配套升级 Mac Picker 和 Bridge，无 NAS API、数据库、官方客户端改动。
+- Mac mini 内置盘复用缓存，构建仅含本轮 editor-bridge 改动。./unimich editor-bridge check、install 通过，含 Go vet/test（混合相簿、同数量换片拦截）、Swift 断言（范围、日期、配对、对比）、Node 脚本回归。原位升级保留助手，签名及已安装程序逐字节核对通过。复用约 24 MiB build 目录，检查程序自动清理。既有钥匙串弃用警告保留。
+- Mac 原生实测筛选、自动翻页、跨相簿胶片条、单项移除、双击视频预览、空格及方向键、P/X、Esc、双图和滚轮 400% 缩放、真实 RAW/JPEG 成对勾选、三目标切换、相簿与跨结果提示并取消。未执行实际交接和回传，未验证视频悬停连续播放、Windows 和全新安装。若范围或交接异常，取消发送，退出素材中心并从 245da4789 重建恢复配套程序，保留用户批次及授权助手。
+
 2026-12-17 | Web 照片详情与分支版本选片
 - 基于 dev 245da4789，沿用官方 v3.4.2，未同步上游。AssetViewer、AssetViewerNavBar、DeleteAction、DetailPanel、PhotoReview 区分信息、摄影、版本与 AI 入口；整理画面辅助、曝光和白平衡，保留共享页和快捷键，常规删除移入更多。VersionPicker、version-tree 只用本人当前可见堆叠内已提交的工作台来源建单父树，不从时间或封面推断。点线比父子，分叉比起点或末端，最多四张分页、双图滑动、联动缩放平移。复用 stack.service 切换主版本，搁置留在本浏览器；photo-edit-advice 页面按指定节点预选上传父版本。新增三语文案。未改 HTTP、数据库、原生客户端或编辑器桥接，工作室保持本机范围。
 - Mac mini Web 构建、ESLint、tsc、Svelte 检查通过，复用构建目录并清理三份过渡包约 99 MiB。初轮查看器全套遇到部分旧接口模拟缺失和归档导航超时，中止后针对本轮调整详情、工具栏、导航、搜索、分支测试与 app.ts，按照片路由过滤混合时间线样本。Chrome for Testing 156 模拟接口 41 项和中文界面检查通过。NAS 静态入口 7b8f038f、备份、健康、匿名鉴权通过，线上页面模拟接口 13 项通过。全套未重跑，真实图库回传、Safari 与原生端未验证。异常用 web-version-tree-20261217/previous.tar.gz 恢复入口并重启 API；主版本需在堆叠中重新指定。

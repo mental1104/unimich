@@ -80,7 +80,35 @@ import Foundation
     precondition(state.selected.isEmpty)
     let video = Asset(ID: "v", OriginalFileName: "clip.MP4", Type: "VIDEO", FileCreatedAt: "",
                       Width: 3840, Height: 2160, IsFavorite: false, Supported: true)
+    func sample(_ name:String,_ date:String)->Asset {
+      Asset(ID:name,OriginalFileName:name,Type:"IMAGE",FileCreatedAt:date,Width:100,Height:50,IsFavorite:false,Supported:true)
+    }
+    let raw = sample("DSC001.NEF","2026-01-01T12:34:56Z")
+    let jpeg = sample("dsc001.jpg","2026-01-01T12:34:56.000Z")
+    let nextDay = sample("DSC001.JPG","2026-01-02T12:34:56Z")
+    let ambiguous = sample("DSC001.jpeg","2026-01-01T12:34:56Z")
+    var local = raw
+    local.LocalDateTime = "2026-01-02T00:01:00"
+    precondition(local.day == "2026-01-02")
+    let samples = [raw,jpeg,nextDay]
+    precondition(BrowseGroup.groups(samples,dated:true).map{$0.items.count} == [2,1])
+    precondition(BrowseGroup.groups(samples,dated:false).count == 1)
+    precondition(BrowseGroup.pairs(samples)[raw.id]?.id == jpeg.id)
+    precondition(BrowseGroup.pairs(samples+[ambiguous]).isEmpty)
+    state.selectPair(raw,jpeg)
+    state.selectPair(jpeg,raw)
+    state.toggle(video)
+    state.results = [video]
+    precondition(state.outside == 2 && state.summary == "2 张照片 · 1 段视频")
+    state.openPreview(jpeg,list:state.selected,reference:raw)
+    precondition(state.previewItems.map(\.id) == [jpeg.id] && state.comparison?.id == raw.id)
+    state.toggle(jpeg)
+    precondition(state.previewItems.count == 1 && state.outside == 1)
+    state.selected = []
+    state.results = []
+    state.preview = nil
     state.target = "resolve"
+
     precondition(state.albumAction == "导入整个相簿")
     state.filter.Type = "VIDEO"
     precondition(state.albumAction == "导入相簿全部视频")

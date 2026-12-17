@@ -17,9 +17,9 @@ type Filter struct {
 }
 
 type Item struct {
-	ID, OriginalFileName, Type, FileCreatedAt string
-	Width, Height                             int
-	IsFavorite, Supported                     bool
+	ID, OriginalFileName, Type, FileCreatedAt, LocalDateTime string
+	Width, Height                                            int
+	IsFavorite, Supported                                    bool
 }
 
 type Results struct {

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -158,4 +159,59 @@ func TestPicker(t *testing.T) {
 	if downloads.Load() != 0 || sent != 1 {
 		t.Fatal("incorrect handoff count")
 	}
+}
+
+func TestAlbumPlan(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("macOS picker")
+	}
+	const album = "00000000-0000-4000-8000-000000000001"
+	const photo = "00000000-0000-4000-8000-000000000002"
+	const movie = "00000000-0000-4000-8000-000000000003"
+	var changed atomic.Bool
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/albums/" + album:
+			fmt.Fprintf(w, `{"id":%q,"assetCount":2}`, album)
+		case "/api/search/metadata":
+			id := movie
+			if changed.Load() {
+				id = "00000000-0000-4000-8000-000000000004"
+			}
+			fmt.Fprintf(w, `{"assets":{"items":[{"id":%q,"type":"IMAGE","originalFileName":"a.jpg"},{"id":%q,"type":"VIDEO","originalFileName":"b.mov"}]}}`, photo, id)
+		default:
+			t.Errorf("unexpected request %s", r.URL.Path)
+		}
+	}))
+	defer upstream.Close()
+	client, err := selection.Connect(upstream.URL, strings.NewReader("fixture-private"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const host = "127.0.0.1:4444"
+	handler := picker(client, t.TempDir(), "resolve", host, "/test/", nil, func() (string, error) { t.Fatal("unexpected NAS access"); return "", nil })
+	post := func(path, target, digest string, status int) string {
+		b, _ := json.Marshal(map[string]string{"Album": album, "Type": "VIDEO", "Digest": digest})
+		req := httptest.NewRequest("POST", "http://"+host+"/test/"+path, strings.NewReader(string(b)))
+		req.Header.Set("Origin", "http://"+host)
+		req.Header.Set("X-Unimich-Target", target)
+		out := httptest.NewRecorder()
+		handler.ServeHTTP(out, req)
+		if out.Code != status {
+			t.Fatal(path, out.Code, out.Body.String())
+		}
+		return out.Body.String()
+	}
+	for _, tc := range []struct{ target, kind, id string }{{"resolve", "VIDEO", movie}, {"lightroom", "IMAGE", photo}} {
+		var result struct {
+			Count  int
+			Digest string
+		}
+		if err := json.Unmarshal([]byte(post("album-plan", tc.target, "", 200)), &result); err != nil || result.Count != 1 || result.Digest != albumDigest(tc.target, album, tc.kind, []string{tc.id}) {
+			t.Fatal(err, result)
+		}
+	}
+	post("send-album", "resolve", "", 409)
+	changed.Store(true)
+	post("send-album", "resolve", albumDigest("resolve", album, "VIDEO", []string{movie}), 409)
 }

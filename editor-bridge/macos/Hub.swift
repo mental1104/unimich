@@ -134,84 +134,169 @@ struct DragHandle: NSViewRepresentable {
 }
 
 struct PreviewPane: View {
-  let library: Library
+  @ObservedObject var library: Library
   let asset: Asset
-  @State private var image: NSImage?
-  @State private var player: AVPlayer?
+  @State private var index = 0
   @State private var zoom = 1.0
-  @State private var failed = false
-  @State private var retry = 0
   @Environment(\.dismiss) private var dismiss
+  var items: [Asset] { library.previewItems }
+  var current: Asset { items.indices.contains(index) ? items[index] : asset }
+  var selected: Bool { library.selected.contains { $0.id == current.id } }
+  func move(_ delta: Int) {
+    guard items.indices.contains(index+delta) else { return }
+    index += delta
+    if current.Type == "VIDEO" { zoom = 1 }
+  }
+  func change(_ state: Bool) {
+    if selected != state { library.toggle(current) }
+  }
   var body: some View {
-    VStack {
+    VStack(spacing:12) {
       HStack {
-        Text(asset.OriginalFileName).font(.headline)
+        if let left = library.comparison {
+          Label(left.OriginalFileName, systemImage:"pin").lineLimit(1).truncationMode(.middle)
+          Divider().frame(height:16)
+        }
+        Text(current.OriginalFileName).font(.headline).lineLimit(1).truncationMode(.middle)
         Spacer()
-        if image != nil {
-          Slider(value: $zoom, in: 1...4).frame(width: 140).accessibilityLabel("放大预览")
+        if current.Type == "IMAGE" {
+          Button("\(Int(zoom*100))%") { zoom = 1 }.buttonStyle(.plain)
+          Slider(value:$zoom,in:1...4).frame(width:120).accessibilityLabel("放大预览")
         }
         Button("关闭预览") { dismiss() }.keyboardShortcut(.cancelAction)
-        Button("") { dismiss() }.keyboardShortcut(.space, modifiers: []).hidden().frame(width: 0)
       }
-      ZStack {
-        Color.black
-        if failed {
-          Button("预览不可用，点此重试") { retry += 1 }
-        } else if let player {
-          PlaybackView(player: player)
-        } else if let image {
-          GeometryReader { geo in
-            ScrollView([.horizontal, .vertical]) {
-              Image(nsImage: image).resizable().scaledToFit()
-                .frame(width: geo.size.width * zoom, height: geo.size.height * zoom)
+      HStack(spacing:4) {
+        if let left = library.comparison {
+          PreviewMedia(library:library,asset:left,zoom:zoom)
+            .overlay(alignment:.topLeading) {
+              Button(library.selected.contains{$0.id==left.id} ? "取消左图" : "选中左图") { library.toggle(left) }.padding()
             }
-          }
-        } else {
-          ProgressView()
         }
+        PreviewMedia(library:library,asset:current,zoom:zoom).id(current.id)
       }
-    }.padding().frame(
-      width: min(960, (NSScreen.main?.visibleFrame.width ?? 1000) - 60),
-      height: min(640, (NSScreen.main?.visibleFrame.height ?? 760) - 110)
-    )
-    .task(id: retry) {
+      HStack {
+        Button { move(-1) } label: { Image(systemName:"chevron.left") }.disabled(index==0).accessibilityLabel("上一张")
+        Text(library.comparison == nil ? "\(index+1) / \(items.count)" : "右图 \(index+1) / \(items.count)").monospacedDigit()
+        Button { move(1) } label: { Image(systemName:"chevron.right") }.disabled(index+1>=items.count).accessibilityLabel("下一张")
+        Text(current.info).foregroundStyle(.secondary)
+        Spacer()
+        Text(library.selected.count >= 500 ? "已达 500 项上限" : items.count > 1 ? "← → 切换   P 选中   X 取消" : "P 选中   X 取消").foregroundStyle(.secondary)
+        Button(selected ? "取消选中" : "选中") { change(!selected) }.buttonStyle(.borderedProminent).disabled(library.sending)
+      }
+    }.padding().frame(width:min(library.comparison == nil ? 1000 : 1320,(NSScreen.main?.visibleFrame.width ?? 1060)-60),
+                      height:min(760,(NSScreen.main?.visibleFrame.height ?? 800)-110))
+      .onChange(of:index,initial:true) { _,i in
+        if library.pagingPreview && i >= items.count-3 { library.search(more:true) }
+      }
+      .onAppear { index = items.firstIndex { $0.id == asset.id } ?? 0 }
+      .background(PreviewInput { event in
+        if event.type == .scrollWheel {
+          guard current.Type == "IMAGE" else { return false }
+          let factor = event.hasPreciseScrollingDeltas ? 0.01 : 0.15
+          zoom = min(4,max(1,zoom+event.scrollingDeltaY*factor))
+          return true
+        }
+        guard event.modifierFlags.intersection([.command,.option,.control]).isEmpty else {return false}
+        switch event.keyCode {
+        case 123: move(-1)
+        case 124: move(1)
+        case 49,53: dismiss()
+        default:
+          switch event.charactersIgnoringModifiers?.lowercased() {
+          case "p": change(true)
+          case "x": change(false)
+          default: return false
+          }
+        }
+        return true
+      })
+  }
+}
+
+// 仅在预览窗口为当前窗口时处理快捷键，避免截获搜索输入和其他应用事件。
+private struct PreviewInput: NSViewRepresentable {
+  let handle: (NSEvent)->Bool
+  init(_ handle: @escaping (NSEvent)->Bool) { self.handle = handle }
+  final class Monitor: NSView {
+    var handle: ((NSEvent)->Bool)?
+    var token: Any?
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      if let token { NSEvent.removeMonitor(token); self.token=nil }
+      guard window != nil else {return}
+      token = NSEvent.addLocalMonitorForEvents(matching:[.keyDown,.scrollWheel]) { [weak self] event in
+        guard let self, let window = self.window, window.isKeyWindow, event.window === window else {return event}
+        return self.handle?(event) == true ? nil : event
+      }
+    }
+  }
+  func makeNSView(context:Context)->Monitor { Monitor() }
+  func updateNSView(_ view:Monitor,context:Context) { view.handle = handle }
+  static func dismantleNSView(_ view:Monitor,coordinator:()) {
+    if let token = view.token { NSEvent.removeMonitor(token); view.token=nil }
+    view.handle=nil
+  }
+}
+
+private struct PreviewMedia: View {
+  let library: Library
+  let asset: Asset
+  let zoom: Double
+  @State private var image: NSImage?
+  @State private var player: AVPlayer?
+  @State private var failed = false
+  @State private var retry = 0
+  @State private var offset = CGSize.zero
+  @GestureState private var drag = CGSize.zero
+  func bounded(_ size: CGSize, _ frame: CGSize) -> CGSize {
+    let x = frame.width*(zoom-1)/2, y = frame.height*(zoom-1)/2
+    return CGSize(width:max(-x,min(x,size.width)),height:max(-y,min(y,size.height)))
+  }
+  var body: some View {
+    Color.black.overlay {
+      if failed {
+        Button("预览不可用，点此重试") { retry += 1 }
+      } else if let player {
+        PlaybackView(player:player)
+      } else if let image {
+        GeometryReader { geo in
+          Image(nsImage:image).resizable().scaledToFit()
+            .frame(width:geo.size.width,height:geo.size.height)
+            .scaleEffect(zoom)
+            .offset(bounded(CGSize(width:offset.width+drag.width,height:offset.height+drag.height),geo.size))
+            .gesture(DragGesture().updating($drag) { value,state,_ in state = value.translation }
+              .onEnded { value in
+                offset = bounded(CGSize(width:offset.width+value.translation.width,height:offset.height+value.translation.height),geo.size)
+              })
+        }.clipped().onChange(of:zoom) { _,z in if z==1 { offset = .zero } }
+      } else { ProgressView() }
+    }.task(id:retry) {
       failed = false
-      let path = "preview/" + asset.id
       if asset.Type == "VIDEO" {
-        let ext = asset.OriginalFileName.lowercased().hasSuffix(".mov") ? ".mov" : ".mp4"
-        let p = AVPlayer(url: library.base.appendingPathComponent(path + ext))
+        let p = AVPlayer(url:library.base.appendingPathComponent(asset.playback))
         player = p
         p.isMuted = true
         p.play()
+        defer { p.pause(); p.replaceCurrentItem(with:nil) }
         while !Task.isCancelled {
-          if p.currentItem?.status == .failed {
-            p.pause()
-            player = nil
-            failed = true
-            break
-          }
-          try? await Task.sleep(for: .milliseconds(400))
+          if p.currentItem?.status == .failed { player=nil;failed=true;return }
+          try? await Task.sleep(for:.milliseconds(400))
         }
-      } else if let data = try? await library.request(path), let picture = NSImage(data: data) {
+      } else if let data = try? await library.request("preview/"+asset.id),let picture = NSImage(data:data) {
         image = picture
-      } else {
-        failed = true
-      }
-    }.onDisappear {
-      player?.pause()
-      player = nil
+      } else { failed=true }
     }
   }
 }
 
 struct PlaybackView: NSViewRepresentable {
   let player: AVPlayer
+  var compact = false
   func makeNSView(context: Context) -> AVPlayerView {
     let view = AVPlayerView()
-    view.controlsStyle = .floating
+    view.controlsStyle = compact ? .none : .floating
+    view.videoGravity = compact ? .resizeAspectFill : .resizeAspect
     return view
   }
-  func updateNSView(_ view: AVPlayerView, context: Context) {
-    view.player = player
-  }
+  func updateNSView(_ view: AVPlayerView, context: Context) { view.player = player }
 }
