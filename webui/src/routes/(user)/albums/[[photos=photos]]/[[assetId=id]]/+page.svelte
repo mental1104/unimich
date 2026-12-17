@@ -594,11 +594,11 @@
             {groupName === null ? categoryName : groupLabel(directory.data, groupName) || $t('ungrouped')}
           </h2>
           {#if !loadingDirectory && !selectionMode && hasRegular}
-            <div class="flex rounded-full bg-gray-100 p-1 text-sm dark:bg-immich-dark-gray">
+            <div class="section-tabs">
               {#each [false, true] as mode (mode)}
                 <button
                   type="button"
-                  class="rounded-full px-4 py-1.5 aria-pressed:bg-immich-primary aria-pressed:text-white dark:aria-pressed:bg-immich-dark-primary dark:aria-pressed:text-black"
+                  class="section-tab"
                   aria-pressed={flat === mode}
                   onclick={() => {
                     flat = mode;

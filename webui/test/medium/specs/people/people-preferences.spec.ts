@@ -219,6 +219,8 @@ test('merge candidates share directory grouping, retain selection and exclude th
   const list = page.locator('#merge-face-selector');
   const candidates = list.locator('button[aria-pressed]');
   const sort = list.getByRole('combobox');
+  await expect(sort).toHaveValue('custom');
+  await sort.selectOption('recent');
   await expect(sort).toHaveValue('recent');
   await expect(candidates).toHaveText(['Alpha', 'Gamma', 'Delta', 'Beta']);
   await candidates.first().click();
@@ -317,11 +319,7 @@ test('moving a person first from a direct link preserves saved order and allows 
   expect(api.updatePerson).not.toHaveBeenCalled();
 });
 
-test('recent is flat by default and custom headings survive switching, editing and clearing', async ({
-  page,
-  api,
-  data,
-}) => {
+test('custom is the list default and headings survive switching, editing and clearing', async ({ page, api, data }) => {
   const people = ['Ari', 'Bo', 'Cal'].map((name) => factory.person({ name }));
   data.addPeople(people);
   api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
@@ -342,7 +340,8 @@ test('recent is flat by default and custom headings survive switching, editing a
   const sort = page.getByRole('combobox', { name: 'people', exact: true });
   const cards = page.locator('[data-order-id]');
   const set = page.getByRole('button', { name: 'album_heading_set' });
-  await expect(sort).toHaveValue('recent');
+  await expect(sort).toHaveValue('custom');
+  await sort.selectOption('recent');
   await expect(cards.first()).toHaveAttribute('draggable', 'false');
   await expect(set).toHaveCount(0);
   await sort.selectOption('custom');
@@ -363,7 +362,7 @@ test('recent is flat by default and custom headings survive switching, editing a
   await expect(cards.first()).toHaveAttribute('data-order-id', people[0].id);
   await sort.selectOption('custom');
   await expect(heading).toHaveText(['Family', 'ungrouped']);
-  expect(modes).toEqual(['recent', 'grouped', 'recent', 'grouped']);
+  expect(modes).toEqual(['grouped', 'recent', 'grouped', 'recent', 'grouped']);
   const edit = page.getByRole('button', { name: 'album_heading_edit' });
   await edit.click();
   await input.fill('Friends');
@@ -722,7 +721,7 @@ test('ignore and restore are independent of hidden people and photo exclusion', 
   await expect(cards).toHaveCount(3);
   await expect(page.getByText('show_and_hide_people')).toHaveCount(0);
   const select = page.getByRole('button', { name: 'select_people', exact: true });
-  await select.click();
+  await page.getByRole('button', { name: /album_heading_set/ }).click();
   await cards.nth(0).locator('[aria-pressed]').click();
   await cards.nth(1).locator('[aria-pressed]').click();
   await page.getByRole('button', { name: 'ignore_people (2)' }).click();
@@ -771,7 +770,7 @@ test('directory pages jump to the last person and reset after sorting', async ({
       json: { people: results, hidden: 0, total: people.length, hasNextPage: n * size < people.length },
     });
   });
-  await page.goto(Route.people() + '?view=list');
+  await page.goto(Route.people() + '?peopleSort=recent');
   const cards = page.locator('[data-order-id]');
   await expect(cards).toHaveCount(100);
   await page.getByRole('button', { name: 'people_page_next' }).last().click();

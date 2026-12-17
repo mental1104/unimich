@@ -21,7 +21,7 @@
   import { SvelteMap } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
   import { page as routePage } from '$app/state';
-  import PeopleTabs from '../PeopleTabs.svelte';
+  import PeopleTabs, { inlinePeopleTabs } from '../PeopleTabs.svelte';
   import { showPersonMenu } from '../person-menu.ts';
   import Album from './Evidence.svelte';
   import {
@@ -450,14 +450,19 @@
 </script>
 
 <OnEvents {onPersonUpdate} />
-<UserPageLayout title={$t('people')}>
+{#snippet peopleHeader()}
+  <span class="me-3 text-base font-semibold">{$t('people')}</span>
   <PeopleTabs graph />
+{/snippet}
+
+<UserPageLayout titleContent={inlinePeopleTabs.current ? peopleHeader : undefined} title={$t('people')}>
+  {#if !inlinePeopleTabs.current}<PeopleTabs graph />{/if}
   {#if status === 'loading'}<p role="status">{$t('loading')}…</p>
   {:else if status === 'error'}<Button onclick={load}>{$t('retry')}</Button>
   {:else}
-    {#if me}
-      <div class="row views">
-        <div class="modes">
+    <div class="controls row">
+      {#if me}
+        <div class="modes section-tabs">
           <button type="button" aria-pressed={center === me} onclick={home}>{$t('people_graph.mine')}</button>
           <button
             type="button"
@@ -472,10 +477,6 @@
           <button type="button" class="link" onclick={back}>← {$t('people_graph.back')}</button>
           <button type="button" class="link" onclick={home}>↩ {$t('people_graph.home')}</button>
         {/if}
-      </div>
-    {/if}
-    <div class="controls row">
-      {#if me}
         <button
           type="button"
           class="link"
@@ -488,7 +489,7 @@
         >
       {/if}
       {#if !globalView}
-        <div class="modes">
+        <div class="modes section-tabs">
           <button
             type="button"
             aria-pressed={depth === 1}
@@ -817,7 +818,7 @@
             {#if me && selected !== center}
               <button type="button" class="link" onclick={() => focus(selected)}>{$t('people_graph.explore')} →</button>
             {/if}
-            <div class="modes switches">
+            <div class="modes section-tabs switches">
               <button type="button" aria-pressed={!analysis} onclick={() => (analysis = false)}
                 >{$t('people_graph.album')}</button
               >
@@ -1246,10 +1247,7 @@
     }
   }
 
-  .views {
-    padding-top: 8px;
-  }
-  .views .modes {
+  .controls .modes {
     flex-wrap: wrap;
   }
   .world .node.dot {
@@ -1307,7 +1305,9 @@
     width: 110px;
     accent-color: #4278ce;
   }
-  .modes,
+  .modes {
+    gap: 2px;
+  }
   .tools {
     border-radius: 14px;
     padding: 4px;
@@ -1318,13 +1318,11 @@
     justify-content: center;
     gap: 2px;
   }
-  .tools button,
-  .modes button {
+  .tools button {
     padding: 6px 10px;
     border-radius: 10px;
   }
-  .tools button:hover,
-  .modes button[aria-pressed='true'] {
+  .tools button:hover {
     background: #396ac2;
     color: white;
   }

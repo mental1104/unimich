@@ -302,6 +302,7 @@ test('people graph keeps only photos containing every picked person across views
   await page.goto(Route.peopleGraph());
   await expect(page.getByRole('button', { name: 'people_graph.pick', exact: true })).toHaveCount(0);
   const centerX = () => page.locator('.orbit').evaluate((el) => el.getBoundingClientRect().left + el.clientWidth / 2);
+  await page.setViewportSize({ width: 1440, height: 900 });
   const original = await centerX();
   await expect(page.locator('.workspace > aside')).toHaveCount(0);
   await node(b).click();
@@ -356,6 +357,15 @@ test('people graph keeps the list tab and legacy sort links while opening the gr
   await expect(tab('tab')).toHaveAttribute('aria-current', 'page');
   await tab('list').click();
   await expect(tab('list')).toHaveAttribute('aria-current', 'page');
+  const order = page.getByRole('combobox', { name: 'people', exact: true });
+  await expect(order).toHaveValue('custom');
+  const previousViewport = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: 760 });
+  await expect(tab('tab')).toBeInViewport();
+  await expect(tab('list')).toBeInViewport();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(tab('list')).toBeInViewport();
+  if (previousViewport) await page.setViewportSize(previousViewport);
   await expect(page.locator('[data-order-id]')).toHaveCount(1);
   await page.reload();
   await expect(tab('list')).toHaveAttribute('aria-current', 'page');
@@ -365,7 +375,10 @@ test('people graph keeps the list tab and legacy sort links while opening the gr
   await tab('list').click();
   await expect(page).toHaveURL(Route.people() + '?peopleSort=custom');
   await page.getByRole('combobox', { name: 'people', exact: true }).selectOption('recent');
-  await expect(page).toHaveURL(Route.people() + '?view=list');
+  await expect(page).toHaveURL(Route.people() + '?peopleSort=recent');
+  await tab('tab').click();
+  await tab('list').click();
+  await expect(order).toHaveValue('recent');
   await expect(page.locator('[data-order-id]')).toHaveCount(1);
 });
 

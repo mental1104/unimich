@@ -17,13 +17,10 @@
   );
 </script>
 
-<nav
-  class="mx-auto mb-5 flex max-w-[1280px] flex-wrap gap-1 px-2 text-sm md:px-4"
-  aria-label={$t('photography_research.entry')}
->
+<nav class="section-tabs mx-auto mb-5 w-fit max-w-full flex-wrap" aria-label={$t('photography_research.entry')}>
   {#each themes as theme (theme)}
     <a
-      class="rounded-full px-4 py-2 hover:bg-subtle aria-[current=page]:bg-primary/10 aria-[current=page]:font-semibold aria-[current=page]:text-primary"
+      class="section-tab"
       data-testid={theme === 'portrait' ? 'explore-photography' : 'review-' + theme}
       aria-current={theme === active ? 'page' : undefined}
       href={Route.photography(theme === 'portrait' ? undefined : theme)}
@@ -39,10 +36,8 @@
               : $t(`photography.${theme}`)}</a
     >
   {/each}
-  <a
-    class="rounded-full px-4 py-2 hover:bg-subtle aria-[current=page]:bg-primary/10 aria-[current=page]:font-semibold aria-[current=page]:text-primary"
-    aria-current={active === 'themes' ? 'page' : undefined}
-    href={Route.explore('all')}>{$t('photoStudy.themes')}</a
+  <a class="section-tab" aria-current={active === 'themes' ? 'page' : undefined} href={Route.explore('all')}
+    >{$t('photoStudy.themes')}</a
   >
 </nav>
 {#key authManager.user.id + page.url.search}

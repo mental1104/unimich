@@ -91,7 +91,8 @@
 
   onMount(() => {
     const from = new URL(previousRoute, document.baseURI);
-    if (from.pathname === Route.people() && from.searchParams.get('peopleSort') === 'custom') sort = 'custom';
+    if (from.pathname === Route.people() && !['recent', 'ignored'].includes(from.searchParams.get('peopleSort') ?? ''))
+      sort = 'custom';
     reload();
     return () => {
       clearTimeout(timer);

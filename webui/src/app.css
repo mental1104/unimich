@@ -199,3 +199,31 @@
     @apply bg-subtle rounded-lg;
   }
 }
+
+@layer components {
+  .section-tabs {
+    @apply flex w-fit max-w-full items-center gap-1 rounded-2xl p-1;
+    background: light-dark(#eef1f6, #252932);
+  }
+  .section-tabs :is(.section-tab, button) {
+    @apply inline-flex min-h-8 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-1 text-sm font-medium;
+    color: light-dark(#505969, #c1cad8);
+  }
+  .section-tabs
+    :where(.section-tab, button):hover:not(:disabled, [aria-current], [aria-pressed='true'], input:checked + label) {
+    background: light-dark(#ffffff90, #ffffff10);
+  }
+  .section-tabs :is([aria-current='page'], [aria-pressed='true'], input:checked + label) {
+    @apply text-primary;
+    background: light-dark(white, #3b4250);
+    box-shadow:
+      0 1px 3px #1225441a,
+      0 0 0 1px #12254408;
+  }
+  .section-tabs :is(a:focus-visible, button:focus-visible, input:focus-visible + label) {
+    @apply outline-2 outline-primary;
+  }
+  .section-tabs button:disabled {
+    cursor: default;
+  }
+}

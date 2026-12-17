@@ -26,7 +26,7 @@ test('custom order moves albums in both directions and survives reload and filte
   const ids = () => cards.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.orderId));
   await expect(cards).toHaveCount(4);
   const initial = await ids();
-  await page.getByRole('button', { name: /Travel/ }).click();
+  await page.locator('button[data-album-group="Travel"]').click();
   await expect(cards).toHaveCount(2);
   const [one, two] = await ids();
   await cards.first().dragTo(cards.last());
@@ -40,7 +40,7 @@ test('custom order moves albums in both directions and survives reload and filte
   await expect.poll(ids).toEqual([second, third, smart, first]);
   await cards.nth(2).dragTo(cards.first());
   await expect.poll(ids).toEqual([smart, second, third, first]);
-  await page.getByRole('button', { name: /Travel/ }).click();
+  await page.locator('button[data-album-group="Travel"]').click();
   await expect(cards).toHaveCount(2);
   const [left, right] = await ids();
   await cards.last().dragTo(cards.first());

@@ -19,7 +19,7 @@ export const load = (async ({ url }) => {
   if (!url.search) redirect(307, Route.peopleGraph());
   await authenticate(url);
   const ignored = url.searchParams.get('peopleSort') === 'ignored';
-  const custom = url.searchParams.get('peopleSort') === 'custom';
+  const custom = !ignored && url.searchParams.get('peopleSort') !== 'recent';
   const [headings] = await Promise.all([
     custom ? loadPeopleHeadings() : undefined,
     custom && loadPeopleOrder(),

@@ -40,7 +40,7 @@
   import PeopleInfiniteScroll from './PeopleInfiniteScroll.svelte';
   import PeoplePortrait from './PeoplePortrait.svelte';
   import PeopleSortSelect from './PeopleSortSelect.svelte';
-  import PeopleTabs from './PeopleTabs.svelte';
+  import PeopleTabs, { inlinePeopleTabs } from './PeopleTabs.svelte';
   import { peopleSections } from './people-directory.ts';
 
   interface Props {
@@ -216,8 +216,7 @@
   async function changeSort(custom: boolean) {
     const url = new URL(page.url.href);
     url.searchParams.delete('peoplePage');
-    if (custom) url.searchParams.set('peopleSort', 'custom');
-    else url.searchParams.delete('peopleSort');
+    url.searchParams.set('peopleSort', custom ? 'custom' : 'recent');
     cancelSelection();
     await goto(listUrl(url), { replace: true, reset: false });
   }
@@ -446,7 +445,13 @@
 
 <OnEvents {onPersonUpdate} />
 
+{#snippet peopleHeader()}
+  <span class="me-3 text-base font-semibold whitespace-nowrap">{$t('people')}</span>
+  {#if inlinePeopleTabs.current}<PeopleTabs />{/if}
+{/snippet}
+
 <UserPageLayout
+  titleContent={data.ignored ? undefined : peopleHeader}
   title={$t(data.ignored ? 'ignored_people' : 'people')}
   description={countVisiblePeople === 0 && !searchName ? undefined : `(${countVisiblePeople.toLocaleString($locale)})`}
   {@attach scrollMemory({ routeStartsWith: Route.people() })}
@@ -455,14 +460,14 @@
     {#if data.ignored}<Button size="small" variant="outline" onclick={() => goto(Route.people() + '?view=list')}
         >{$t('people')}</Button
       >{:else}
-      <div class="flex min-w-0 items-center gap-2">
+      <div class="ms-3 flex min-w-0 items-center gap-2">
         <div class="flex min-w-0 items-center gap-2 overflow-x-auto">
           <Field label={$t('hide_people_names')} class="w-auto shrink-0 whitespace-nowrap">
             <Switch bind:checked={() => hideNames, changeNameVisibility} />
           </Field>
-          <RatingFilter {ratings} onchange={changeRatings} />
+
           <div class="hidden sm:block">
-            <div class="h-10 w-40 lg:w-80">
+            <div class="h-10 w-40 xl:w-56 2xl:w-80">
               <SearchBar
                 bind:name={searchName}
                 placeholder={$t('search_people')}
@@ -490,7 +495,7 @@
       </div>
     {/if}{/snippet}
 
-  {#if !data.ignored}<PeopleTabs />{/if}
+  {#if !data.ignored && !inlinePeopleTabs.current}<PeopleTabs />{/if}
   {#if data.ignored}<p class="py-3 text-sm text-subtle">{$t('ignored_people_description')}</p>{/if}
   {#if countVisiblePeople > 0 || !data.ignored}
     <div class="sticky top-0 z-10 flex flex-wrap items-center gap-3 bg-immich-bg py-2 dark:bg-immich-dark-bg">
@@ -552,6 +557,9 @@
         {:else if data.custom && visiblePeople.length > 1}<span class="text-sm text-subtle"
             >{$t('drag_to_reorder')}</span
           >{/if}
+      {/if}
+      {#if !data.ignored && !selecting}
+        <div class="ms-auto max-w-full overflow-x-auto"><RatingFilter {ratings} onchange={changeRatings} /></div>
       {/if}
     </div>
   {/if}

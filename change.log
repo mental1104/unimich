@@ -1,3 +1,7 @@
+2026-12-17 | Web 二级导航和人物列表默认分组
+- 基于 dev 6997bb335，沿用 Immich v3.4.2，未同步上游。app.css、GroupTab、PeopleTabs、Studies、相簿与人物路由统一分段导航和键盘焦点。人物图谱仍为首页，宽屏入口并入页头，窄屏独立一行。列表默认读取自定义小标题及排序，显式 peopleSort=recent 保留时间顺序，合并候选沿用列表选择。保留 Fork 分组分页和忽略管理，未改 API、数据库、SDK 或原生端。
+- Mac mini ESLint、Prettier、tsc、svelte-check 与 Vite 构建通过。Chrome for Testing 156 模拟数据检查中文浅深色 1440/360 宽布局。修正相簿重名按钮定位和人物排序预期，早轮个别拖动断言间歇失败，最终 111 项通过。NAS Web 入口 633fe800 文件摘要、服务健康及匿名鉴权通过，线上页面配模拟 API 复测 9 项通过。Safari、真实账号和原生客户端未验证。复用 Web 隔离构建及缓存，重建前已移除本轮失效压缩包约 33 MiB。若排序或导航异常，用 web-people-tabs-20261217/previous.tar.gz 恢复静态入口并重启 API。
+
 2026-12-17 | 原生移动端普通云视频按 Wi-Fi 路径选择原片或 HLS
 - 基于 dev abe9142a3，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。AppSessionController、OriginalVideoNetworkPolicy、MediaLibraryController 限定手机或平板，排除 Mac 运行环境。已连接 Wi-Fi 且未使用蜂窝和其他接口时直接读原片，普通视频取消内网测速门槛。其余优先 Fork HLS，保留旧服务器兼容。NWPath 的 other 是隧道信号，无法保证识别所有分流 VPN。模拟 Wi-Fi 仅在模拟器 Debug 的显式视频批次测试启用。
 - VideoPlaybackSession、AuthenticatedVideoStreamSource 在远端请求前复核路径，禁止播放原片走蜂窝，保留原片失败、超时与路径切换后单次回退。LocalMediaMatchController 让从未接入本机图库的云端视频沿用纯云端浏览条件，保留撤权保护、账号隔离、本地优先和全景专用传输。未改 Web、服务端、协议、鉴权和数据库。
