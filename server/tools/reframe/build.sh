@@ -6,6 +6,10 @@ lib=${2:?missing linux amd64 libvips.so.42}
 test -d "$context/photo-edit-image-runtime"
 test -f "$lib"
 out="$context/photo-edit-image-runtime/usr/local/bin"
+tj=${UNIMICH_TURBOJPEG_PREFIX:?set linux amd64 libturbojpeg development prefix}
+notices="$context/photo-edit-image-runtime/usr/share/doc/unimich/libturbojpeg"
+mkdir -p "$notices"
+cp "$tj/share/doc/libturbojpeg0-dev/copyright" "$notices/"
 mkdir -p "$out"
 "${ZIG:-zig}" cc -target x86_64-linux-gnu.2.31 -O2 -Wall -Werror \
-  "$(dirname "$0")/main.c" "$lib" -Wl,--allow-shlib-undefined -o "$out/unimich-reframe"
+  -I"$tj/include" "$(dirname "$0")/main.c" "$tj/lib/x86_64-linux-gnu/libturbojpeg.a" "$lib" "$(dirname "$lib")/libc.so.6" -Wl,--allow-shlib-undefined -o "$out/unimich-reframe"

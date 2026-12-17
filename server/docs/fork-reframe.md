@@ -14,11 +14,11 @@
 
 新接口 `POST /api/fork/assets/{id}/crop-version` 需要登录和 asset.upload，另检查本人读写权限及可见性。请求包含原图详情中的 checksum 和官方格式的 edits。第一项必须是 crop，以 EXIF 方向校正后的原图像素为单位，后续可以有 rotate 和 mirror。成功返回 HTTP 200 以及新照片的 id。单个 API 进程同时只渲染一张，渲染超时 90 秒。单页静态图片最多 1.2 亿像素，Live Photo、离线源、超出边界和无法解码的源拒绝处理。
 
-输出为质量 96 的 JPEG，使用拍摄信息白名单并重置方向，不保留旧的缩略图和区域坐标。复用后期工作台上传、配额、内容去重和原生叠放机制。新版本有独立文件和资产 ID。先发布叠放，再调用元数据提取及常规上传任务链。接口成功不代表后台分析已全部完成。重复请求用相同源 ID、校验值和相同编辑序列定位同一工作台版本。已提交版本不会因请求重放自动恢复或重新创建。删除照片不清除工作台历史。
+输出独立 JPEG。常规方向、仅裁切、起点对齐 MCU 的 YCbCr 或灰度 JPEG（输入至多 256 MiB）直接裁切 DCT 系数，右下边界可落在块内。部分边界块仍可能包含画面外的数据，不适合用作隐私遮挡。未对齐、需要方向变换或其他不适用的输入按指定像素边界渲染，以质量 100、4:4:4 写入 JPEG，仍可能有细微误差。保留 RGB ICC 配置和白名单拍摄信息，重置方向，不复制旧缩略图和区域坐标。连续裁切以当前版本文件为源。复用后期工作台上传、配额、内容去重和原生叠放机制。新版本有独立文件和资产 ID。先发布叠放，再调用元数据提取及常规上传任务链。接口成功不代表后台分析已全部完成。重复请求用相同源 ID、校验值和相同编辑序列定位同一工作台版本。已提交版本不会因请求重放自动恢复或重新创建。删除照片不清除工作台历史。
 
 ## 构建与排障
 
-配置独立可写的 IMMICH_PHOTO_EDIT_DIR。无需启用摄影助手模型。API 镜像应携带 /usr/local/bin/unimich-reframe、libvips.so.42 和已有的 ExifTool、图片工具。构建 API 镜像时如上下文缺少裁剪程序，build-api-image.mjs 调用 tools/reframe/build.sh。设置 ZIG 指向 Zig 0.13.0 可执行文件，UNIMICH_VIPS_LIBRARY 指向与镜像相同的 linux/amd64 动态库。替换源码或动态库后重新生成工具层。
+配置独立可写的 IMMICH_PHOTO_EDIT_DIR。无需启用摄影助手模型。API 镜像应携带 /usr/local/bin/unimich-reframe、libvips.so.42 和已有的 ExifTool、图片工具。构建 API 镜像时如上下文缺少裁剪程序，build-api-image.mjs 调用 tools/reframe/build.sh。设置 ZIG 指向 Zig 0.13.0 可执行文件，UNIMICH_VIPS_LIBRARY 指向与镜像相同的 linux/amd64 动态库。同目录需放置镜像的 libc.so.6。将 UNIMICH_TURBOJPEG_PREFIX 指向 Linux amd64 的 libturbojpeg0-dev 解包后的 usr 目录，需包含 turbojpeg.h、静态库和版权声明（已测试 Debian 2.1.5-2）。替换源码或依赖后先运行下方命令重新生成工具层。
 
 ```sh
 sh tools/reframe/build.sh "$API_CONTEXT" "$UNIMICH_VIPS_LIBRARY"

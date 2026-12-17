@@ -1,3 +1,8 @@
+2026-12-17 | 保留 JPG 裁切版本的原始细节
+- 源码起点 dev bfe28786f，集成于 a5ee62614，沿用 Immich v3.4.2，未同步上游。保留 Fork 独立裁切版本、身份校验和重复提交语义。server/tools/reframe/main.c 对常规方向、起点对齐的纯 JPEG 裁切优先复用 DCT 系数，否则按精确范围使用 Q100 4:4:4，保留 RGB ICC。build.sh 静态链接 libturbojpeg 并附许可，依赖和边界见 server/docs/fork-reframe.md。不改 API、数据库、SDK、Web、原生客户端或已有文件。
+- Mac mini 上 Go 裁切和方向测试通过，linux/amd64 成品镜像内 photoedit/reframe_test.go 覆盖对齐逐像素相同、偏移一像素误差界限、旋转、预览和越界。只读样本同解码器核对保留区域无差异。未验证所有色彩空间、浏览器插值、原生端和连续编辑累积误差。部分边缘块可能保留画面外数据。旧配方重放仍指向旧版本。
+- 从 discover-1217-r2 复用线上 API 二进制、相同基础层，仅更新裁切程序和许可。NAS unimich-api:jpgcrop-1217-r1 配置 aab56fa02f60，包和镜像摘要、上线二进制、健康、ping、匿名 401、Web 入口校验通过。异常时恢复 jpgcrop-1217-r1/previous.yml 并重建 immich-server，保留新增版本。临时工具和验证副本清理约 437 MiB，本地镜像与传输包已核验回收，BuildKit 残留 0，磁盘可用空间增加约 1.17 GB。
+
 2026-12-17 | 探索页跨组视觉去重、个人常拍画面和兴趣推荐
 - 基于 dev 6733e4b57，沿用 Immich v3.4.2，未同步上游。Go explore_stories.go 在已有 stories 模式中对候选向量归一化并按相似度、堆叠与日期去重，过滤当前配方有效的截屏、聊天、游戏和文档候选，尊重否定反馈。新增跨四个月份的 recurring 画面组和由漫游起点、收藏生成的 personal 组，仍使用原有照片引用。模型、客户端、官方 API、SDK、队列及数据库结构不变。
 - explore_history.go 仅为本人登录会话在 user_metadata 中原子维护最近 10 批下发及 12 次有效点选 ID，满额滚动，无按时间清除。下发是推荐去重依据，不代表屏幕实际曝光。无共享链接入口，API Key 不读写历史，历史不扩大可见范围。见 server/docs/fork-unified-search.md。
