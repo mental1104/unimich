@@ -1122,14 +1122,6 @@ final class VideoPlaybackSession {
         #endif
         // 稳定起播后撤销初始低码率上限，继续由 AVFoundation 根据实际吞吐升降档。
         let measuredVideoThroughput = playerItem.accessLog()?.events.last?.observedBitrate ?? 0
-        if handedOff, intendedPlayback, !phase.isSeeking, displayedVideoFrame,
-           (streamSource?.cachedSeconds(bitrate: originalBitrate ?? 0) ?? 0) < 1,
-           playerItem.duration.seconds - position > 2,
-           Self.bufferedSecondsAhead(timeRanges: playerItem.loadedTimeRanges, currentSeconds: position) < 1,
-           let media = preparationMedia, switchToAdaptive(using: media)
-        {
-            return
-        }
         if usingHighPlaylist, position >= 1, intendedPlayback, !phase.isSeeking,
            playerItem.duration.seconds - position > 2,
            Self.bufferedSecondsAhead(timeRanges: playerItem.loadedTimeRanges, currentSeconds: position) < 0.75,
@@ -1274,8 +1266,12 @@ final class VideoPlaybackSession {
         return longEdge >= 3840 && bitrate >= 25_000_000
     }
 
-    nonisolated static func canHandoff(position: Double, stable: Double, ahead: Double, rateRatio: Double) -> Bool {
-        position >= 5 && stable >= 3 && ahead >= 8 && rateRatio >= 1.5 && rateRatio.isFinite
+    nonisolated static func canHandoff(
+        position: Double, stable: Double, ahead: Double, loaded: Double, rateRatio: Double
+    ) -> Bool {
+        // 连续字节可能属于别的音视频轨，不能单靠平均码率推算能否平稳接管。
+        position >= 5 && stable >= 3 && ahead >= 8 && loaded.isFinite && loaded >= 6
+            && rateRatio >= 1.5 && rateRatio.isFinite
     }
 
     nonisolated static func clocksAligned(lag: Double) -> Bool {
@@ -1303,6 +1299,7 @@ final class VideoPlaybackSession {
             var started: TimeInterval?
             var anchor = 0.0
             var syncDeadline: TimeInterval?
+            var syncAttempts = 0
             for _ in 0 ..< 250 {
                 do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
                 guard let self, let media, accepts(generation: owner), intendedPlayback,
@@ -1328,11 +1325,16 @@ final class VideoPlaybackSession {
                 let now = ProcessInfo.processInfo.systemUptime
                 guard let started, let item = staging.currentItem else {
                     guard let config = try? media.videoStreamConfiguration(assetID: assetID, original: true),
-                          let original = try? AuthenticatedVideoStreamSource(configuration: config, parallelOriginal: true)
+                          let original = try? AuthenticatedVideoStreamSource(configuration: config, parallelOriginal: true,
+                                                                                   originalBitrate: originalBitrate)
                     else { return }
                     source = original
+                    original.setStagingLimit(AuthenticatedVideoStreamSource.stagingReadLimit(
+                        position: position, bitrate: originalBitrate
+                    ))
                     let item = AVPlayerItem(asset: original.asset)
-                    item.preferredForwardBufferDuration = 16
+                    // 前向缓存由 Range 源维护。避免播放器先拉取长区间、再回读已释放的起播数据。
+                    item.preferredForwardBufferDuration = 2
                     staging.replaceCurrentItem(with: item)
                     staging.seek(to: player.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: { _ in })
                     staging.play()
@@ -1340,17 +1342,26 @@ final class VideoPlaybackSession {
                     started = now
                     continue
                 }
-                guard now - started <= 12, item.status != .failed, abs(position - anchor - (now - started)) < 0.5 else { return }
+                guard now - started <= (syncAttempts == 0 ? 12 : 16), item.status != .failed, abs(position - anchor - (now - started)) < 0.5 else { return }
+                source?.setStagingLimit(AuthenticatedVideoStreamSource.stagingReadLimit(
+                    position: position, bitrate: originalBitrate
+                ))
                 let loaded = Self.bufferedSecondsAhead(timeRanges: item.loadedTimeRanges, currentSeconds: position)
                 let lag = position - staging.currentTime().seconds
                 guard lag.isFinite, staging.timeControlStatus == .playing else { continue }
                 let cached = source?.cachedSeconds(bitrate: originalBitrate ?? 0) ?? 0
                 let ahead = max(loaded, cached - abs(lag))
                 let ratio = (ahead + position - anchor) / (now - started)
-                guard item.status == .readyToPlay, abs(item.duration.seconds - current.duration.seconds) < 1,
-                      Self.canHandoff(position: position, stable: now - started, ahead: ahead, rateRatio: ratio) else { continue }
+                guard item.status == .readyToPlay, abs(item.duration.seconds - current.duration.seconds) < 1 else { continue }
+                let ready = Self.canHandoff(
+                    position: position, stable: now - started, ahead: ahead, loaded: loaded, rateRatio: ratio
+                )
+                // 第一次校准可与剩余缓冲并行，实际交接和第二次校准仍须达到完整门槛。
+                let earlySync = syncAttempts == 0 && now - started >= 3 && ahead >= 3 && ratio >= 1.5
+                guard ready || earlySync else { continue }
                 // 仍由 HLS 显示画面。用系统时钟在未来的同一刻对齐原片，预留解码时间。
-                if !Self.clocksAligned(lag: lag), syncDeadline == nil {
+                if !Self.clocksAligned(lag: lag), syncAttempts < 2, now >= (syncDeadline ?? 0) {
+                    syncAttempts += 1
                     let lead = CMTime(seconds: 0.8, preferredTimescale: 600)
                     staging.automaticallyWaitsToMinimizeStalling = false
                     staging.setRate(1, time: player.currentTime() + lead,
@@ -1358,8 +1369,9 @@ final class VideoPlaybackSession {
                     syncDeadline = now + 1
                     continue
                 }
-                guard now >= (syncDeadline ?? 0), Self.clocksAligned(lag: lag),
+                guard ready, now >= (syncDeadline ?? 0), Self.clocksAligned(lag: lag),
                       !item.isPlaybackBufferEmpty else { continue }
+                source?.setStagingLimit(nil)
                 installBufferedOriginal(staging, position: position)
                 streamSource = source
                 return
@@ -1399,6 +1411,7 @@ final class VideoPlaybackSession {
         handoffWatch = Task { @MainActor [weak self] in
             var last = position
             var stalled = 0
+            var lowBuffer = 0
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
                 guard let self, accepts(generation: owner), handedOff, !attemptedAdaptiveRecovery,
@@ -1406,12 +1419,18 @@ final class VideoPlaybackSession {
                 let now = player.currentTime().seconds
                 defer { last = now }
                 guard intendedPlayback, !phase.isSeeking, phase != .suspended, !isPictureInPictureEngaged,
-                      item.duration.seconds - now > 2, abs(now - last) < 0.04 else {
+                      item.duration.seconds - now > 2 else {
                     stalled = 0
+                    lowBuffer = 0
                     continue
                 }
-                stalled += 1
-                if stalled >= 4 {
+                // 换块和回读时两种缓冲读数可能同时短暂归零，避免一次采样就停掉原片。
+                let loaded = Self.bufferedSecondsAhead(timeRanges: item.loadedTimeRanges, currentSeconds: now)
+                let cached = streamSource?.cachedSeconds(bitrate: originalBitrate ?? 0) ?? 0
+                lowBuffer = displayedVideoFrame && max(loaded, cached) < 1 && !item.isPlaybackLikelyToKeepUp
+                    ? lowBuffer + 1 : 0
+                stalled = abs(now - last) < 0.04 ? stalled + 1 : 0
+                if stalled >= 4 || lowBuffer >= 3 {
                     _ = switchToAdaptive(using: media)
                     return
                 }

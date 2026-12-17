@@ -146,7 +146,10 @@ final nonisolated class AuthenticatedVideoStreamSource: NSObject, @unchecked Sen
     private var nextRequestSequence = 0
     private var contentLength: Int64?
     private let parallelOriginal: Bool
+    private let forwardBlocks: Int64
+    private let rewindBlocks: Int64
     private var bufferPolicy = VideoStreamBufferPolicy()
+    private var stagingLimit: Int64?
     private var pumpScheduled = false
     private var taskIDByLoadingRequest: [ObjectIdentifier: Int] = [:]
     private var isInvalidated = false
@@ -156,6 +159,7 @@ final nonisolated class AuthenticatedVideoStreamSource: NSObject, @unchecked Sen
     init(
         configuration: AuthenticatedVideoStreamConfiguration,
         parallelOriginal: Bool = false,
+        originalBitrate: Double? = nil,
         contentLengthChanged: @escaping @Sendable (Int64) -> Void = { _ in },
         sessionConfiguration: URLSessionConfiguration = .ephemeral
     ) throws {
@@ -171,6 +175,8 @@ final nonisolated class AuthenticatedVideoStreamSource: NSObject, @unchecked Sen
         }
 
         self.parallelOriginal = parallelOriginal
+        forwardBlocks = Self.originalWindowBlocks(bitrate: originalBitrate)
+        rewindBlocks = min(82 - forwardBlocks, forwardBlocks / 2)
         self.configuration = configuration
         self.contentLengthChanged = contentLengthChanged
         assetID = configuration.assetID
@@ -569,6 +575,25 @@ final nonisolated class AuthenticatedVideoStreamSource: NSObject, @unchecked Sen
         schedulePump()
     }
 
+    // 只约束静音预播期间向 AVFoundation 交付长请求的进度。网络预取仍可填满前向窗口。
+    static func stagingReadLimit(position: Double, bitrate: Double?) -> Int64? {
+        guard let bitrate, bitrate.isFinite, bitrate > 0, position.isFinite, position >= 0 else { return nil }
+        let bytes = (position + 2) * bitrate * rateMargin / 8
+        guard bytes < Double(Int64.max) else { return nil }
+        return Int64(bytes.rounded(.up))
+    }
+
+    // 只暂停从窗口内连续读到上限的请求。窗口外起始的跳读（如大文件尾部索引）需完整放行。
+    static func shouldPaceRead(start: Int64, offset: Int64, limit: Int64?) -> Bool {
+        guard let limit else { return false }
+        return start < limit && offset >= limit
+    }
+
+    func setStagingLimit(_ limit: Int64?) {
+        lock.withLock { stagingLimit = limit }
+        schedulePump()
+    }
+
     private func schedulePump() {
         let delay = lock.withLock { () -> Int? in
             guard !isInvalidated, !pumpScheduled else { return nil }
@@ -600,10 +625,19 @@ final nonisolated class AuthenticatedVideoStreamSource: NSObject, @unchecked Sen
     private var bufferedBytes: Int64 = 0
     private static let block: Int64 = 2 * 1024 * 1024
 
+    private static let rateMargin = 1.25
+
+    // 预留约 10 秒，加一块吸收未对齐的读取起点。限制每个会话的内存，不按文件总大小分配。
+    static func originalWindowBlocks(bitrate: Double?) -> Int64 {
+        guard let bitrate, bitrate.isFinite, bitrate > 0 else { return 64 }
+        let blocks = (bitrate * rateMargin * 10 / 8 / Double(block)).rounded(.up)
+        return Int64(min(80, max(24, blocks + 1)))
+    }
+
     // 只统计播放器当前读取位置之后连续驻留在本会话内存中的数据。按平均码率加 25% 余量估算。
     func cachedSeconds(bitrate: Double) -> Double {
         guard bitrate.isFinite, bitrate > 0 else { return 0 }
-        return Double(lock.withLock { bufferedBytes }) * 8 / (bitrate * 1.25)
+        return Double(lock.withLock { bufferedBytes }) * 8 / (bitrate * Self.rateMargin)
     }
 
     static func originalRange(offset: Int64, end: Int64) -> Range<Int64>? {
@@ -670,6 +704,8 @@ final nonisolated class AuthenticatedVideoStreamSource: NSObject, @unchecked Sen
                 guard metadata || !bufferPolicy.isThrottled else { continue }
                 if parallelOriginal, !metadata, let contentLength, context.nextOffset < contentLength,
                    context.loadingRequest.contentInformationRequest == nil {
+                    if Self.shouldPaceRead(start: context.requestedRange.lowerBound, offset: context.nextOffset,
+                                           limit: stagingLimit) { continue }
                     originalContext = context
                     if cursor != context.nextOffset { bufferedBytes = 0 }
                     cursor = context.nextOffset
@@ -693,12 +729,14 @@ final nonisolated class AuthenticatedVideoStreamSource: NSObject, @unchecked Sen
         task?.resume()
     }
 
-    // 在串行队列和 source lock 下调度。最多 4 个下载、64 个前向块，另留两块处理回读。
+    // AVFoundation 可能跨音视频轨回读。前向和回读共用最多 82 块，最多 4 个下载。
     private func fillOriginal(_ offset: Int64) {
         guard let contentLength else { return }
         let base = offset - offset % Self.block
-        let end = base + min(contentLength - base, 64 * Self.block)
-        let retained = max(0, base - 2 * Self.block) ..< end
+        let end = base + min(contentLength - base, forwardBlocks * Self.block)
+        // 读指针前移时不立即丢弃已下载的数据，给音视频轨交错回读留出空间。
+        let capacity = forwardBlocks + rewindBlocks
+        let retained = max(0, base - capacity * Self.block) ..< end
         blocks = blocks.filter { retained.contains($0.key) }
         parts.removeAll { part in
             guard !retained.contains(part.range.lowerBound) else { return false }
@@ -709,6 +747,11 @@ final nonisolated class AuthenticatedVideoStreamSource: NSObject, @unchecked Sen
         while parts.count < 4, let range = Self.originalRange(offset: next, end: end) {
             next = range.upperBound
             guard blocks[range.lowerBound] == nil, !parts.contains(where: { $0.range == range }) else { continue }
+            if blocks.count + parts.count >= capacity {
+                // 前向请求确实需要新空间时才淘汰最旧的回读块。
+                guard let oldest = blocks.keys.min(), oldest < base else { break }
+                blocks.removeValue(forKey: oldest)
+            }
             let task = session.dataTask(with: Self.request(configuration: configuration, range: range))
             parts.append(Part(task: task, range: range))
             startedRequestCount += 1

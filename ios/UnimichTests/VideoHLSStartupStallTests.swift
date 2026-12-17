@@ -26,12 +26,18 @@ extension VideoHLSStartupStallTests {
         }
     }
 
+    @Test func cachedBytesCannotReplacePlayerBuffer() {
+        for loaded: Double in [0, 0.642, 1.99, 3.556, 5.99, .nan, .infinity] {
+            #expect(!VideoPlaybackSession.canHandoff(position: 12, stable: 10, ahead: 8.05, loaded: loaded, rateRatio: 2))
+        }
+    }
+
     @Test func originalHandoffRequiresStableHeadroom() {
-        #expect(VideoPlaybackSession.canHandoff(position: 5, stable: 3, ahead: 8, rateRatio: 1.5))
-        #expect(!VideoPlaybackSession.canHandoff(position: 4, stable: 3, ahead: 8, rateRatio: 2))
-        #expect(!VideoPlaybackSession.canHandoff(position: 5, stable: 2, ahead: 8, rateRatio: 2))
-        #expect(!VideoPlaybackSession.canHandoff(position: 5, stable: 3, ahead: 7, rateRatio: 2))
-        #expect(!VideoPlaybackSession.canHandoff(position: 5, stable: 3, ahead: 8, rateRatio: 1.4))
+        #expect(VideoPlaybackSession.canHandoff(position: 5, stable: 3, ahead: 8, loaded: 6, rateRatio: 1.5))
+        #expect(!VideoPlaybackSession.canHandoff(position: 4, stable: 3, ahead: 8, loaded: 6, rateRatio: 2))
+        #expect(!VideoPlaybackSession.canHandoff(position: 5, stable: 2, ahead: 8, loaded: 6, rateRatio: 2))
+        #expect(!VideoPlaybackSession.canHandoff(position: 5, stable: 3, ahead: 7, loaded: 6, rateRatio: 2))
+        #expect(!VideoPlaybackSession.canHandoff(position: 5, stable: 3, ahead: 8, loaded: 6, rateRatio: 1.4))
     }
 }
 

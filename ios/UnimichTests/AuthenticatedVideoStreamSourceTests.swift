@@ -164,6 +164,40 @@ struct AuthenticatedVideoStreamSourceTests {
         #expect(policy.pumpDelayMilliseconds == 0 && !policy.isThrottled)
     }
 
+    @Test func originalWindowFitsHandoffEvenWhenStartingInsideABlock() {
+        for rate in [25e6, 52e6, 109e6, 114e6, 120e6] {
+            let blocks = AuthenticatedVideoStreamSource.originalWindowBlocks(bitrate: rate)
+            let usable = Double(blocks - 1) * 2_097_152
+            #expect(usable * 8 / (rate * 1.25) >= 8)
+        }
+        #expect(AuthenticatedVideoStreamSource.originalWindowBlocks(bitrate: 25e6) == 24)
+        #expect(AuthenticatedVideoStreamSource.originalWindowBlocks(bitrate: 52e6) < 64)
+        #expect(AuthenticatedVideoStreamSource.originalWindowBlocks(bitrate: .greatestFiniteMagnitude) == 80)
+        for rate: Double? in [nil, .nan, .infinity, 0] {
+            #expect(AuthenticatedVideoStreamSource.originalWindowBlocks(bitrate: rate) == 64)
+        }
+    }
+
+    @Test func stagingReadLimitFollowsPlaybackWithHeadroom() {
+        let rate = 80_000_000.0
+        #expect(AuthenticatedVideoStreamSource.stagingReadLimit(position: 2, bitrate: rate) == 50_000_000)
+        #expect(AuthenticatedVideoStreamSource.stagingReadLimit(position: 6, bitrate: rate) == 100_000_000)
+        for rate: Double? in [nil, 0, -1, .nan, .infinity, .greatestFiniteMagnitude] {
+            #expect(AuthenticatedVideoStreamSource.stagingReadLimit(position: 2, bitrate: rate) == nil)
+        }
+        #expect(AuthenticatedVideoStreamSource.stagingReadLimit(position: .nan, bitrate: rate) == nil)
+    }
+
+    @Test func preRollPacesSequentialReadsButAllowsTailIndexAndHandoff() {
+        let limit: Int64 = 50_000_000
+        let tail: Int64 = 10_410_000_000
+        #expect(AuthenticatedVideoStreamSource.shouldPaceRead(start: 0, offset: limit, limit: limit))
+        #expect(!AuthenticatedVideoStreamSource.shouldPaceRead(start: 0, offset: limit - 1, limit: limit))
+        #expect(!AuthenticatedVideoStreamSource.shouldPaceRead(start: tail, offset: tail + 4_194_304, limit: limit))
+        #expect(!AuthenticatedVideoStreamSource.shouldPaceRead(start: limit, offset: limit + 1, limit: limit))
+        #expect(!AuthenticatedVideoStreamSource.shouldPaceRead(start: 0, offset: limit, limit: nil))
+    }
+
     @Test func originalRangesAreBoundedAndStopAtEOF() {
         let size: Int64 = 2 * 1024 * 1024
         #expect(AuthenticatedVideoStreamSource.originalRange(offset: 0, end: size * 4) == 0 ..< size)
