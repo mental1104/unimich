@@ -1903,6 +1903,16 @@ extension LibraryMutationClient {
         return try JSONDecoder().decode([String: String].self, from: data)
     }
 
+    func visiblePhotoPeople(_ candidates: [LibraryPerson]) async throws -> [LibraryPerson] {
+        guard !candidates.isEmpty else { return [] }
+        let ignored = try await browseFields("people-ignored")
+        var seen = Set<UUID>()
+        return candidates.filter {
+            guard let id = UUID(uuidString: $0.id), seen.insert(id).inserted else { return false }
+            return ignored[$0.id] != "true" && ignored[id.uuidString.lowercased()] != "true"
+        }
+    }
+
     func browseSnapshot(_ scope: BrowseScope) async throws -> [String: String] {
         guard scope.synchronized else { return [:] }
         return try await browseFields(scope.key)

@@ -42,6 +42,31 @@ final class SearchAcceptanceUITests: XCTestCase {
         expectZoom("Fit")
     }
 
+    @MainActor func testPhotoContext() {
+        let app = launch()
+        submit("synthetic", in: app)
+        let first = app.buttons["search-result-search-alpha-1"]
+        XCTAssertTrue(first.waitForExistence(timeout: 12))
+        first.tap()
+        XCTAssertTrue(element("asset-viewer-rendered-pixels-search-alpha-1", in: app).waitForExistence(timeout: 10))
+        let info = element("asset-viewer-info", in: app)
+        XCTAssertTrue(info.waitForExistence(timeout: 10))
+        info.tap()
+        let camera = element("asset-viewer-camera", in: app)
+        XCTAssertTrue(camera.waitForExistence(timeout: 10))
+        let start = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.36))
+        start.press(forDuration: 0.08, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.14)))
+        let people = app.buttons.matching(identifier: "photo-person")
+        XCTAssertTrue(people.firstMatch.waitForExistence(timeout: 8))
+        XCTAssertEqual(people.count, 2)
+        let location = element("asset-viewer-location", in: app)
+        XCTAssertTrue(location.waitForExistence(timeout: 8))
+        XCTAssertTrue(element("asset-viewer-map", in: app).waitForExistence(timeout: 8))
+        XCTAssertTrue(app.frame.contains(people.firstMatch.frame))
+        XCTAssertTrue(app.frame.contains(location.frame))
+        capture("live-context", app: app)
+    }
+
     @MainActor func testPhotoDetails() {
         let app = launch()
         submit("synthetic", in: app)

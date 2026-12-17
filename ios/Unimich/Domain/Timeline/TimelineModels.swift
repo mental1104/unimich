@@ -281,6 +281,8 @@ nonisolated struct AssetDetail: Hashable, Identifiable, Sendable {
     var histogram: AssetHistogram?
     var captureOrientation: String?
     var isEdited = false
+    // 仅随在线详情保留，不写入时间线的离线元数据缓存。
+    var people: [LibraryPerson] = []
 
     static func hasCameraMetadata(make: String?, model: String?) -> Bool {
         [make, model].contains { $0?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false }

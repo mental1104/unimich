@@ -55,7 +55,7 @@ nonisolated struct LibraryPortraitCoverLayout {
     }
 }
 
-private enum LibraryDirectoryEntry: Identifiable {
+enum LibraryDirectoryEntry: Identifiable {
     case person(LibraryPerson)
     case place(TimelinePlace, cover: TimelineAssetSummary)
     case partner(LibraryPartner)
@@ -883,7 +883,7 @@ private struct LibraryDirectoryTimeline: View {
     }
 }
 
-private struct LibraryDirectoryPortrait: View {
+struct LibraryDirectoryPortrait: View {
     @Environment(\.displayScale) private var scale
     let entry: LibraryDirectoryEntry
     let media: MediaLibraryController

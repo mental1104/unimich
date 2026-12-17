@@ -6,6 +6,25 @@ import Testing
 /// 真实LibraryMutationClient/URLSession字节边界；只替换HTTP协议来源，不复制decoder或绕过鉴权/请求构造。
 @Suite("Local media metadata HTTP sequence")
 @MainActor struct LocalMediaMetadataHTTPTests {
+    @Test func photoPeopleRespectAccountExclusionsAndDoNotRepeatFaces() async throws {
+        let fixture = LocalMetadataHTTPFixture([.ack(#"{"\#(metadataHTTPAssetA)":"true"}"#), .init(status: 503)])
+        defer { fixture.close() }
+        let ignored = LibraryPerson(id: metadataHTTPAssetA, name: "Ignored", updatedAt: .distantPast)
+        let visible = LibraryPerson(id: metadataHTTPAssetB, name: "", updatedAt: .distantPast)
+        let invalid = LibraryPerson(id: "invalid", name: "Invalid", updatedAt: .distantPast)
+        let empty = try await fixture.client.visiblePhotoPeople([])
+        #expect(empty.isEmpty)
+        let people = try await fixture.client.visiblePhotoPeople([ignored, visible, visible, invalid])
+        #expect(people == [visible])
+        await #expect(throws: LibraryWriteError.self) {
+            try await fixture.client.visiblePhotoPeople([ignored])
+        }
+        let requests = await fixture.script.requests
+        #expect(requests.count == 2)
+        #expect(requests.allSatisfy { $0.method == "GET" && $0.url.path.hasSuffix("/browse-preferences/people-ignored")
+                && $0.url.query == "userId=" + metadataHTTPAssetA && $0.authorization == "Bearer synthetic-local-read" })
+    }
+
     @Test func studyRequestsUseServerFiltersAndRejectRepeatingCursor() async throws {
         let page = #"{"items":[{"id":"\#(metadataHTTPAssetA)","version":"rev"}],"nextOffset":40}"#
         let fixture = LocalMetadataHTTPFixture([.ack(page), .ack(#"{"items":[],"nextOffset":40}"#)])

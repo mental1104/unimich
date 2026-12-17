@@ -171,6 +171,7 @@ struct AssetViewerInfoView: View {
     let media: MediaLibraryController
     let asset: TimelineAssetSummary
     @Binding var expanded: Bool
+    let contextRequest: Int
     let canExpand: Bool
     let hideInfo: () -> Void
     let retry: () -> Void
@@ -191,55 +192,63 @@ struct AssetViewerInfoView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            ScrollView {
-                ZStack(alignment: .top) {
-                    switch state {
-                    case .idle, .loading:
-                        Color.clear.frame(minHeight: 220)
-                    case let .loaded(detail):
-                        details(detail, viewportSize: mapViewportSize ?? geometry.size)
-                    case let .failed(message):
-                        ContentUnavailableView {
-                            Label("Information Unavailable", systemImage: "exclamationmark.circle")
-                        } description: {
-                            Text(L10n.string(message))
-                        } actions: {
-                            Button("Try Again", action: retry)
-                                .buttonStyle(.borderedProminent)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    ZStack(alignment: .top) {
+                        switch state {
+                        case .idle, .loading:
+                            Color.clear.frame(minHeight: 220)
+                        case let .loaded(detail):
+                            details(detail, viewportSize: mapViewportSize ?? geometry.size)
+                        case let .failed(message):
+                            ContentUnavailableView {
+                                Label("Information Unavailable", systemImage: "exclamationmark.circle")
+                            } description: {
+                                Text(L10n.string(message))
+                            } actions: {
+                                Button("Try Again", action: retry)
+                                    .buttonStyle(.borderedProminent)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 260)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 260)
+                    }
+                    .overlay(alignment: .top) {
+                        if isLoading {
+                            ViewerLoadingIndicator(label: "Loading asset information")
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, bottomContentInset)
+                    .frame(
+                        minHeight: geometry.size.height,
+                        alignment: .top
+                    )
+                    .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -1 } action: { away in
+                        scrollAwayFromTop = away
+                        if !scrollInteractionActive {
+                            scrollDismissalBlockedChanged(away)
+                        }
                     }
                 }
-                .overlay(alignment: .top) {
-                    if isLoading {
-                        ViewerLoadingIndicator(label: "Loading asset information")
-                            .frame(maxWidth: .infinity, alignment: .trailing)
+                .scrollIndicators(.hidden)
+                .coordinateSpace(name: "asset-info-scroll")
+                .scrollBounceBehavior(.basedOnSize)
+                .galleryScrollPhase { phase in
+                    if phase == .interacting {
+                        scrollInteractionActive = true
+                    }
+                    if phase == .idle {
+                        scrollInteractionActive = false
+                    }
+                    scrollDismissalBlockedChanged(scrollAwayFromTop)
+                }
+                .onChange(of: contextRequest) { _, _ in
+                    guard mapIsSelected else { return }
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
+                        proxy.scrollTo("photo-context", anchor: .top)
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, bottomContentInset)
-                .frame(
-                    minHeight: geometry.size.height,
-                    alignment: .top
-                )
-                .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -1 } action: { away in
-                    scrollAwayFromTop = away
-                    if !scrollInteractionActive {
-                        scrollDismissalBlockedChanged(away)
-                    }
-                }
-            }
-            .scrollIndicators(.hidden)
-            .coordinateSpace(name: "asset-info-scroll")
-            .scrollBounceBehavior(.basedOnSize)
-            .galleryScrollPhase { phase in
-                if phase == .interacting {
-                    scrollInteractionActive = true
-                }
-                if phase == .idle {
-                    scrollInteractionActive = false
-                }
-                scrollDismissalBlockedChanged(scrollAwayFromTop)
             }
         }
         .onChange(of: mapIsSelected) { _, selected in
@@ -322,6 +331,36 @@ struct AssetViewerInfoView: View {
                 .background(infoSurface)
                 .clipShape(.rect(cornerRadius: DesignMetrics.defaultCornerRadius))
             }
+
+            VStack(alignment: .leading, spacing: 12) {
+                if mapIsSelected, showsMap, detail.id == asset.id, !detail.people.isEmpty, !asset.isDeviceOnly {
+                    PhotoPeopleSection(candidates: detail.people, media: media)
+                        .id(media.management.generation)
+                }
+                let coordinate = PlaceCoordinate(latitude: detail.latitude, longitude: detail.longitude)
+                if let address = locationSummary(for: detail) ?? coordinate.map(AssetMapCoordinateFormatting.string) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label(address, systemImage: "mappin.and.ellipse")
+                            .font(.subheadline.weight(.medium))
+                            .textSelection(.enabled)
+                            .accessibilityIdentifier("asset-viewer-location")
+                        if showsMap, let coordinate {
+                            AssetLocationMapView(coordinate: coordinate, place: place, viewportSize: viewportSize,
+                                                 isSelected: mapIsSelected, interactionEnabled: mapInteractionEnabled,
+                                                 interactionBottomInset: bottomContentInset,
+                                                 interactionRegionChanged: mapInteractionRegionChanged)
+                                .id(locations?.namespace)
+                            Link("Place data © OpenStreetMap · Photon", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(infoSurface, in: .rect(cornerRadius: DesignMetrics.defaultCornerRadius))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .id("photo-context")
 
             if let description = detail.description?.trimmingCharacters(in: .whitespacesAndNewlines),
                !description.isEmpty
@@ -410,36 +449,12 @@ struct AssetViewerInfoView: View {
                     }
                 }
 
-                if let location = locationSummary(for: detail) {
-                    Divider().overlay(Color.primary.opacity(0.16))
-                    Text("\(Image(systemName: "location.fill")) \(location)")
-                        .font(.subheadline)
-                        .lineLimit(3)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(16)
-                        .accessibilityLabel(location)
-                        .accessibilityIdentifier("asset-viewer-location")
-                }
-                if PlaceCoordinate(latitude: detail.latitude, longitude: detail.longitude) != nil {
-                    Link("Place data © OpenStreetMap · Photon", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .padding(.bottom, 12)
-                }
             }
             .background(infoSurface)
             .clipShape(.rect(cornerRadius: DesignMetrics.defaultCornerRadius))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("asset-viewer-metadata-card")
             if let storagePresence { storagePresence }
-            if showsMap, let coordinate = PlaceCoordinate(latitude: detail.latitude, longitude: detail.longitude) {
-                AssetLocationMapView(coordinate: coordinate, place: place, viewportSize: viewportSize,
-                                     isSelected: mapIsSelected, interactionEnabled: mapInteractionEnabled,
-                                     interactionBottomInset: bottomContentInset,
-                                     interactionRegionChanged: mapInteractionRegionChanged)
-                    .id(locations?.namespace)
-            }
         }
     }
 
@@ -749,6 +764,80 @@ private struct PhotoDetailTools: View {
                     let result = try? await client.studioFrame(id: detail.id)
                     if !Task.isCancelled, media.management.client === client { frame = result }
                 }
+        }
+    }
+}
+
+private struct PhotoPeopleSection: View {
+    let candidates: [LibraryPerson]
+    let media: MediaLibraryController
+    @Environment(\.browseRepository) private var source
+    @State private var visible: [LibraryPerson]?
+    @State private var selected: LibraryPerson?
+    @State private var failed = false
+    @State private var retry = 0
+
+    var body: some View {
+        Group {
+            if let visible, !visible.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label(studio("人物", "People") + " · \(visible.count)", systemImage: "person.2")
+                        .font(.subheadline.weight(.semibold))
+                    ScrollView(.horizontal) {
+                        LazyHStack(spacing: 12) {
+                            ForEach(visible) { person in
+                                Button { selected = person } label: {
+                                    VStack(spacing: 6) {
+                                        LibraryDirectoryPortrait(entry: .person(person), media: media, size: 54)
+                                        Text(person.name.isEmpty ? studio("未命名", "Unnamed") : person.name)
+                                            .font(.caption).lineLimit(1)
+                                    }
+                                    .frame(width: 76)
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(source == nil)
+                                .accessibilityIdentifier("photo-person")
+                            }
+                        }
+                    }
+                    .scrollIndicators(.hidden)
+                }
+                .padding(12)
+                .background(Color(uiColor: .secondarySystemBackground), in: .rect(cornerRadius: DesignMetrics.defaultCornerRadius))
+            } else if failed {
+                Button(studio("重新加载人物", "Reload people")) { retry += 1 }
+            } else if visible == nil {
+                ProgressView()
+            }
+        }
+        .task(id: retry) {
+            failed = false
+            #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-ui-testing-search"), media.management.client == nil {
+                    visible = candidates
+                    return
+                }
+            #endif
+            guard let client = media.management.client, let scope = media.scope, scope == media.management.backupScope else {
+                visible = []
+                return
+            }
+            do {
+                let people = try await client.visiblePhotoPeople(candidates)
+                guard !Task.isCancelled, media.management.client === client, media.scope == scope else { return }
+                visible = people
+            } catch {
+                if !Task.isCancelled { failed = true }
+            }
+        }
+        .sheet(item: $selected) { person in
+            if let source {
+                NavigationStack {
+                    BrowseView(source: source, scope: .person(person.id), title: person.name.isEmpty ? studio("未命名", "Unnamed") : person.name,
+                               media: media, assetDetails: source, presentations: nil)
+                        .toolbar { Button("Done") { selected = nil } }
+                }
+            }
         }
     }
 }

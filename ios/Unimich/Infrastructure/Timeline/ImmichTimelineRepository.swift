@@ -864,7 +864,9 @@ actor ImmichTimelineRepository: TimelineReading, VideoReading, AssetDetailReadin
                 capture: detail.capture,
                 histogram: detail.histogram,
                 captureOrientation: detail.captureOrientation,
-                isEdited: detail.isEdited
+                isEdited: detail.isEdited,
+                people: detail.people.map { LibraryPerson(id: $0.id, name: $0.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                                                         updatedAt: $0.updatedAt ?? .distantPast) }
             )
         } catch {
             try requireCurrent(requestGeneration)

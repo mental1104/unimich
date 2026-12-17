@@ -128,7 +128,17 @@ import UIKit
         """
     }
 
-    private func readDetail(exif: String, edited: Bool = false) async throws -> AssetDetail {
+    @Test func personNamesStayOnlineAndHiddenFacesAreExcluded() async throws {
+        let detail = try await readDetail(exif: "{}", people: """
+        [
+          {"id":"10000000-0000-4000-8000-000000000001","name":" Alex ","isHidden":false,"birthDate":null,"thumbnailPath":""},
+          {"id":"10000000-0000-4000-8000-000000000002","name":"Hidden","isHidden":true,"birthDate":null,"thumbnailPath":""}
+        ]
+        """)
+        #expect(detail.people.map(\.name) == ["Alex"])
+    }
+
+    private func readDetail(exif: String, edited: Bool = false, people: String = "[]") async throws -> AssetDetail {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let session = AccountSession.fixture
@@ -138,7 +148,7 @@ import UIKit
             let url = try #require(request.url)
             let json = """
             {
-              "id":"photo","originalPath":"/synthetic/sample.jpg","checksum":"sample","exifInfo":\(exif),
+              "id":"photo","people":\(people),"originalPath":"/synthetic/sample.jpg","checksum":"sample","exifInfo":\(exif),
               "createdAt":"2026-11-01T00:00:00Z","fileCreatedAt":"2026-11-01T00:00:00Z","fileModifiedAt":"2026-11-01T00:00:00Z",
               "hasMetadata":true,"isArchived":false,"isEdited":\(edited),"isFavorite":false,"isOffline":false,"isTrashed":false,
               "localDateTime":"2026-11-01T00:00:00Z","originalFileName":"sample.jpg","ownerId":"synthetic","width":400,"height":800,
@@ -153,7 +163,7 @@ import UIKit
         await reader.configure(session: session)
         let detail = try await reader.assetDetail(id: "photo")
         let cached = await reader.cachedAssetDetail(id: "photo")
-        #expect(cached != nil && cached?.histogram == nil && cached?.capture == nil)
+        #expect(cached != nil && cached?.histogram == nil && cached?.capture == nil && cached?.people.isEmpty == true)
         return detail
     }
 }

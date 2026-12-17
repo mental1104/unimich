@@ -225,7 +225,9 @@
                   originalFileName: "\(id).jpg", originalMimeType: "image/jpeg", width: 600, height: 400,
                   description: "Synthetic search acceptance image", cameraMake: "Nikon", cameraModel: "NIKON Z 8",
                   lensModel: "NIKKOR Z 24–70mm f/2.8 S", fileSizeBytes: 1024, iso: 200, focalLength: 50, aperture: 2.8,
-                  exposureTime: "1/500", latitude: nil, longitude: nil, city: "Shanghai", state: nil, country: nil)
+                  exposureTime: "1/500", latitude: 31.23, longitude: 121.47, city: "Shanghai", state: nil, country: nil,
+                  people: [.init(id: "10000000-0000-4000-8000-000000000001", name: "Alex", updatedAt: .distantPast),
+                           .init(id: "10000000-0000-4000-8000-000000000002", name: "Robin", updatedAt: .distantPast)])
         }
     }
 #endif

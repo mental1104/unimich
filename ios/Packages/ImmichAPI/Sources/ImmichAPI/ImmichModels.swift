@@ -159,6 +159,7 @@ public struct ImmichAssetDetail: Hashable, Sendable {
     public let city: String?
     public let state: String?
     public let country: String?
+    public let people: [ImmichPerson]
 
     public init(
         id: String,
@@ -185,7 +186,8 @@ public struct ImmichAssetDetail: Hashable, Sendable {
         longitude: Double?,
         city: String?,
         state: String?,
-        country: String?
+        country: String?,
+        people: [ImmichPerson] = []
     ) {
         self.id = id
         self.capturedAt = capturedAt
@@ -212,6 +214,7 @@ public struct ImmichAssetDetail: Hashable, Sendable {
         self.city = city
         self.state = state
         self.country = country
+        self.people = people
     }
 }
 

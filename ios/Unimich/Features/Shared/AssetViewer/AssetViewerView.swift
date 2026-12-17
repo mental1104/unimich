@@ -96,6 +96,7 @@ struct AssetViewerView: View {
     @State private var livePhotoMotionByteCounts: [String: Int] = [:]
     @State private var neighborLoadTask: Task<Void, Never>?
     @State private var expandedInfo = false
+    @State private var contextRequest = 0
     @State private var infoDragTranslation: CGFloat = 0
     @State private var viewerPreviewTargetPixels: MediaPixelSize?
     @State private var pagerPosition: String?
@@ -1120,6 +1121,7 @@ struct AssetViewerView: View {
                         media: media,
                         asset: asset,
                         expanded: $expandedInfo,
+                        contextRequest: contextRequest,
                         canExpand: !isLandscape && viewerRect.height > 540,
                         hideInfo: { setInfoVisible(false) },
                         retry: { retryDetail(for: asset.id) },
@@ -1167,6 +1169,7 @@ struct AssetViewerView: View {
                         media: media,
                         asset: asset,
                         expanded: $expandedInfo,
+                        contextRequest: contextRequest,
                         canExpand: !isLandscape && viewerRect.height > 540,
                         hideInfo: { setInfoVisible(false) },
                         retry: { retryDetail(for: asset.id) },
@@ -2323,7 +2326,7 @@ struct AssetViewerView: View {
     }
 
     private func verticalDragEnded(translation: CGSize, predictedEndTranslation: CGSize, startLocation: CGPoint,
-                                   viewportSize: CGSize, viewportOrigin: CGPoint, viewerRect _: CGRect, mediaRect: CGRect)
+                                   viewportSize: CGSize, viewportOrigin: CGPoint, viewerRect: CGRect, mediaRect: CGRect)
     {
         guard !(videoPlaybackSession?.isPanorama == true && videoFirstFrameReady && !showsInfo) else { return }
         let axis = viewerDragAxis ?? AssetViewerDragAxis.resolve(translation)
@@ -2403,6 +2406,12 @@ struct AssetViewerView: View {
             return
         }
 
+        // 面板内继续交给 ScrollView；只处理从照片上开始的第二次上滑。
+        if showsInfo, mediaRect.contains(startLocation),
+           AssetViewerInfoGesture.targetVisibility(shown: false, translation: translation.height, predicted: predictedEndTranslation.height) {
+            if viewerRect.height > viewerRect.width && viewerRect.height > 540 { expandedInfo = true }
+            contextRequest &+= 1
+        }
         applyInfoSwipe(translation: translation.height, predicted: predictedEndTranslation.height)
     }
 

@@ -718,7 +718,10 @@ public actor ImmichClient {
                 longitude: exif?.longitude,
                 city: exif?.city,
                 state: exif?.state,
-                country: exif?.country
+                country: exif?.country,
+                people: (response.people ?? []).filter { !$0.isHidden }.map {
+                    ImmichPerson(id: $0.id, name: $0.name, updatedAt: $0.updatedAt)
+                }
             )
         } catch {
             throw Self.map(error)
