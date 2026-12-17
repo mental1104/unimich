@@ -1,3 +1,7 @@
+2026-12-17 | 独立视频安全调整目录
+- 基于 dev acd487f3e，沿用 Immich v3.4.2 基线，未同步上游。pending_correction.go 将已有可恢复目录迁移扩展至已确认日期的独立外部视频，要求目标规则显式限定视频，保留摘要、索引、事务日志、共享规则及关联文件校验。已有照片行为、API 请求结构和数据库结构不变。
+- Mac mini 交叉编译 Linux amd64 测试程序，在隔离 PostgreSQL 17 测试库验证视频迁移及摘要、索引保留，并拒绝 sidecar、Live Photo、未确认或运行中日期任务和未完成回执；既有照片与跨挂载测试通过。未验证生产视频迁移、官方客户端或并发负载。若需回退则恢复本次提交并部署旧 API；已迁移文件须使用迁移机制另行处理，不能仅靠回退镜像恢复。
+
 2026-12-17 | Mac 素材中心按个人分区浏览相簿
 - 基于 dev 70dd42211，沿用官方 v3.4.2，未同步上游。保留 Fork editor-bridge，selection/directory.go 和 picker.go 在本机只读组合 albums 与 fork/album-categories，macos/Browse、Picker 先显示有内容的分区，大分区按已有分组展开，跨区检索并保留手选。网页本地排序不跨端同步。无 NAS 服务端 API、数据库或官方客户端改动。
 - Mac mini 复用内置盘构建目录约 25 MiB，检查临时程序已清理。仅构建本次 editor-bridge，首次 Swift 检查发现 ID 歧义与测试换行，修正后 ./unimich editor-bridge check、install 通过。Go 与 Swift 覆盖默认分区、共享归属映射、降级、别名和搜索，Node 回归通过。签名与安装文件比对通过。实机验证分区、分组、打开相簿、搜索、收起时清除整簿入口和保留已选。未实测旧服务降级、Windows 或实际导入。异常时退出素材中心，从 70dd42211 重建恢复配套程序并保留助手和批次。

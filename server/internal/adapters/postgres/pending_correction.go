@@ -48,7 +48,7 @@ type pendingFile struct {
 	IndependentProof []string
 }
 
-func correctionTarget(raw []byte, from, action string) string {
+func correctionTarget(raw []byte, from, action, media string) string {
 	var rule struct {
 		Directory struct {
 			Path      string
@@ -65,7 +65,11 @@ func correctionTarget(raw []byte, from, action string) string {
 	if decoder.Decode(&rule) != nil {
 		return ""
 	}
-	if rule.MediaType != "" && rule.MediaType != "image" {
+	if media == "VIDEO" {
+		if rule.MediaType != "video" || action != "directory" {
+			return ""
+		}
+	} else if media != "IMAGE" || (rule.MediaType != "" && rule.MediaType != "image") {
 		return ""
 	}
 	dir := rule.Directory.Path
@@ -106,16 +110,16 @@ func correctionTarget(raw []byte, from, action string) string {
 func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c domain.PendingCorrection) (pendingFile, error) {
 	var f pendingFile
 	var raw, previous []byte
-	var version string
+	var version, media string
 	var roots, excludes []string
-	err := tx.QueryRow(ctx, `SELECT a."originalPath",a."contentChecksum",l.id::text,l."importPaths",l."exclusionPatterns",p.conditions,a.checksum,a."updateId"::text,i."fileSHA256",a."originalFileName",coalesce(s.path,''),coalesce(s.signature,'')
+	err := tx.QueryRow(ctx, `SELECT a."originalPath",a."contentChecksum",l.id::text,l."importPaths",l."exclusionPatterns",p.conditions,a.checksum,a."updateId"::text,i."fileSHA256",a."originalFileName",coalesce(s.path,''),coalesce(s.signature,''),a.type::text
  FROM asset a JOIN library l ON l.id=a."libraryId" AND l."ownerId"=a."ownerId"
  JOIN fork_search_preset p ON p."userId"=a."ownerId" AND p.id=$2
  LEFT JOIN fork_iphone_source_snapshot s ON s."sourceId"=a.id AND s.checksum=a."contentChecksum"
  JOIN fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=1 AND i.status='ready'
  AND i.signature::jsonb->>'path'=coalesce(s.path,a."originalPath") AND i."fileSHA1"=a."contentChecksum" AND octet_length(i."fileSHA256")=32
  WHERE a."ownerId"=$1 AND a.id=$3 AND a.status='active' AND a."deletedAt" IS NULL AND l."deletedAt" IS NULL
- AND a.visibility='timeline' AND a.type='IMAGE' AND a."isExternal" AND NOT a."isOffline" AND NOT a."isEdited" AND NOT coalesce(a.is_raw,false)
+ AND a.visibility='timeline' AND a.type IN ('IMAGE','VIDEO') AND a."isExternal" AND NOT a."isOffline" AND NOT a."isEdited" AND NOT coalesce(a.is_raw,false)
  AND a."checksumAlgorithm"='sha1-path' AND octet_length(a."contentChecksum")=20 AND a."backupMetadata" IS NULL
  AND (SELECT count(*) FROM fork_iphone_source_snapshot WHERE "sourceId"=a.id)<=1
  AND (s.path IS NOT NULL OR NOT EXISTS(SELECT FROM fork_iphone_source_snapshot WHERE "sourceId"=a.id))
@@ -125,7 +129,7 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
  AND NOT EXISTS(SELECT FROM asset_file WHERE "assetId"=a.id AND type='sidecar')
  AND NOT EXISTS(SELECT FROM fork_asset_version WHERE "assetId"=a.id)
  AND NOT EXISTS(SELECT FROM user_metadata WHERE "userId"=$1 AND key IN ($4,$5))
- FOR UPDATE OF a,i FOR SHARE OF p,l`, user, preset, c.AssetID, sharePrefix+preset, keepPendingPrefix+preset).Scan(&f.From, &f.Checksum, &f.Library, &roots, &excludes, &raw, &previous, &version, &f.SHA256, &f.OriginalName, &f.SnapshotPath, &f.SnapshotRecord)
+ FOR UPDATE OF a,i FOR SHARE OF p,l`, user, preset, c.AssetID, sharePrefix+preset, keepPendingPrefix+preset).Scan(&f.From, &f.Checksum, &f.Library, &roots, &excludes, &raw, &previous, &version, &f.SHA256, &f.OriginalName, &f.SnapshotPath, &f.SnapshotRecord, &media)
 	if err != nil {
 		return f, err
 	}
@@ -179,46 +183,61 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
 	}
 	// 已改写日期的资源保留原回执校验；未改写的原片必须有 EXIF 已存在的终态任务。
 	// 锁住任务行可阻止正常任务领取，避免迁移时并发启动日期写入。
-	err = tx.QueryRow(ctx, `SELECT value#>>'{plan,stage}' FROM asset_metadata
- WHERE "assetId"=$1 AND key='fork.timeline-date-freeze' AND value->>'version'='1'
- AND value->>'phase'='embedded' AND value#>>'{plan,afterChecksum}'=encode($2::bytea,'hex') FOR UPDATE`, c.AssetID, f.Checksum).Scan(&f.Stage)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if media == "VIDEO" {
+		// 视频日期确认没有可移动的原片写入计划；锁住终态任务并拒绝任何未完成回执。
 		var status, reason string
-		err = tx.QueryRow(ctx, `SELECT status, coalesce("errorMessage",'')
- FROM fork_asset_task_status WHERE "assetId"=$1 AND "taskName"='timeline-date-freeze' FOR UPDATE`, c.AssetID).Scan(&status, &reason)
-		if err != nil {
+		err = tx.QueryRow(ctx, `SELECT status, coalesce("errorMessage",'') FROM fork_asset_task_status
+ WHERE "assetId"=$1 AND "taskName"='timeline-date-freeze' FOR UPDATE`, c.AssetID).Scan(&status, &reason)
+		if err != nil || status != "completed" || (reason != "TIMELINE_VIDEO_USER_CONFIRMED" && reason != "TIMELINE_VIDEO_CONFIRMED_AFTER_ERROR") {
 			return f, errPendingCorrection
 		}
-		if status == "skipped" && reason == "TIMELINE_EXIF_PRESENT" {
-			// 行锁等待结束后用新快照确认没有任何待恢复的日期记录。
-			var ok bool
-			err = tx.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM asset_metadata WHERE "assetId"=$1 AND key='fork.timeline-date-freeze')`, c.AssetID).Scan(&ok)
-			if err != nil || !ok {
+		var clean bool
+		err = tx.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM asset_metadata WHERE "assetId"=$1 AND key='fork.timeline-date-freeze')`, c.AssetID).Scan(&clean)
+		if err != nil || !clean {
+			return f, errPendingCorrection
+		}
+	} else {
+		err = tx.QueryRow(ctx, `SELECT value#>>'{plan,stage}' FROM asset_metadata
+ WHERE "assetId"=$1 AND key='fork.timeline-date-freeze' AND value->>'version'='1'
+ AND value->>'phase'='embedded' AND value#>>'{plan,afterChecksum}'=encode($2::bytea,'hex') FOR UPDATE`, c.AssetID, f.Checksum).Scan(&f.Stage)
+		if errors.Is(err, pgx.ErrNoRows) {
+			var status, reason string
+			err = tx.QueryRow(ctx, `SELECT status, coalesce("errorMessage",'')
+ FROM fork_asset_task_status WHERE "assetId"=$1 AND "taskName"='timeline-date-freeze' FOR UPDATE`, c.AssetID).Scan(&status, &reason)
+			if err != nil {
 				return f, errPendingCorrection
 			}
-		} else if status == "completed" && (reason == "TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED" || reason == "TIMELINE_DISPLAY_DATE/TIMELINE_METADATA_WARNING" || reason == "TIMELINE_DATABASE_DATE") {
-			// 只接受无发布计划、无共享回执且原片摘要仍一致的日期锁。
-			err = tx.QueryRow(ctx, `SELECT value FROM asset_metadata
+			if status == "skipped" && reason == "TIMELINE_EXIF_PRESENT" {
+				// 行锁等待结束后用新快照确认没有任何待恢复的日期记录。
+				var ok bool
+				err = tx.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM asset_metadata WHERE "assetId"=$1 AND key='fork.timeline-date-freeze')`, c.AssetID).Scan(&ok)
+				if err != nil || !ok {
+					return f, errPendingCorrection
+				}
+			} else if status == "completed" && (reason == "TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED" || reason == "TIMELINE_DISPLAY_DATE/TIMELINE_METADATA_WARNING" || reason == "TIMELINE_DATABASE_DATE") {
+				// 只接受无发布计划、无共享回执且原片摘要仍一致的日期锁。
+				err = tx.QueryRow(ctx, `SELECT value FROM asset_metadata
  WHERE "assetId"=$1 AND key='fork.timeline-date-freeze' AND value->>'version'='1'
  AND value->>'phase'='locked' AND jsonb_typeof(value->'date')='object'
  AND jsonb_typeof(value->'previous')='object' AND value#>>'{previous,contentChecksum}'=encode($2::bytea,'hex')
  AND value - 'version' - 'phase' - 'date' - 'previous' = '{}'::jsonb FOR UPDATE`, c.AssetID, f.Checksum).Scan(&f.LockedReceipt)
-			if err != nil {
+				if err != nil {
+					return f, errPendingCorrection
+				}
+			} else {
 				return f, errPendingCorrection
 			}
-		} else {
+		} else if err != nil {
+			return f, err
+		} else if f.Stage == "" {
 			return f, errPendingCorrection
 		}
-	} else if err != nil {
-		return f, err
-	} else if f.Stage == "" {
-		return f, errPendingCorrection
 	}
 	expected := sha1.Sum([]byte("path:" + f.From))
 	if !bytes.Equal(expected[:], previous) || (f.Stage != "" && (path.Dir(f.Stage) != path.Dir(f.From) || !timelineStage.MatchString(f.Stage))) {
 		return f, errPendingCorrection
 	}
-	f.To = correctionTarget(raw, f.From, c.Action)
+	f.To = correctionTarget(raw, f.From, c.Action, media)
 	f.TransferStage = storage.PendingTransferPath(f.From, f.To)
 	inside := false
 	for _, root := range roots {
@@ -290,7 +309,7 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
 	if err != nil || !safe {
 		return f, errPendingCorrection
 	}
-	proofParts := []string{user, c.AssetID, preset, c.Action, f.Library, f.From, f.To, f.OriginalName, version, string(previous), string(raw), string(f.Checksum), string(f.SHA256), f.Stage, f.SnapshotPath, f.SnapshotRecord, f.DependentID, f.DependentProof}
+	proofParts := []string{user, c.AssetID, preset, c.Action, media, f.Library, f.From, f.To, f.OriginalName, version, string(previous), string(raw), string(f.Checksum), string(f.SHA256), f.Stage, f.SnapshotPath, f.SnapshotRecord, f.DependentID, f.DependentProof}
 	proofParts = append(proofParts, f.IndependentProof...)
 	if f.LockedReceipt != nil {
 		proofParts = append(proofParts, string(f.LockedReceipt))

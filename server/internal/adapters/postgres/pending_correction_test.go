@@ -39,9 +39,21 @@ func TestPendingCorrectionTarget(t *testing.T) {
 		{`{"directory":{"path":"/library/game"},"mediaType":"image"}`, "/library/a.jpg", "directory", "/library/game/a.jpg"},
 		{`{"directory":{"path":"/library/game"},"mediaType":"video"}`, "/library/a.jpg", "directory", ""},
 	} {
-		if got := correctionTarget([]byte(test.rule), test.from, test.action); got != test.want {
+		if got := correctionTarget([]byte(test.rule), test.from, test.action, "IMAGE"); got != test.want {
 			t.Errorf("target for %s %s = %q, want %q", test.from, test.action, got, test.want)
 		}
+	}
+	video := `{"directory":{"path":"/library/video"},"mediaType":"video"}`
+	if got := correctionTarget([]byte(video), "/library/inbox/a.mp4", "directory", "VIDEO"); got != "/library/video/a.mp4" {
+		t.Fatalf("video directory target = %q", got)
+	}
+	for _, rule := range []string{`{"directory":{"path":"/library/video"}}`, `{"directory":{"path":"/library/video"},"mediaType":"image"}`} {
+		if got := correctionTarget([]byte(rule), "/library/inbox/a.mp4", "directory", "VIDEO"); got != "" {
+			t.Fatalf("untyped or image rule accepted for video: %q", got)
+		}
+	}
+	if got := correctionTarget([]byte(video), "/library/inbox/a.mp4", "prefix", "VIDEO"); got != "" {
+		t.Fatalf("video prefix accepted: %q", got)
 	}
 }
 
@@ -200,6 +212,70 @@ func TestPendingCorrectionDatabase(t *testing.T) {
 	}
 	add(anchor, filepath.Join(target, prefix+"reference.jpg"))
 	store := MediaStore{pool: pool, smartFilter: func(raw []byte) (domain.StructuredSearch, error) { return httpapi.SmartShareFilter(raw) }}
+	t.Run("independent confirmed video", func(t *testing.T) {
+		from := filepath.Join(inbox, "video-only.mp4")
+		to := filepath.Join(target, "video-only.mp4")
+		videoRule, _ := json.Marshal(map[string]any{"directory": map[string]any{"path": target, "recursive": true}, "mediaType": "video"})
+		exec(`UPDATE fork_search_preset SET conditions=$2 WHERE id=$1`, preset, videoRule)
+		add(asset, from)
+		exec(`DELETE FROM asset_metadata WHERE "assetId"=$1`, asset)
+		exec(`UPDATE asset SET type='VIDEO' WHERE id=$1`, asset)
+		seedIndex(asset, from)
+		exec(`INSERT INTO fork_asset_task_status VALUES($1,'timeline-date-freeze','completed','TIMELINE_VIDEO_USER_CONFIRMED')`, asset)
+		cmd := domain.PendingCorrection{AssetID: asset, Action: "directory"}
+		exec(`INSERT INTO asset_file("assetId",type) VALUES($1,'sidecar')`, asset)
+		if _, e := store.CorrectPending(ctx, owner, preset, cmd); !errors.Is(e, errPendingCorrection) {
+			t.Fatalf("video with sidecar accepted: %v", e)
+		}
+		exec(`DELETE FROM asset_file WHERE "assetId"=$1 AND type='sidecar'`, asset)
+		exec(`UPDATE asset SET "livePhotoVideoId"=$2 WHERE id=$1`, asset, anchor)
+		seedIndex(asset, from)
+		if _, e := store.CorrectPending(ctx, owner, preset, cmd); !errors.Is(e, errPendingCorrection) {
+			t.Fatalf("linked video accepted: %v", e)
+		}
+		exec(`UPDATE asset SET "livePhotoVideoId"=NULL WHERE id=$1`, asset)
+		seedIndex(asset, from)
+		exec(`UPDATE fork_asset_task_status SET "errorMessage"='TIMELINE_VIDEO_MISSING' WHERE "assetId"=$1`, asset)
+		if _, e := store.CorrectPending(ctx, owner, preset, cmd); !errors.Is(e, errPendingCorrection) {
+			t.Fatalf("unconfirmed video accepted: %v", e)
+		}
+		exec(`UPDATE fork_asset_task_status SET "errorMessage"='TIMELINE_VIDEO_USER_CONFIRMED' WHERE "assetId"=$1`, asset)
+		plan, e := store.CorrectPending(ctx, owner, preset, cmd)
+		if e != nil || plan.From != from || plan.To != to {
+			t.Fatalf("video preview: %+v %v", plan, e)
+		}
+		cmd.Confirm = plan.Proof
+		exec(`UPDATE fork_asset_task_status SET status='running' WHERE "assetId"=$1`, asset)
+		if _, e = store.CorrectPending(ctx, owner, preset, cmd); !errors.Is(e, errPendingCorrection) {
+			t.Fatalf("running video task accepted: %v", e)
+		}
+		exec(`UPDATE fork_asset_task_status SET status='completed' WHERE "assetId"=$1`, asset)
+		exec(`INSERT INTO asset_metadata("assetId",key,value) VALUES($1,'fork.timeline-date-freeze','{"phase":"prepared"}')`, asset)
+		if _, e = store.CorrectPending(ctx, owner, preset, cmd); !errors.Is(e, errPendingCorrection) {
+			t.Fatalf("unresolved video receipt accepted: %v", e)
+		}
+		exec(`DELETE FROM asset_metadata WHERE "assetId"=$1`, asset)
+		result, e := store.CorrectPending(ctx, owner, preset, cmd)
+		if e != nil || !result.Applied {
+			t.Fatalf("video apply: %+v %v", result, e)
+		}
+		var valid bool
+		e = pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM asset a JOIN fork_content_index i ON i."assetId"=a.id
+ WHERE a.id=$1 AND a.type='VIDEO' AND a."originalPath"=$2 AND i.status='ready' AND i.signature::jsonb->>'path'=$2
+ AND i."fileSHA1"=$3 AND i."fileSHA256"=$4) AND NOT EXISTS(SELECT FROM user_metadata WHERE key=$5)`, asset, to, digest[:], full[:], "fork-pending-correction:"+asset).Scan(&valid)
+		if e != nil || !valid {
+			t.Fatalf("video evidence not preserved: %v", e)
+		}
+		if data, e := os.ReadFile(to); e != nil || !bytes.Equal(data, body) {
+			t.Fatalf("video file changed: %v", e)
+		}
+		if e = os.Remove(to); e != nil {
+			t.Fatal(e)
+		}
+		exec(`DELETE FROM fork_asset_task_status WHERE "assetId"=$1`, asset)
+		exec(`DELETE FROM asset WHERE id=$1`, asset)
+		exec(`UPDATE fork_search_preset SET conditions=$2 WHERE id=$1`, preset, rule)
+	})
 	check := func(path string, match bool) {
 		t.Helper()
 		sum := sha1.Sum([]byte("path:" + path))
