@@ -1,3 +1,7 @@
+2026-12-17 | 独立左侧版本树并修复画廊切换版本时主图未更新
+- 基于 dev 2c996eb3a、现网 web-crop-refresh-20261217，沿用 Immich v3.4.2，未同步上游。AssetViewer.svelte 按入口资产保存本地选中项，统一版本树、底部缩略图与键盘切换，移出节点时先选择后继再广播，组内切换不再反复重开版本树。AssetViewerNavBar.svelte 与 DetailPanel.svelte 提供独立左侧版本树开关，右侧信息或拍摄页签跟随所选照片，窄屏选择后收起。延续原权限和版本管理行为，无 API、数据库、SDK 或原生端变化。
+- Mac mini 在随机画廊复现主图仍指向旧文件。更新 stack.spec.ts、framing-viewer.spec.ts，检查来回切换的预览地址、文件名、当前节点、拍摄页签与收起后的画布宽度。ESLint、tsc、svelte-check、Vite、Chromium 49 项模拟接口测试通过，随机和时间线切换、移出封面重复 12 项及 740px 窄屏测试通过。清理两次临时打包文件约 66 MiB。NAS web-version-select-20261217 首页 eca9c9682ec4，健康、鉴权、备份及线上静态页面配模拟接口 24 项通过。未登录用户实图库验收，Edge、Safari 与原生端未验证。若出现错图或遮挡，恢复该部署目录 previous.tar.gz，不改图库。
+
 2026-12-17 | 服务端生成探索照片组和画面漫游
 - 基于 dev 8fb48cc94，沿用 Immich v3.4.2，未同步上游。Go search_explore、explore_stories 通过已有 Fork 探索接口新增 stories 模式。本人时间线过滤、人物排除、正式主题和反馈保持一致，复用 smart_search 的向量近邻。服务端按拍摄日与堆叠去重，生成跨年近邻、往年同期、主题外旧照片、画面漫游和多年主题，点图后可继续漫游。无新模型、迁移、队列、浏览记录或官方 API、SDK 变化。详见 server/docs/fork-unified-search.md。
 - Mac mini 内置盘复现 NAS focus-map-1217-r1 二进制后单独叠加本轮服务端改动，HTTP 测试及 linux/amd64 隔离 PostgreSQL 向量、跨账号与隐藏起点测试通过，dev 同项复测通过。NAS 真实库只读试查首页及指定起点，部署 explore-clips-1217-r1 后检查镜像、运行文件 0c9cef3151fd、健康及匿名 401。自动回收本机镜像、传输包，BuildKit 导出残留 0，清理约 195 MiB 临时测试二进制、服务端构建副本和 Web 包。

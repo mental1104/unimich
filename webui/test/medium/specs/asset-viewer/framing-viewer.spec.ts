@@ -118,7 +118,7 @@ test('saves manual corrections in original coordinates, restores them and closes
   await expect(review).toHaveCount(0);
   await app.viewer.waitForAsset(asset);
   await page.getByTestId('viewer-versions').click();
-  await expect(app.viewer.detailPanel.getByTitle(child.originalFileName, { exact: true })).toBeVisible();
+  await expect(page.getByTestId('version-panel').getByTitle(child.originalFileName, { exact: true })).toBeVisible();
   expect(api.updateAsset).not.toHaveBeenCalled();
 });
 

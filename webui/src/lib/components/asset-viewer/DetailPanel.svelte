@@ -19,7 +19,7 @@
   import { getParentPath } from '#lib/utils/tree-utils.ts';
   import { AssetMediaSize, getAssetInfo, type AlbumResponseDto, type AssetResponseDto } from '@immich/sdk';
   import { Icon, IconButton, Text } from '@immich/ui';
-  import { mdiCamera, mdiClose, mdiImageOutline, mdiInformationOutline } from '@mdi/js';
+  import { mdiCamera, mdiClose, mdiImageOutline, mdiInformationOutline, mdiSourceBranch } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -31,9 +31,9 @@
   import type { PhotoReviewSession } from './photo-review.svelte.ts';
 
   interface Props {
-    tab?: 'info' | 'shoot' | 'versions';
-    hasVersions?: boolean;
-    versionsPanel?: import('svelte').Snippet;
+    tab?: 'info' | 'shoot';
+    versionsOpen?: boolean;
+    onVersions?: () => void;
     asset: AssetResponseDto;
     review: PhotoReviewSession;
     photoExif?: PhotoExif;
@@ -42,15 +42,15 @@
 
   let {
     tab = $bindable('info'),
-    hasVersions,
-    versionsPanel,
+    versionsOpen,
+    onVersions,
     asset,
     review,
     photoExif,
     currentAlbum = null,
   }: Props = $props();
 
-  const active = $derived((tab === 'versions' && !hasVersions) || (tab === 'shoot' && !photoExif) ? 'info' : tab);
+  const active = $derived(tab === 'shoot' && !photoExif ? 'info' : tab);
   const tabStyle =
     'rounded-lg px-2 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 aria-pressed:bg-primary/10 aria-pressed:text-primary dark:text-gray-300 dark:hover:bg-white/10';
   let isOwner = $derived(authManager.authenticated && authManager.user.id === asset.ownerId);
@@ -116,14 +116,19 @@
         aria-pressed={active === 'shoot'}
         onclick={() => (tab = 'shoot')}>{$t('version_picker.shoot')}</button
       >{/if}
-    {#if hasVersions}<button
-        type="button"
-        class={tabStyle}
-        data-testid="versions-tab"
-        aria-pressed={active === 'versions'}
-        onclick={() => (tab = 'versions')}>{$t('version_picker.versions')}</button
-      >{/if}
     <div class="grow"></div>
+    {#if onVersions}
+      <button
+        type="button"
+        class="rounded-full p-2 hover:bg-gray-100 aria-expanded:text-primary dark:hover:bg-white/10"
+        data-testid="versions-tab"
+        aria-label={$t('version_picker.versions')}
+        title={$t('version_picker.tree')}
+        aria-expanded={versionsOpen}
+        aria-controls="version-panel"
+        onclick={onVersions}><Icon icon={mdiSourceBranch} size="20" /></button
+      >
+    {/if}
     <IconButton
       icon={mdiClose}
       aria-label={$t('close')}
@@ -133,9 +138,7 @@
       variant="ghost"
     />
   </div>
-  {#if active === 'versions'}
-    {@render versionsPanel?.()}
-  {:else if active === 'shoot'}
+  {#if active === 'shoot'}
     <section class="px-5 py-3 dark:text-immich-dark-fg">
       {#if photoExif}
         {const exif = $derived(photoExif)}

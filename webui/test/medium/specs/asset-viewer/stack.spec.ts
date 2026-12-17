@@ -65,7 +65,7 @@ test('compares siblings and branch tips without attaching unrecorded files', asy
   await page.goto(Route.viewAsset({ id: root.id }));
   await app.viewer.waitForAsset(root);
   await page.getByTestId('viewer-versions').click();
-  const panel = app.viewer.detailPanel;
+  const panel = page.getByTestId('version-panel');
   await expect(panel.getByText('version_picker.unlinked')).toHaveCount(1);
   await panel.getByTestId('branch-compare').first().click();
   const dialog = page.getByRole('dialog', { name: 'version_picker.picker' });
@@ -125,7 +125,7 @@ test('can reach the fifth branch and compare a single parent edge', async ({ pag
   await expect(dialog.getByAltText('child-4')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
-  await app.viewer.detailPanel.getByRole('button', { name: 'version_picker.path' }).first().click();
+  await page.getByTestId('version-panel').getByRole('button', { name: 'version_picker.path' }).first().click();
   await expect(dialog.getByAltText('root')).toBeVisible();
   await expect(dialog.getByAltText('child-0')).toBeVisible();
 });
@@ -146,7 +146,8 @@ test('a single photo opens versions from the toolbar and details without AI acti
   await page.getByTestId('viewer-versions').click();
   await expect(page.getByTestId('version-current')).toContainText(asset.originalFileName);
   await expect(page.getByRole('button', { name: /photo_ai/ })).toHaveCount(0);
-  await app.viewer.detailPanel.getByRole('button', { name: 'info', exact: true }).click();
+  await page.getByTestId('viewer-versions').click();
+  await app.viewer.openDetailPanel();
   const child = factory.asset({ originalFileName: 'new-crop.jpg' });
   const freshStack = factory.stack({ assets: [asset, child] });
   await page.route('**/api/assets/' + asset.id, (r) =>
@@ -156,7 +157,7 @@ test('a single photo opens versions from the toolbar and details without AI acti
   await page.route('**/api/fork/photo-versions/query', (r) => r.fulfill({ json: [freshStack.id] }));
   await page.route('**/api/fork/photo-edit-advice', (r) => r.fulfill({ json: { enabled: true, projects: [] } }));
   await page.getByTestId('versions-tab').click();
-  await expect(app.viewer.detailPanel.getByTitle(child.originalFileName, { exact: true })).toBeVisible();
+  await expect(page.getByTestId('version-panel').getByTitle(child.originalFileName, { exact: true })).toBeVisible();
 });
 
 for (const rootRemoval of [true, false]) {
@@ -217,7 +218,7 @@ for (const rootRemoval of [true, false]) {
       await page.goto(Route.viewAsset({ id: root.id }));
       await app.viewer.waitForAsset(root);
       await page.getByTestId('viewer-versions').click();
-      const panel = app.viewer.detailPanel;
+      const panel = page.getByTestId('version-panel');
       if (!rootRemoval) await panel.getByTitle('branch', { exact: true }).click();
       await panel.getByTestId('detach-version').click();
       await expect(panel.getByTestId('confirm-detach')).toBeVisible();
@@ -231,6 +232,8 @@ for (const rootRemoval of [true, false]) {
         await panel.getByTestId('detach-version').click();
         await panel.getByTestId('confirm-detach').click();
       }
+      await expect(panel.locator('li button[aria-pressed][title]')).toHaveCount(4);
+      await page.getByTestId('viewer-versions').click();
       await expect(app.viewer.stackAssets).toHaveCount(4);
       await page.goto(Route.viewAsset({ id: stack.primaryAssetId }));
       await page.reload();
@@ -244,6 +247,54 @@ for (const rootRemoval of [true, false]) {
         panel.getByTitle('left', { exact: true }).locator('xpath=ancestor::li[1]').getByTitle('leaf', { exact: true }),
       ).toBeVisible();
       await expect(panel.getByTitle(target.originalFileName, { exact: true })).toHaveCount(0);
+    },
+  );
+}
+
+for (const random of [true, false]) {
+  test(
+    'switch versions back to original in ' + (random ? 'random gallery' : 'timeline'),
+    async ({ page, data, api, app }) => {
+      const root = factory.asset({ originalFileName: 'root.jpg', width: 1200, height: 800 });
+      const child = factory.asset({ originalFileName: 'crop.jpg', width: 400, height: 400 });
+      const stack = factory.stack({ assets: [root, child] });
+      data.addStacks(stack);
+      api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+      await page.route('**/api/stacks/' + stack.id, (r) =>
+        r.fulfill({ json: { ...stack, assets: stack.assets.map((a) => ({ ...a, stack: undefined })) } }),
+      );
+      await page.route('**/api/fork/scene-stacks/query', (r) => r.fulfill({ json: { groups: [] } }));
+      await page.route('**/api/assets/*/metadata', (r) => r.fulfill({ json: [] }));
+      await page.route('**/api/fork/photo-versions/query', (r) => r.fulfill({ json: [stack.id] }));
+      await page.route('**/api/fork/photo-edit-advice', (r) => r.fulfill({ json: { enabled: true, projects: [] } }));
+      if (random) {
+        await page.route('**/api/search/random*', (r) => r.fulfill({ json: [root] }));
+        await page.goto(Route.photos());
+        await page.getByRole('combobox', { name: 'display_order' }).selectOption('random');
+        await app.timeline.thumbnail(root).click();
+      } else await page.goto(Route.viewAsset({ id: root.id }));
+      await app.viewer.waitForAsset(root);
+      await page.getByTestId('viewer-versions').click();
+      await app.viewer.openDetailPanel();
+      const panel = page.getByTestId('version-panel');
+      for (const item of [child, root, child, root]) {
+        const button = panel.getByTitle(item.originalFileName, { exact: true });
+        await button.click();
+        await expect(
+          page.getByTestId('preview').locator('img').or(page.locator('img[data-testid="preview"]')).first(),
+        ).toHaveAttribute('src', new RegExp(item.id), { timeout: 3000 });
+        await expect(button).toHaveAttribute('aria-pressed', 'true');
+        await expect(app.viewer.detailPanel.getByText(item.originalFileName, { exact: true })).toBeVisible();
+      }
+      const content = page.getByTestId('viewer-content');
+      const width = await content.evaluate((e) => e.clientWidth);
+      await page.getByTestId('capture-tab').click();
+      await panel.getByTitle(child.originalFileName, { exact: true }).click();
+      await expect(page.getByTestId('capture-tab')).toHaveAttribute('aria-pressed', 'true');
+      await panel.getByRole('button', { name: 'close', exact: true }).click();
+      await expect(panel).toHaveCount(0);
+      await expect.poll(() => content.evaluate((e) => e.clientWidth)).toBeGreaterThan(width);
+      await app.viewer.waitForAsset(child);
     },
   );
 }

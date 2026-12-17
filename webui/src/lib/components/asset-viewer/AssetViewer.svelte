@@ -44,7 +44,8 @@
     type PersonResponseDto,
     type StackResponseDto,
   } from '@immich/sdk';
-  import { CommandPaletteDefaultProvider, menuManager, toastManager } from '@immich/ui';
+  import { CommandPaletteDefaultProvider, Icon, IconButton, menuManager, toastManager } from '@immich/ui';
+  import { mdiChevronLeft, mdiSourceBranch } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy, onMount, untrack } from 'svelte';
   import type { SwipeCustomEvent } from 'svelte-gestures';
@@ -132,9 +133,27 @@
   const versions = versionLabel(() => stack?.id);
   const visibleStackAssets = $derived(stack?.assets.filter(({ id }) => !stackAssetIds || stackAssetIds.has(id)) ?? []);
 
-  const asset = $derived(previewStackedAsset ?? cursor.current);
+  // 搜索结果限制底部缩略图。版本页只对自己的已验证版本堆叠展示完整分支。
+  const versionAssets = $derived(versions.matched && stack ? stack.assets : visibleStackAssets);
+
+  // 画廊传入的是派生游标，直接修改其成员不会触发重绘。切换版本只改变本地选中项，翻到下一张时跟随新游标。
+  const entryId = $derived(cursor.current.id);
+  let selection = $state.raw<{ entry: string; item: AssetResponseDto }>();
+  const selected = $derived(selection?.entry === entryId ? selection.item : cursor.current);
+  $effect.pre(() => {
+    if (selection && selection.entry !== entryId) selection = undefined;
+  });
+  function setSelected(item: AssetResponseDto) {
+    selection = { entry: entryId, item };
+  }
+  const asset = $derived(previewStackedAsset ?? selected);
+  function selectVersion(item: AssetResponseDto) {
+    previewStackedAsset = undefined;
+    setSelected(item);
+    if (showTree && matchMedia('(max-width: 959px)').matches) versionsOpen = false;
+  }
   // 仅随当前照片切换重置，刷新详情、悬停叠放缩略图或退出编辑均不重播。
-  const currentId = $derived(cursor.current.id);
+  const currentId = $derived(selected.id);
   let motionPreview = $state<string>();
   $effect.pre(() => {
     const id = currentId;
@@ -171,7 +190,7 @@
   // 评分等更新事件和组内版本只有基础 EXIF。仅为同一原片保留已有详情。
   const needsDetails = $derived(
     asset.type === AssetTypeEnum.Image &&
-      visibleStackAssets.some((item) => item.id === asset.id) &&
+      versionAssets.some((item) => item.id === asset.id) &&
       (!previewStackedAsset || assetViewerManager.isShowDetailPanel) &&
       $slideshowState === SlideshowState.None &&
       authManager.authenticated &&
@@ -226,7 +245,8 @@
   let fullscreenElement = $state<Element>();
 
   let isPlayingOriginalVideo = $state($alwaysLoadOriginalVideo);
-  let detailTab = $state<'info' | 'shoot' | 'versions'>('info');
+  let detailTab = $state<'info' | 'shoot'>('info');
+  let versionsOpen = $state(false);
   let reviewId = $state('');
   const ownPhoto = $derived(
     authManager.authenticated &&
@@ -248,8 +268,6 @@
     canReview && !asset.isEdited && !asset.livePhotoVideoId && photoExif?.exifImageWidth && photoExif.exifImageHeight,
   );
   const showVersions = $derived(ownPhoto && canReadMetadata);
-  // 搜索结果限制底部缩略图。版本页只对自己的已验证版本堆叠展示完整分支。
-  const versionAssets = $derived(versions.matched && stack ? stack.assets : visibleStackAssets);
   const canPick = $derived(
     showVersions &&
       !!stack &&
@@ -259,10 +277,12 @@
         (item) => item.ownerId === authManager.user.id && item.type === AssetTypeEnum.Image && !item.isTrashed,
       ),
   );
+  const showTree = $derived(
+    versionsOpen && showVersions && !assetViewerManager.isShowEditor && $slideshowState === SlideshowState.None,
+  );
   function openVersions() {
-    detailTab = 'versions';
-    isPhotoAiOpen = false;
-    if (!assetViewerManager.isShowDetailPanel) assetViewerManager.toggleDetailPanel();
+    previewStackedAsset = undefined;
+    versionsOpen = !versionsOpen;
   }
   let isPhotoAiOpen = $state(false);
   let reviewDraft = $state<{ assetId: string; quote: string }>();
@@ -279,7 +299,7 @@
       return;
     }
 
-    if (asset.stack) {
+    if (asset.stack && (asset.stack.id !== stack?.id || asset.stack.assetCount !== stack.assets.length)) {
       const revision = ++stackRevision;
       const result = await getStack({ id: asset.stack.id });
       if (revision !== stackRevision || asset.stack?.id !== result.id) return;
@@ -293,7 +313,7 @@
 
   const onAssetUpdate = (updatedAsset: AssetResponseDto) => {
     if (asset.id === updatedAsset.id) {
-      cursor = { ...cursor, current: updatedAsset };
+      setSelected(updatedAsset);
     }
   };
 
@@ -318,7 +338,7 @@
     }
 
     stack = updatedStack;
-    if (!visibleStackAssets.map((a) => a.id).includes(asset.id)) {
+    if (updatedStack.assets.every((a) => a.id !== currentId)) {
       stack = undefined;
     }
   };
@@ -378,26 +398,34 @@
     if (revision !== stackRevision || currentId !== id || fresh.id !== id || !showVersions) return;
     if (fresh.stack) {
       const result = await getStack({ id: fresh.stack.id }, { cache: 'no-store' });
+      const previous = stack;
       if (revision !== stackRevision || currentId !== id || result.assets.every((a) => a.id !== id)) return;
-      stack = result;
+      if (
+        !previous ||
+        previous.id !== result.id ||
+        previous.primaryAssetId !== result.primaryAssetId ||
+        result.assets.length !== previous.assets.length ||
+        result.assets.some((a, i) => a.id !== previous.assets[i].id || a.updatedAt !== previous.assets[i].updatedAt)
+      )
+        stack = result;
     } else {
       stack = undefined;
     }
     if (saved) {
-      cursor.current = fresh;
+      setSelected(fresh);
       onAssetChange?.(fresh);
     }
   }
   $effect(() => {
-    if (!showDetailPanel || detailTab !== 'versions' || !showVersions) return;
-    const id = currentId;
-    untrack(() => handlePromiseError(refreshVersion(id, false)));
+    if (!showTree) return;
+    const entry = entryId;
+    untrack(() => handlePromiseError(refreshVersion(selection?.entry === entry ? selection.item.id : entry, false)));
   });
   const closeEditor = async () => {
     if (editManager.hasAppliedEdits) {
       const refreshedAsset = await getAssetInfo({ id: asset.id }, { cache: 'no-store' });
       if (refreshedAsset.id !== currentId) return;
-      cursor.current = refreshedAsset;
+      setSelected(refreshedAsset);
       onAssetChange?.(refreshedAsset);
       assetViewerManager.setAsset(refreshedAsset);
     }
@@ -475,8 +503,7 @@
     if (nextIndex < 0 || nextIndex >= assets.length) {
       return;
     }
-    previewStackedAsset = undefined;
-    cursor.current = assets[nextIndex];
+    selectVersion(assets[nextIndex]);
   };
 
   /** Slide show mode */
@@ -535,13 +562,13 @@
         break;
       }
       case AssetAction.RATING: {
-        cursor.current = {
+        setSelected({
           ...asset,
           exifInfo: {
             ...asset.exifInfo,
             rating: action.rating,
           },
-        };
+        });
         break;
       }
       // no default
@@ -574,10 +601,6 @@
     ocrManager.clear();
     faceManager.clear();
     if (!sharedLink) {
-      if (previewStackedAsset) {
-        await ocrManager.getAssetOcr(previewStackedAsset.id);
-        await faceManager.getAssetFaces(previewStackedAsset.id);
-      }
       await ocrManager.getAssetOcr(asset.id);
       await faceManager.getAssetFaces(asset.id);
     }
@@ -769,10 +792,81 @@
 
 <section
   id="immich-asset-viewer"
+  class:tree-open={showTree}
   class="fixed inset-s-0 top-0 grid size-full grid-cols-4 grid-rows-[64px_1fr] overflow-hidden bg-black"
   use:focusTrap
   bind:this={assetViewerHtmlElement}
 >
+  {#if showTree}
+    <aside
+      data-testid="version-panel"
+      aria-label={$t('version_picker.tree')}
+      id="version-panel"
+      class="version-drawer absolute inset-y-0 inset-s-0 z-10 overflow-y-auto overscroll-contain border-e border-black/10 bg-light dark:border-white/10 dark:bg-immich-dark-bg dark:text-immich-dark-fg"
+    >
+      <div
+        class="sticky top-0 z-10 flex h-16 items-center gap-2 border-b border-black/10 bg-light ps-5 pe-3 dark:border-white/10 dark:bg-immich-dark-bg"
+      >
+        <Icon icon={mdiSourceBranch} size="20" />
+        <h2 class="grow text-sm font-semibold">
+          {$t('version_picker.versions')} · {canPick ? versionAssets.length : 1}
+        </h2>
+        <IconButton
+          icon={mdiChevronLeft}
+          aria-label={$t('close')}
+          onclick={openVersions}
+          shape="round"
+          color="secondary"
+          variant="ghost"
+        />
+      </div>
+
+      {#if stack && canPick}
+        {#key stack.id}
+          <VersionPicker
+            {stack}
+            assets={versionAssets}
+            crop={canCropVersion ? () => (reviewId = asset.id) : undefined}
+            detached={(updated, next, removed) => {
+              stackRevision++;
+              if (!stack || stack.assets.every((a) => a.id !== removed.id)) return;
+              const previous = stack;
+              previewStackedAsset = undefined;
+              stack = updated;
+              if (currentId === removed.id)
+                setSelected({
+                  ...next,
+                  stack: updated
+                    ? {
+                        id: updated.id,
+                        primaryAssetId: updated.primaryAssetId,
+                        assetCount: updated.assets.length,
+                      }
+                    : null,
+                });
+              eventManager.emit('AssetUpdate', { ...removed, stack: null });
+              if (updated) eventManager.emit('StackUpdate', updated);
+              else eventManager.emit('StackDelete', previous);
+            }}
+            current={currentId}
+            select={selectVersion}
+          />
+        {/key}
+      {:else}
+        <section class="space-y-3 p-5 text-sm dark:text-immich-dark-fg" data-testid="version-current">
+          <h3 class="font-semibold break-all">{asset.originalFileName}</h3>
+          <p class="text-pretty opacity-75">{$t('version_picker.single')}</p>
+          {#if canCropVersion}
+            <button
+              type="button"
+              class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-white"
+              onclick={() => (reviewId = asset.id)}>{$t('composition_review.title')} · {$t('crop_as_version')} ↗</button
+            >
+          {/if}
+        </section>
+      {/if}
+    </aside>
+  {/if}
   <!-- Top navigation bar -->
   {#if $slideshowState === SlideshowState.None && !assetViewerManager.isShowEditor}
     <div class="col-span-4 col-start-1 row-span-1 row-start-1 transition-transform">
@@ -791,6 +885,7 @@
         bind:reviewId
         {canReview}
         onVersions={showVersions ? openVersions : undefined}
+        {versionsOpen}
       />
     </div>
   {/if}
@@ -918,64 +1013,22 @@
       translate="yes"
     >
       {#if showDetailPanel}
-        <DetailPanel {asset} currentAlbum={album} {review} {photoExif} bind:tab={detailTab} hasVersions={showVersions}>
-          {#snippet versionsPanel()}
-            {#if stack && canPick}
-              {#key stack.id}
-                <VersionPicker
-                  {stack}
-                  assets={versionAssets}
-                  crop={canCropVersion ? () => (reviewId = asset.id) : undefined}
-                  detached={(updated, next, removed) => {
-                    eventManager.emit('AssetUpdate', { ...removed, stack: null });
-                    if (!stack || stack.assets.every((a) => a.id !== removed.id)) return;
-                    const previous = stack;
-                    previewStackedAsset = undefined;
-                    stack = updated;
-                    if (currentId === removed.id)
-                      cursor.current = {
-                        ...next,
-                        stack: updated
-                          ? {
-                              id: updated.id,
-                              primaryAssetId: updated.primaryAssetId,
-                              assetCount: updated.assets.length,
-                            }
-                          : null,
-                      };
-                    if (updated) eventManager.emit('StackUpdate', updated);
-                    else eventManager.emit('StackDelete', previous);
-                  }}
-                  current={currentId}
-                  select={(item) => {
-                    previewStackedAsset = undefined;
-                    cursor.current = item;
-                  }}
-                />
-              {/key}
-            {:else}
-              <section class="space-y-3 p-5 text-sm dark:text-immich-dark-fg" data-testid="version-current">
-                <h3 class="font-semibold break-all">{asset.originalFileName}</h3>
-                <p class="text-pretty opacity-75">{$t('version_picker.single')}</p>
-                {#if canCropVersion}
-                  <button
-                    type="button"
-                    class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-white"
-                    onclick={() => (reviewId = asset.id)}
-                    >{$t('composition_review.title')} · {$t('crop_as_version')} ↗</button
-                  >
-                {/if}
-              </section>
-            {/if}
-          {/snippet}
-        </DetailPanel>
+        <DetailPanel
+          {asset}
+          currentAlbum={album}
+          {review}
+          {photoExif}
+          bind:tab={detailTab}
+          onVersions={showVersions ? openVersions : undefined}
+          {versionsOpen}
+        />
       {:else if assetViewerManager.isShowEditor}
         <EditorPanel {asset} onClose={closeEditor} />
       {/if}
     </div>
   {/if}
 
-  {#if stack && withStacked && !assetViewerManager.isShowEditor && $slideshowState === SlideshowState.None}
+  {#if stack && withStacked && !showTree && !assetViewerManager.isShowEditor && $slideshowState === SlideshowState.None}
     {const stackedAssets = $derived(visibleStackAssets)}
     <div
       id="stack-slideshow"
@@ -1004,10 +1057,7 @@
               imageClass={stackedAsset.id === asset.id ? 'border-2 border-white' : 'brightness-70'}
               brokenAssetClass="text-xs"
               asset={toTimelineAsset(stackedAsset)}
-              onClick={() => {
-                cursor.current = stackedAsset;
-                previewStackedAsset = undefined;
-              }}
+              onClick={() => selectVersion(stackedAsset)}
               onMouseEvent={({ isMouseOver }) => handleStackedAssetMouseEvent(isMouseOver, stackedAsset)}
               readonly
               thumbnailSize={stackedAsset.id === asset.id ? stackSelectedThumbnailSize : stackThumbnailSize}
@@ -1068,6 +1118,14 @@
     }
   }
 
+  .version-drawer {
+    width: min(85vw, clamp(272px, 22vw, 344px));
+  }
+  @media (min-width: 960px) {
+    #immich-asset-viewer.tree-open {
+      padding-inline-start: clamp(272px, 22vw, 344px);
+    }
+  }
   .horizontal-scrollbar::-webkit-scrollbar {
     width: 8px;
     height: 10px;

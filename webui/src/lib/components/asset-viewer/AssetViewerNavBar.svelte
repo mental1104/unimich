@@ -58,6 +58,7 @@
     onClose?: () => void;
     isPlayingOriginalVideo: boolean;
     setPlayOriginalVideo: (value: boolean) => void;
+    versionsOpen?: boolean;
     onVersions?: () => void;
     canReview: boolean;
     reviewId: string;
@@ -76,6 +77,7 @@
     isPlayingOriginalVideo = false,
     setPlayOriginalVideo,
     onVersions,
+    versionsOpen,
     canReview,
     reviewId = $bindable(),
   }: Props = $props();
@@ -126,8 +128,9 @@
       <button
         type="button"
         data-testid="viewer-versions"
+        aria-expanded={versionsOpen}
         onclick={onVersions}
-        class="flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-black/50 px-3 text-sm font-medium text-white hover:bg-black/70"
+        class="flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-black/50 px-3 text-sm font-medium text-white hover:bg-black/70 aria-expanded:bg-primary"
       >
         <Icon icon={mdiSourceBranch} size="18" /><span class="max-sm:sr-only">{$t('version_picker.versions')}</span>
       </button>
