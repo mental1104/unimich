@@ -6,17 +6,21 @@
   import { AssetMediaSize, type AssetResponseDto, type StackResponseDto } from '@immich/sdk';
   import { locale, t } from 'svelte-i18n';
   import { SvelteSet } from 'svelte/reactivity';
-  import { historyFor, tips, versionTree, type Revision } from './version-tree';
+  import { detachVersion, historyFor, tips, versionTree, type Revision } from './version-tree';
 
   let {
     stack,
     assets,
     current,
     select,
+    detached,
+    crop,
   }: {
     stack: StackResponseDto;
     assets: AssetResponseDto[];
     current: string;
+    crop?: () => void;
+    detached: (stack: StackResponseDto | undefined, next: AssetResponseDto, removed: AssetResponseDto) => void;
     select: (asset: AssetResponseDto) => void;
   } = $props();
   let projects = $state.raw<PhotoEditProject[]>([]);
@@ -24,13 +28,29 @@
     busy = $state(false),
     enabled = $state(false),
     saving = $state(false);
+  let parents = $state.raw(new Map<string, string>());
+  let confirming = $state('');
+  $effect(() => {
+    if (confirming !== current) confirming = '';
+  });
+  let removalFailed = $state(false);
+  async function remove(node: Revision) {
+    if (saving || busy || failed || confirming !== node.asset.id || assets.length !== stack.assets.length) return;
+    const next = node.parent?.asset ?? node.children.at(0)?.asset ?? assets.find((a) => a.id !== node.asset.id);
+    if (!next) return;
+    saving = true;
+    removalFailed = false;
+    try {
+      const updated = await detachVersion(stack, tree, node);
+      detached(updated, next, node.asset);
+    } catch {
+      removalFailed = true;
+    } finally {
+      saving = false;
+      confirming = '';
+    }
+  }
   let refresh = $state(0);
-  const ids = $derived(
-    assets
-      .map((a) => a.id)
-      .sort()
-      .join(','),
-  );
   $effect(() => {
     const controller = new AbortController();
     const signal = controller.signal;
@@ -39,9 +59,11 @@
     failed = false;
     enabled = false;
     projects = [];
-    void historyFor(ids.split(','), signal)
+    parents = new Map();
+    void historyFor(stack.id, assets, signal)
       .then((result) => {
         if (signal.aborted) return;
+        parents = result.parents;
         projects = result.projects;
         failed = result.failed;
         enabled = result.enabled;
@@ -54,7 +76,7 @@
       });
     return () => controller.abort();
   });
-  const tree = $derived(versionTree(assets, projects));
+  const tree = $derived(versionTree(assets, projects, parents));
   const active = $derived(tree.nodes.get(current));
   const ancestors = $derived.by(() => {
     const set = new SvelteSet<string>();
@@ -92,7 +114,7 @@
   }
   function name(node: Revision) {
     return (
-      node.record?.note ||
+      (node.record?.note?.startsWith('Unimich crop ') ? $t('version_picker.adjusted') : node.record?.note) ||
       node.record?.editor ||
       (node.children.length > 0 && !node.record ? $t('photo_edit_original') : node.asset.originalFileName)
     );
@@ -220,9 +242,11 @@
                 hour: '2-digit',
                 minute: '2-digit',
               })
-            : node.children.length > 0
-              ? node.asset.originalFileName
-              : $t('version_picker.unlinked')}</span
+            : node.rebased
+              ? $t('version_picker.rebased')
+              : node.children.length > 0
+                ? node.asset.originalFileName
+                : $t('version_picker.unlinked')}</span
         >
         {#if stack.primaryAssetId === id}<span class="font-medium text-amber-600 dark:text-amber-400"
             >★ {$t('version_picker.primary')}</span
@@ -291,10 +315,47 @@
         disabled={saving || stack.primaryAssetId === active.asset.id}
         onclick={() => promote(active.asset)}>{$t('version_picker.set')}</button
       >
+      {#if crop}<button type="button" class={button} onclick={crop}>{$t('crop_as_version')} ↗</button>{/if}
       {#if enabled}<a class={button} href={editUrl(active)}>{$t('version_picker.edit')} ↗</a>{/if}
       <button class={button} type="button" title={$t('version_picker.local')} onclick={() => defer(active.asset.id)}
         >{$t(later.includes(current) ? 'version_picker.restore' : 'version_picker.later')}</button
       >
+      {#if !busy && !failed && assets.length === stack.assets.length}
+        {#if confirming === active.asset.id}
+          {const target = $derived(active)}
+          <div role="alert" class="w-full space-y-2 text-sm">
+            <p class="break-all">{target.asset.originalFileName} · {$t('version_picker.detachHint')}</p>
+            {#if target.children.length}
+              <p>
+                {target.children.length} · {$t(target.parent ? 'version_picker.reparent' : 'version_picker.newRoots')}
+                {target.parent?.asset.originalFileName ?? ''}
+              </p>
+            {/if}
+            <button type="button" class={button} disabled={saving} onclick={() => (confirming = '')}
+              >{$t('cancel')}</button
+            >
+            <button
+              type="button"
+              class="{button} text-red-500"
+              data-testid="confirm-detach"
+              disabled={saving}
+              onclick={() => remove(target)}>{$t('confirm')}</button
+            >
+          </div>
+        {:else}
+          <button
+            type="button"
+            class="{button} text-red-500"
+            data-testid="detach-version"
+            disabled={saving}
+            onclick={() => {
+              confirming = current;
+              removalFailed = false;
+            }}>{$t('version_picker.detach')}</button
+          >
+        {/if}
+      {/if}
+      {#if removalFailed}<p role="alert">{$t('version_picker.removeFailed')}</p>{/if}
     </div>
   {/if}
 </section>

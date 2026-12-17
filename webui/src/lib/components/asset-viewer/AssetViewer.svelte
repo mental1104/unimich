@@ -235,6 +235,9 @@
       !asset.isTrashed,
   );
   const canReview = $derived(ownPhoto && asset.visibility === AssetVisibility.Timeline && review.hasCaptureExposure);
+  const canCropVersion = $derived(
+    canReview && !asset.isEdited && !asset.livePhotoVideoId && photoExif?.exifImageWidth && photoExif.exifImageHeight,
+  );
   const showVersions = $derived(ownPhoto && canReadMetadata);
   const canPick = $derived(
     showVersions &&
@@ -352,6 +355,14 @@
     onClose?.(asset.id);
   };
 
+  async function refreshVersion(id: string) {
+    if (assetViewerManager.isShowEditor || currentId !== id || !withStacked) return;
+    const fresh = await getAssetInfo({ id });
+    if (currentId === id && fresh.stack) {
+      cursor.current = fresh;
+      onAssetChange?.(fresh);
+    }
+  }
   const closeEditor = async () => {
     if (editManager.hasAppliedEdits) {
       const refreshedAsset = await getAssetInfo({ id: asset.id });
@@ -709,6 +720,7 @@
 <OnEvents
   {onAssetUpdate}
   {onAssetsUndoArchive}
+  onAssetEditsApplied={(id) => handlePromiseError(refreshVersion(id))}
   {onStackCreate}
   onStackDelete={() => closeViewer()}
   {onStackUpdate}
@@ -881,6 +893,27 @@
                 <VersionPicker
                   {stack}
                   assets={visibleStackAssets}
+                  crop={canCropVersion ? () => (reviewId = asset.id) : undefined}
+                  detached={(updated, next, removed) => {
+                    eventManager.emit('AssetUpdate', { ...removed, stack: null });
+                    if (!stack || stack.assets.every((a) => a.id !== removed.id)) return;
+                    const previous = stack;
+                    previewStackedAsset = undefined;
+                    stack = updated;
+                    if (currentId === removed.id)
+                      cursor.current = {
+                        ...next,
+                        stack: updated
+                          ? {
+                              id: updated.id,
+                              primaryAssetId: updated.primaryAssetId,
+                              assetCount: updated.assets.length,
+                            }
+                          : null,
+                      };
+                    if (updated) eventManager.emit('StackUpdate', updated);
+                    else eventManager.emit('StackDelete', previous);
+                  }}
                   current={currentId}
                   select={(item) => {
                     previewStackedAsset = undefined;
@@ -892,7 +925,7 @@
               <section class="space-y-3 p-5 text-sm dark:text-immich-dark-fg" data-testid="version-current">
                 <h3 class="font-semibold break-all">{asset.originalFileName}</h3>
                 <p class="text-pretty opacity-75">{$t('version_picker.single')}</p>
-                {#if canReview && !asset.isEdited && !asset.livePhotoVideoId && photoExif?.exifImageWidth && photoExif.exifImageHeight}
+                {#if canCropVersion}
                   <button
                     type="button"
                     class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-white"

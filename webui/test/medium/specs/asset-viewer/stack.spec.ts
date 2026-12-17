@@ -9,6 +9,7 @@ test('stack strip lists the stack and the detail panel follows the selected asse
   api,
 }) => {
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await page.route('**/api/assets/*/metadata', (r) => r.fulfill({ json: [] }));
   await page.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
   await page.route('**/api/fork/photo-versions/query', (route) => route.fulfill({ json: [] }));
   const primary = factory.asset({ tags: [factory.tag({ name: '1', value: 'test/1' })] });
@@ -36,6 +37,7 @@ test('compares siblings and branch tips without attaching unrecorded files', asy
   const stack = factory.stack({ assets: [root, warm, cold, retouch, unknown] });
   data.addStacks(stack);
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await page.route('**/api/assets/*/metadata', (r) => r.fulfill({ json: [] }));
   await page.route('**/api/fork/scene-stacks/query', (r) => r.fulfill({ json: { groups: [] } }));
   await page.route('**/api/fork/photo-versions/query', (r) => r.fulfill({ json: [stack.id] }));
   await page.route('**/api/fork/photo-edit-advice', (r) =>
@@ -93,6 +95,7 @@ test('can reach the fifth branch and compare a single parent edge', async ({ pag
   const stack = factory.stack({ assets: [root, ...children] });
   data.addStacks(stack);
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await page.route('**/api/assets/*/metadata', (r) => r.fulfill({ json: [] }));
   await page.route('**/api/fork/scene-stacks/query', (r) => r.fulfill({ json: { groups: [] } }));
   await page.route('**/api/fork/photo-versions/query', (r) => r.fulfill({ json: [stack.id] }));
   await page.route('**/api/fork/photo-edit-advice', (r) =>
@@ -134,6 +137,7 @@ test('a single photo opens versions from the toolbar and details without AI acti
   api,
 }) => {
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await page.route('**/api/assets/*/metadata', (r) => r.fulfill({ json: [] }));
   await page.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
   const asset = factory.asset();
   data.addAssets(asset);
@@ -146,3 +150,92 @@ test('a single photo opens versions from the toolbar and details without AI acti
   await page.getByTestId('versions-tab').click();
   await expect(page.getByTestId('version-current')).toBeVisible();
 });
+
+for (const rootRemoval of [true, false]) {
+  test(
+    'detaching ' + (rootRemoval ? 'the cover' : 'a branch') + ' keeps descendants after reopening',
+    async ({ page, data, app, api, logger }) => {
+      const [root, branch, left, right, leaf] = ['base', 'branch', 'left', 'right', 'leaf'].map((originalFileName) =>
+        factory.asset({ originalFileName }),
+      );
+      const stack = factory.stack({ assets: [root, branch, left, right, leaf] });
+      data.addStacks(stack);
+      api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+      await page.route('**/api/fork/scene-stacks/query', (r) => r.fulfill({ json: { groups: [] } }));
+      await page.route('**/api/fork/photo-versions/query', (r) => r.fulfill({ json: [stack.id] }));
+      await page.route('**/api/fork/photo-edit-advice', (r) =>
+        r.fulfill({ json: { enabled: true, projects: [{ assetId: root.id }] } }),
+      );
+      await page.route('**/api/fork/photo-edit-advice/assets/' + root.id, (r) =>
+        r.fulfill({
+          json: {
+            assetId: root.id,
+            versions: [branch, left, right, leaf].map((a) => ({
+              id: a.id,
+              createdAt: '2026-01-01',
+              committedAt: '2026-01-02',
+              note: a.originalFileName,
+              parentId: a === branch ? null : a === leaf ? left.id : branch.id,
+            })),
+          },
+        }),
+      );
+      const metadata = new Map();
+      await page.route('**/api/assets/*/metadata', (r) =>
+        r.fulfill({ json: metadata.get(r.request().url().split('/').at(-2)) ?? [] }),
+      );
+      await page.route('**/api/assets/metadata', (r) => {
+        const { items } = r.request().postDataJSON();
+        for (const item of items) metadata.set(item.assetId, [item]);
+        return r.fulfill({ json: items });
+      });
+      let rejectFirst = rootRemoval;
+      const target = rootRemoval ? root : branch;
+      await page.route('**/api/stacks/' + stack.id, (r) => {
+        if (r.request().method() === 'PUT') stack.primaryAssetId = r.request().postDataJSON().primaryAssetId;
+        return r.fulfill({ json: stack });
+      });
+      await page.route('**/api/stacks/' + stack.id + '/assets/' + target.id, (r) => {
+        expect(r.request().method()).toBe('DELETE');
+        expect(stack.primaryAssetId).not.toBe(target.id);
+        if (rejectFirst) {
+          rejectFirst = false;
+          return r.fulfill({ status: 409, json: { message: 'conflict' } });
+        }
+        stack.assets = stack.assets.filter((a) => a.id !== target.id);
+        data.addStacks(stack);
+        return r.fulfill({ status: 204 });
+      });
+      await page.goto(Route.viewAsset({ id: root.id }));
+      await app.viewer.waitForAsset(root);
+      await page.getByTestId('viewer-versions').click();
+      const panel = app.viewer.detailPanel;
+      if (!rootRemoval) await panel.getByTitle('branch', { exact: true }).click();
+      await panel.getByTestId('detach-version').click();
+      await expect(panel.getByTestId('confirm-detach')).toBeVisible();
+      expect(stack.assets).toHaveLength(5);
+      await panel.getByTestId('confirm-detach').click();
+      if (rootRemoval) {
+        await expect(panel.getByText('version_picker.removeFailed')).toBeVisible();
+        expect(logger.error).toHaveBeenCalledWith(/409/);
+        expect(stack.primaryAssetId).toBe(root.id);
+        expect(stack.assets).toHaveLength(5);
+        await panel.getByTestId('detach-version').click();
+        await panel.getByTestId('confirm-detach').click();
+      }
+      await expect(app.viewer.stackAssets).toHaveCount(4);
+      await page.goto(Route.viewAsset({ id: stack.primaryAssetId }));
+      await page.reload();
+      await page.getByTestId('viewer-versions').click();
+      const parent = panel
+        .getByTitle(rootRemoval ? 'branch' : 'base', { exact: true })
+        .locator('xpath=ancestor::li[1]');
+      await expect(parent.getByTitle('left', { exact: true })).toBeVisible();
+      await expect(parent.getByTitle('right', { exact: true })).toBeVisible();
+      await expect(
+        panel.getByTitle('left', { exact: true }).locator('xpath=ancestor::li[1]').getByTitle('leaf', { exact: true }),
+      ).toBeVisible();
+      await expect(panel.getByTitle(target.originalFileName, { exact: true })).toHaveCount(0);
+    },
+  );
+}

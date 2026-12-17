@@ -815,6 +815,13 @@
     "outside": "Outside crop"
   },
   "version_picker": {
+    "adjusted": "Adjustment",
+    "detach": "Remove node",
+    "detachHint": "Remove from the stack? The photo stays in your library.",
+    "reparent": "Direct branches will move to",
+    "newRoots": "Branches will become independent roots",
+    "rebased": "Rebased",
+    "removeFailed": "Could not remove node. Refresh to check the stack and cover.",
     "single": "No versions to compare here yet. Stack photos in the timeline to compare them in the picker.",
     "shoot": "Capture",
     "versions": "Versions",

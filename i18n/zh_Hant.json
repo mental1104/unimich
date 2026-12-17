@@ -815,6 +815,13 @@
     "outside": "裁切框外"
   },
   "version_picker": {
+    "adjusted": "調整版本",
+    "detach": "刪除節點",
+    "detachHint": "從堆疊移出這張照片？圖庫仍會保留檔案。",
+    "reparent": "條直接分支將接到",
+    "newRoots": "條分支將各自成為起點",
+    "rebased": "已重新連接",
+    "removeFailed": "未能移出節點，請重新整理以核對堆疊和封面。",
     "single": "目前沒有可比較的版本。在時間軸選取多張照片並堆疊，就能在這裡開啟選片器。",
     "shoot": "攝影",
     "versions": "版本",
