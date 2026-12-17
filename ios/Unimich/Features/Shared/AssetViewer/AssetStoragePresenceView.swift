@@ -65,6 +65,11 @@ struct AssetStoragePresenceView: View {
             result = asset.deviceIdentity?.remoteID != nil ? .both : .deviceLocal
             return
         }
+        if !media.permitsCloudInfo(asset) {
+            let state = media.gallerySyncState(for: asset)
+            result = state == .both || state == .synced ? .both : .unknown
+            return
+        }
         result = .checking
         stillOnly = false
         let remote = remote

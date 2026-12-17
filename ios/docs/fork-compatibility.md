@@ -1,3 +1,10 @@
+## 2026-12-17 原生人物图谱与本机照片信息读取
+- 来源 dev 9744e1abc，沿用 Immich v3.4.2、Remmich 86410ce84，未同步上游。新增 PeopleGraph、PeopleGraphView，从照片人物和人物目录可进入原生人物页、按头像切换中心、返回上一级、按名字选择、查看已同步照片。保留显式本人绑定和人物管理。实线表示用户确认，虚线区分同框、同相簿先后拍摄和时间相邻的线索；排除隐藏、忽略及已否决关系。图面最多六人，完整一度关系列于下方。未覆盖 Web 全局、多跳及逐条关系编辑。
+- LibraryCollectionIndexController 在既有账户合集同步中读取人物目录、偏好、服务端图谱和探索主题与故事。ImmichClient 复用人物生日，SQLiteLibraryIndexStore 按账号缓存；本机详情仅新增可空 person_ids 列，存 ID 不存姓名，旧缓存无须重建。旧详情在自然刷新前人物覆盖可能不完整。未增加模型、原始向量、服务端或 OpenAPI 变更。探索首页优先使用同步结果，未命中、主动换一批、深入探索与管理仍用原有服务端请求。
+- AssetViewerView、MediaLibraryController、AssetViewerInfoView、AssetStoragePresenceView 按本机来源限制自动详情、收藏刷新、位置解析、地图服务与存储检查，去掉相邻媒体的详情预取。本机未命中使用可得的 PhotoKit 信息或摘要，地图服务不可用时显示坐标。图谱浏览只读本地快照和缓存头像。该范围不等同于整款 App 断网可用或媒体传输链路全量审计。
+- Unimich 0.7.1 (5)，Xcode 27.2，9 组 133 项单元测试通过，包括照片和视频本机命中不读远端详情、人物反查与快照可见性、图谱 202 和确认关系。独立 SQLite 样本验证旧表添加可空列后原值保留。iPhone 17e、iPad Pro 13 英寸 M5 模拟器合成数据通过上滑、点人物、切换中心、返回前一人物和原详情的 UI 测试。未验证真实图库大规模同步、旧库完整升级、离线全链路流量、绑定写入、人物管理真机操作或官方客户端。
+- dev 集成时 ed31f1150 与构建基线之间无 iOS 差异。arm64 Debug 隔离签名包源码摘要 3f35b88d44e7，签名和暂存补丁核验通过。保留 147 MiB 安装包及证据，清理约 2.6 GiB 临时签名构建目录及 147 MiB 旧包。iPhone 15 Pro 和 iPad Pro 11 英寸第四代不可用，安装前检查 CoreDevice 4016，未更新真机。若人物权限、离线读取或兼容性异常，回退本次提交并重装旧客户端，新增可空缓存列可保留；已明确写入的本人绑定须在人物偏好中单独调整。
+
 ## 2026-12-17 照片详情上滑查看人物和地图
 - 来源 dev 4776f6254，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。AssetViewerView 与 AssetViewerInfoView 支持在已打开详情的照片区域再次上滑，滚到拍摄参数下的人物和地点，保留面板内部滚动与地图交互。地点使用已有地名、合法坐标和 MapLibre 地图，未配置地图时保留坐标。人物头像复用 LibraryDirectoryView 的组件，可从已连接的浏览库进入人物照片。
 - ImmichClient、ImmichModels、TimelineModels 和 ImmichTimelineRepository 透传已有 getAssetInfo 的可见人物，LibraryMutationClient 使用当前账号的 people-ignored 排除偏好并去重。偏好读取失败不展示候选，允许重试；不持久化人名到离线详情，不引入本地识别。未改服务端、数据库、Web、OpenAPI 或生成代码。

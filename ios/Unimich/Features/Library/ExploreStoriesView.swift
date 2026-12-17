@@ -62,6 +62,9 @@ struct ExploreStoriesView: View {
                 return Self.fixture(anchor)
             }
         #endif
+        if anchor == nil, refresh == 0, let cached = try await source.indexedLibraryValue([ExploreStory].self, key: "explore-stories") {
+            return cached
+        }
         guard let client = media.management.client, let scope = media.scope, scope == media.management.backupScope else { return [] }
         let result = try await client.exploreStories(anchor: anchor)
         guard media.management.client === client, scope == media.scope, scope == media.management.backupScope else { throw CancellationError() }

@@ -307,6 +307,32 @@ actor ImmichTimelineRepository: TimelineReading, VideoReading, AssetDetailReadin
         try await loadMemories(matching: kind)
     }
 
+    /// 仅供既有合集索引任务使用。浏览本机信息不构造网络客户端。
+    func collectionSyncClient(scope: MediaAccountScope) throws -> LibraryMutationClient {
+        try requireCollectionAccount(scope)
+        guard let session, let activeEndpoint else { throw TimelineReadError.routeUnavailable }
+        return LibraryMutationClient(apiURL: activeEndpoint, token: session.accessToken, userID: session.userID)
+    }
+
+    func indexedPersonAssets(_ id: String) async throws -> [TimelineAssetSummary] {
+        guard let collectionStore, let session else { return [] }
+        let owner = generation
+        let result = try await collectionStore.indexedPersonAssets(id, scope: .init(session: session))
+        try requireCurrent(owner)
+        try Task.checkCancellation()
+        return result
+    }
+
+    func indexedGraph() async throws -> (PeopleGraph, Bool)? {
+        let owner = generation
+        guard let snapshot = try await indexedLibraryValue(GraphSnapshot.self, key: GraphSnapshot.key),
+              let directory = try await indexedLibraryValue([LibraryPerson].self, key: LibraryIndexCard.people.rawValue)
+        else { return nil }
+        try requireCurrent(owner)
+        let people = directory.filter { snapshot.visible.contains($0.id) }
+        return (PeopleGraph(people: people, facts: snapshot.evidence ?? [], preferences: snapshot.preferences), snapshot.evidence == nil)
+    }
+
     func libraryPeople(refresh: Bool = false) async throws -> [LibraryPerson] {
         try await collectionValue(LibraryIndexCard.people.rawValue, refresh: refresh) { try await self.fetchLibraryPeople() }
     }
@@ -321,7 +347,7 @@ actor ImmichTimelineRepository: TimelineReading, VideoReading, AssetDetailReadin
             try requireCurrent(requestGeneration)
             let before = people.count
             for person in result.people {
-                people[person.id] = LibraryPerson(id: person.id, name: person.name, updatedAt: person.updatedAt ?? .distantPast)
+                people[person.id] = LibraryPerson(birthDate: person.birthDate, id: person.id, name: person.name, updatedAt: person.updatedAt ?? .distantPast)
             }
             guard result.hasNextPage else { break }
             guard people.count > before else { throw TimelineReadError.invalidResponse }
@@ -1339,5 +1365,18 @@ actor ImmichTimelineRepository: TimelineReading, VideoReading, AssetDetailReadin
             return "\(String(reflecting: type(of: error))): \(description)"
         }
         return String(reflecting: type(of: error))
+    }
+}
+
+extension ImmichTimelineRepository {
+    func recordGraphBinding(_ id: String?) async throws {
+        let owner = generation
+        guard let collectionStore, let session,
+              let existing = try await indexedLibraryValue(GraphSnapshot.self, key: GraphSnapshot.key) else { return }
+        try requireCurrent(owner)
+        var preferences = existing.preferences
+        preferences["self"] = id
+        let snapshot = GraphSnapshot(visible: existing.visible, preferences: preferences, evidence: id == nil ? [] : nil)
+        try await collectionStore.saveCollectionPayload(snapshot, key: GraphSnapshot.key, scope: .init(session: session))
     }
 }

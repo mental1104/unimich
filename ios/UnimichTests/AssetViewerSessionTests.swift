@@ -289,6 +289,24 @@ struct AssetViewerSessionTests {
         }
     }
 
+    @MainActor @Test func matchedViewerDoesNotRequestCloudInfo() async throws {
+        struct NoServer: AssetDetailReading {
+            func assetDetail(id _: String) async throws -> AssetDetail {
+                Issue.record("Unexpected network detail read")
+                throw CancellationError()
+            }
+        }
+        let media = MediaLibraryController()
+        for kind in [TimelineMediaKind.image, .video] {
+            var item = asset(UUID().uuidString, at: "2026-09-30T10:00:00Z", mediaKind: kind)
+            item.deviceIdentity = DeviceGalleryIdentity(localID: "synthetic", modifiedAt: nil, remoteID: item.id)
+            #expect(!media.permitsCloudInfo(item))
+            let detail = try await media.indexedViewerDetail(item, cached: nil, reader: NoServer())
+            #expect(detail.id == item.id)
+            #expect(detail.originalFileName == (kind == .video ? "Video" : "Photo"))
+        }
+    }
+
     private func asset(
         _ id: String,
         at timestamp: String,

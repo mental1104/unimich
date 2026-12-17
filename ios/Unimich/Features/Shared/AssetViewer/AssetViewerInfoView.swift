@@ -313,7 +313,7 @@ struct AssetViewerInfoView: View {
             || equipment.camera != nil || equipment.lens != nil || detail.whiteBalance != nil || !Self.exposureFacts(for: detail).isEmpty)
         return VStack(spacing: 12) {
             heading(detail)
-            if asset.mediaKind != .video, !asset.isDeviceOnly, UUID(uuidString: asset.id) != nil,
+            if asset.mediaKind != .video, media.permitsCloudInfo(asset), UUID(uuidString: asset.id) != nil,
                asset.id == detail.id, media.management.client != nil, media.scope != nil, media.scope == media.management.backupScope {
                 PhotoDetailTools(media: media, asset: asset, detail: detail).id(asset.id)
             }
@@ -333,9 +333,11 @@ struct AssetViewerInfoView: View {
             }
 
             VStack(alignment: .leading, spacing: 12) {
-                if mapIsSelected, showsMap, detail.id == asset.id, !detail.people.isEmpty, !asset.isDeviceOnly {
-                    PhotoPeopleSection(candidates: detail.people, media: media)
+                if mapIsSelected, showsMap, detail.id == asset.id, !detail.people.isEmpty {
+                    PhotoPeopleSection(candidates: detail.people, media: media, local: !media.permitsCloudInfo(asset))
                         .id(media.management.generation)
+                        .id(detail.people)
+                        .id(media.permitsCloudInfo(asset))
                 }
                 let coordinate = PlaceCoordinate(latitude: detail.latitude, longitude: detail.longitude)
                 if let address = locationSummary(for: detail) ?? coordinate.map(AssetMapCoordinateFormatting.string) {
@@ -349,6 +351,7 @@ struct AssetViewerInfoView: View {
                                                  isSelected: mapIsSelected, interactionEnabled: mapInteractionEnabled,
                                                  interactionBottomInset: bottomContentInset,
                                                  interactionRegionChanged: mapInteractionRegionChanged)
+                                .environment(\.assetLocations, media.permitsCloudInfo(asset) ? locations : nil)
                                 .id(locations?.namespace)
                             Link("Place data © OpenStreetMap · Photon", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
                                 .font(.caption2).foregroundStyle(.secondary)
@@ -771,6 +774,7 @@ private struct PhotoDetailTools: View {
 private struct PhotoPeopleSection: View {
     let candidates: [LibraryPerson]
     let media: MediaLibraryController
+    let local: Bool
     @Environment(\.browseRepository) private var source
     @State private var visible: [LibraryPerson]?
     @State private var selected: LibraryPerson?
@@ -788,14 +792,14 @@ private struct PhotoPeopleSection: View {
                             ForEach(visible) { person in
                                 Button { selected = person } label: {
                                     VStack(spacing: 6) {
-                                        LibraryDirectoryPortrait(entry: .person(person), media: media, size: 54)
+                                        LibraryDirectoryPortrait(entry: .person(person), media: media, size: 54, cachedOnly: true)
                                         Text(person.name.isEmpty ? studio("未命名", "Unnamed") : person.name)
                                             .font(.caption).lineLimit(1)
                                     }
                                     .frame(width: 76)
                                 }
                                 .buttonStyle(.plain)
-                                .disabled(source == nil)
+                                .disabled(source == nil && media.management.client != nil)
                                 .accessibilityIdentifier("photo-person")
                             }
                         }
@@ -812,6 +816,7 @@ private struct PhotoPeopleSection: View {
         }
         .task(id: retry) {
             failed = false
+            if local { visible = candidates; return }
             #if DEBUG
                 if ProcessInfo.processInfo.arguments.contains("-ui-testing-search"), media.management.client == nil {
                     visible = candidates
@@ -831,13 +836,7 @@ private struct PhotoPeopleSection: View {
             }
         }
         .sheet(item: $selected) { person in
-            if let source {
-                NavigationStack {
-                    BrowseView(source: source, scope: .person(person.id), title: person.name.isEmpty ? studio("未命名", "Unnamed") : person.name,
-                               media: media, assetDetails: source, presentations: nil)
-                        .toolbar { Button("Done") { selected = nil } }
-                }
-            }
+            PeopleGraphView(start: person, source: source, media: media)
         }
     }
 }

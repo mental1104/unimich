@@ -121,6 +121,10 @@ struct ExploreTopicsView<Fallback: View>: View {
                     return
                 }
             #endif
+            if let topics = try? await source.indexedLibraryValue(ExploreTopics.self, key: "explore-topics"), !Task.isCancelled {
+                deck = ExploreDeck(topics)
+                return
+            }
             guard let client = media.management.client, let scope = media.scope, scope == media.management.backupScope else {
                 legacy = true
                 return

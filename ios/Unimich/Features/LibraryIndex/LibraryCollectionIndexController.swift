@@ -185,8 +185,19 @@ final class LibraryCollectionIndexController {
                         try await syncDirectory(card, source: source, scope: scope, request: request)
                     }
                     try check(request)
-                    // Both projections read the same accepted owner-only months.
                     if card == .recentlyTaken || card == .places {
+                        let client = try await source.collectionSyncClient(scope: scope)
+                        if let topics = try? await client.exploreTopics(seed: .random(in: .min ... .max)), topics.themesUnavailable != true {
+                            try await source.requireCollectionAccount(scope)
+                            try check(request)
+                            try await store.saveCollectionPayload(topics, key: "explore-topics", scope: scope)
+                        }
+                        if let stories = try? await client.exploreStories(anchor: nil) {
+                            try await source.requireCollectionAccount(scope)
+                            try check(request)
+                            try await store.saveCollectionPayload(stories, key: "explore-stories", scope: scope)
+                        }
+                        // Both projections read the same accepted owner-only months.
                         pass?.completed.formUnion([.recentlyTaken, .places])
                     } else {
                         pass?.completed.insert(card)
@@ -282,6 +293,31 @@ final class LibraryCollectionIndexController {
         case .people:
             let people = try await source.libraryPeople(refresh: true)
             try await accept(people, prefix: "person:", ids: Set(people.map(\.id)))
+            let client = try await source.collectionSyncClient(scope: scope)
+            // 扩展接口不可用时仍保留官方目录；不发布未经过偏好过滤的人物关联。
+            if let visible = try? await client.visiblePhotoPeople(people), let prefs = try? await client.graphPreferences() {
+                let ids = Set(visible.map(\.id))
+                let bound = prefs["self"].map(ids.contains) == true
+                let evidence: [GraphEvidence]?
+                do {
+                    evidence = bound ? try await client.graphEvidence() : []
+                } catch {
+                    // 同步失败时不把旧授权下的关联或服务错误当作生成中的图谱。
+                    try Task.checkCancellation()
+                    try await source.requireCollectionAccount(scope)
+                    try check(request)
+                    try await store.removeGraphSnapshot(scope: scope)
+                    return
+                }
+                let snapshot = GraphSnapshot(visible: ids, preferences: prefs, evidence: evidence)
+                try await source.requireCollectionAccount(scope)
+                try check(request)
+                try await store.saveCollectionPayload(snapshot, key: GraphSnapshot.key, scope: scope)
+            } else {
+                try await source.requireCollectionAccount(scope)
+                try check(request)
+                try await store.removeGraphSnapshot(scope: scope)
+            }
         case .partners:
             let partners = try await source.libraryPartners(refresh: true)
             try await accept(partners, prefix: "partner:", ids: Set(partners.map(\.id)))

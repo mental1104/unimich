@@ -65,6 +65,22 @@ final class SearchAcceptanceUITests: XCTestCase {
         XCTAssertTrue(app.frame.contains(people.firstMatch.frame))
         XCTAssertTrue(app.frame.contains(location.frame))
         capture("live-context", app: app)
+        people.firstMatch.tap()
+        let neighbor = app.buttons.matching(identifier: "graph-neighbor").firstMatch
+        XCTAssertTrue(neighbor.waitForExistence(timeout: 8))
+        let title = app.staticTexts["graph-focus"]
+        XCTAssertEqual(title.label, "Alex")
+        capture("live-graph", app: app)
+        neighbor.tap()
+        XCTAssertTrue(title.wait(for: \.label, toEqual: "Robin", timeout: 6))
+        capture("live-refocus", app: app)
+        app.buttons["Previous person"].firstMatch.tap()
+        XCTAssertTrue(title.wait(for: \.label, toEqual: "Alex", timeout: 6))
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(people.firstMatch.isHittable)
+        XCTAssertTrue(app.frame.contains(location.frame))
+        capture("live-returned", app: app)
     }
 
     @MainActor func testPhotoDetails() {

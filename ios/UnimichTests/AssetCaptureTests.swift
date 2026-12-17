@@ -128,6 +128,20 @@ import UIKit
         """
     }
 
+    @Test func graphUsesOnlyVisibleServerPairsAndKeepsConfirmedLinks() async throws {
+        let people = ["a", "b", "c", "d"].map { LibraryPerson(id: $0, name: $0, updatedAt: .distantPast) }
+        let facts = [GraphEvidence(from: "b", to: "a", kind: "time", count: 2),
+                     GraphEvidence(from: "a", to: "b", kind: "together", count: 3),
+                     GraphEvidence(from: "a", to: "c", kind: "near", count: 8),
+                     GraphEvidence(from: "a", to: "hidden", kind: "together", count: 5)]
+        let graph = PeopleGraph(people: people, facts: facts, preferences: ["self": "a", "a:c": "rejected", "a:d": "confirmed"])
+        #expect(graph.me == "a")
+        #expect(graph.links("a").map(\.id) == ["d", "b"])
+        #expect(graph.links("a").first?.confirmed == true)
+        #expect(graph.links("b").first?.facts.count == 2)
+        #expect(graph.links("c").isEmpty)
+    }
+
     @Test func personNamesStayOnlineAndHiddenFacesAreExcluded() async throws {
         let detail = try await readDetail(exif: "{}", people: """
         [
@@ -164,6 +178,28 @@ import UIKit
         let detail = try await reader.assetDetail(id: "photo")
         let cached = await reader.cachedAssetDetail(id: "photo")
         #expect(cached != nil && cached?.histogram == nil && cached?.capture == nil && cached?.people.isEmpty == true)
+        if let person = detail.people.first {
+            let owner = MediaAccountScope(session: session)
+            try await store.saveCollectionPayload([person], key: LibraryIndexCard.people.rawValue, scope: owner)
+            let missing = try await store.indexedPeople(assetID: "photo", scope: owner)
+            #expect(missing.isEmpty)
+            let snapshot = GraphSnapshot(visible: [person.id], preferences: ["self": person.id], evidence: [])
+            try await store.saveCollectionPayload(snapshot, key: GraphSnapshot.key, scope: owner)
+            let visible = try await store.indexedPeople(assetID: "photo", scope: owner)
+            #expect(visible == [person])
+            let item = TimelineAssetSummary(id: "photo", ownerID: session.userID, capturedAt: .now, uploadedAt: .now,
+                                            localOffsetHours: 0, mediaKind: .image, durationMilliseconds: nil, aspectRatio: 1,
+                                            isFavorite: false, visibility: .timeline, livePhotoVideoID: nil, projectionType: nil,
+                                            thumbhash: nil, thumbnailRevision: .now)
+            try await store.saveCollectionMonth([item], key: LibraryIndexCard.recentlyTaken.rawValue,
+                                                bucket: .init(rawValue: "2026-01-01"), scope: owner)
+            let matches = try await store.indexedPersonAssets(person.id, scope: owner)
+            #expect(matches.map(\.id) == ["photo"])
+            let empty = GraphSnapshot(visible: [], preferences: [:], evidence: [])
+            try await store.saveCollectionPayload(empty, key: GraphSnapshot.key, scope: owner)
+            let ignored = try await store.indexedPeople(assetID: "photo", scope: owner)
+            #expect(ignored.isEmpty)
+        }
         return detail
     }
 }

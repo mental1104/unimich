@@ -9,6 +9,7 @@ struct PeopleManagementView: View {
     let owner: UUID
     let onFresh: ([ManagedPerson]) -> Void
     let onAttemptFinished: () -> Void
+    var initialPersonID: String? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var store = PeopleManagementStore()
     @State private var selection: ManagedPerson?
@@ -53,7 +54,10 @@ struct PeopleManagementView: View {
             }
         }
         .task(id: owner) { store.invalidate(); selection = nil; await store.reload(source: source) }
-        .onChange(of: store.revision) { _, _ in selection = nil; onFresh(store.people) }
+        .onChange(of: store.revision) { _, _ in
+            selection = store.people.first { $0.id == initialPersonID && store.mutationRevision == 0 }
+            onFresh(store.people)
+        }
         .onChange(of: store.mutationRevision) { _, _ in onAttemptFinished() }
         .onDisappear { operation?.cancel(); operation = nil; store.invalidate() }
         .accessibilityIdentifier("people-management-root")

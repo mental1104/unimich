@@ -381,6 +381,7 @@ public enum ImmichMemoryKind: Codable, Hashable, Sendable {
 }
 
 public struct ImmichPerson: Codable, Hashable, Identifiable, Sendable {
+    public var birthDate: String? = nil
     public let id: String
     public let name: String
     public let updatedAt: Date?

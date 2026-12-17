@@ -2228,8 +2228,8 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
                     width, height, description, camera_make_id, camera_model_id,
                     lens_model_id, file_size_bytes, iso, focal_length, aperture,
                     exposure_time_id, latitude, longitude, city_id, state_id, country_id,
-                    cached_at, white_balance
-                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    cached_at, white_balance, person_ids
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(scope, asset_id) DO UPDATE SET
                     captured_at = excluded.captured_at,
                     original_file_name = excluded.original_file_name,
@@ -2251,6 +2251,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
                     state_id = excluded.state_id,
                     country_id = excluded.country_id,
                     white_balance = excluded.white_balance,
+                    person_ids = excluded.person_ids,
                     cached_at = excluded.cached_at
                 """,
                 [
@@ -2264,7 +2265,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
                     .optionalInt64(exposureTimeID), .optionalDouble(detail.latitude),
                     .optionalDouble(detail.longitude), .optionalInt64(cityID),
                     .optionalInt64(stateID), .optionalInt64(countryID), .date(Date()),
-                    .optionalText(whiteBalance),
+                    .optionalText(whiteBalance), .optionalText(detail.people.isEmpty ? nil : try Self.encode(detail.people.map(\.id))),
                 ]
             )
             try reconcilePlaceAsset(detail.id, coordinate: PlaceCoordinate(latitude: detail.latitude, longitude: detail.longitude), scope: scope, database: database)
@@ -2342,6 +2343,44 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
             guard try database.scalarText("SELECT session_id FROM cache.place_accounts WHERE scope=?", [.text(scope.cacheNamespace)]) == sessionID else { return }
             try database.execute("UPDATE cache.place_accounts SET session_id=NULL WHERE scope=?", [.text(scope.cacheNamespace)])
             try database.execute("UPDATE cache.place_lookups SET work_state='pending', attempts=MAX(0,attempts-1), lease=NULL WHERE scope=? AND work_state='running'", [.text(scope.cacheNamespace)])
+        }
+    }
+
+    func removeGraphSnapshot(scope: MediaAccountScope) throws {
+        try Task.checkCancellation()
+        let db = try preparedDatabase(scope: scope)
+        try db.execute("DELETE FROM library_directories WHERE scope=? AND catalog_key=?",
+                       [.text(scope.cacheNamespace), .text(GraphSnapshot.key)])
+    }
+
+    func indexedPeople(assetID: String, scope: MediaAccountScope) throws -> [LibraryPerson] {
+        guard try canRead(scope) else { return [] }
+        let db = try preparedDatabase(scope: scope)
+        let args: [SQLiteValue] = [.text(scope.cacheNamespace), .text(assetID)]
+        var ids = Set(try db.query("""
+        SELECT substr(catalog_key,8) FROM library_assets WHERE scope=? AND asset_id=? AND catalog_key LIKE 'person:%'
+        """, args) { $0.text(0) })
+        if let data = try db.queryOne("SELECT person_ids FROM cache.asset_details WHERE scope=? AND asset_id=? AND person_ids IS NOT NULL",
+                                      args, map: { $0.text(0) }) {
+            ids.formUnion(try Self.decode([String].self, from: data))
+        }
+        guard !ids.isEmpty, let graph = try collectionPayload(GraphSnapshot.self, key: GraphSnapshot.key, scope: scope),
+              let people = try collectionPayload([LibraryPerson].self, key: LibraryIndexCard.people.rawValue, scope: scope) else { return [] }
+        return people.filter { ids.contains($0.id) && graph.visible.contains($0.id) }
+    }
+
+    func indexedPersonAssets(_ id: String, scope: MediaAccountScope) throws -> [TimelineAssetSummary] {
+        guard try canRead(scope), UUID(uuidString: id) != nil else { return [] }
+        let db = try preparedDatabase(scope: scope)
+        return try db.query("""
+        SELECT a.payload FROM library_assets m JOIN catalog_assets a ON a.scope=m.scope AND a.asset_id=m.asset_id
+        LEFT JOIN cache.asset_details d ON d.scope=a.scope AND d.asset_id=a.asset_id
+        WHERE m.scope=? AND m.catalog_key=? AND (
+            EXISTS (SELECT 1 FROM library_assets p WHERE p.scope=m.scope AND p.asset_id=m.asset_id AND p.catalog_key=?)
+            OR EXISTS (SELECT 1 FROM json_each(d.person_ids) WHERE value=?))
+        ORDER BY m.bucket DESC, m.position
+        """, [.text(scope.cacheNamespace), .text(LibraryIndexCard.recentlyTaken.rawValue), .text("person:" + id), .text(id)]) {
+            try Self.decode(TimelineAssetSummary.self, from: $0.text(0))
         }
     }
 
@@ -3190,11 +3229,13 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
         let version = try Int(database.scalarInt64("PRAGMA cache.user_version") ?? 0)
         if version == Self.currentCacheSchemaVersion {
             // 保留版本 1 供旧客户端回退。仅旧缓存缺列时申请写锁，锁内复查并发打开的连接。
-            let check = "SELECT COUNT(*) FROM pragma_table_info('asset_details', 'cache') WHERE name = 'white_balance'"
-            if try database.scalarInt64(check) == 0 {
-                try database.transaction {
-                    if try database.scalarInt64(check) == 0 {
-                        try database.execute("ALTER TABLE cache.asset_details ADD COLUMN white_balance TEXT")
+            for column in ["white_balance", "person_ids"] {
+                let check = "SELECT COUNT(*) FROM pragma_table_info('asset_details', 'cache') WHERE name = '\(column)'"
+                if try database.scalarInt64(check) == 0 {
+                    try database.transaction {
+                        if try database.scalarInt64(check) == 0 {
+                            try database.execute("ALTER TABLE cache.asset_details ADD COLUMN \(column) TEXT")
+                        }
                     }
                 }
             }
@@ -3267,6 +3308,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
                 country_id INTEGER,
                 cached_at REAL NOT NULL,
                 white_balance TEXT,
+                person_ids TEXT,
                 PRIMARY KEY(scope, asset_id),
                 FOREIGN KEY(scope) REFERENCES scopes(scope) ON DELETE CASCADE,
                 FOREIGN KEY(mime_type_id) REFERENCES asset_detail_strings(id),

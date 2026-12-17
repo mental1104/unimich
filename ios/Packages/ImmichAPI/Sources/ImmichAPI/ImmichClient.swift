@@ -735,7 +735,7 @@ public actor ImmichClient {
             case let .ok(response):
                 let result = try response.body.json
                 return ImmichPeoplePage(people: result.people.filter { !$0.isHidden }.map {
-                    ImmichPerson(id: $0.id, name: $0.name, updatedAt: $0.updatedAt)
+                    ImmichPerson(birthDate: $0.birthDate, id: $0.id, name: $0.name, updatedAt: $0.updatedAt)
                 }, hasNextPage: result.hasNextPage ?? (page * size < result.total))
             case let .undocumented(statusCode, _): throw Self.map(status: statusCode)
             }

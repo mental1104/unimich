@@ -379,6 +379,7 @@ struct LibraryDirectoryView: View {
     let placesMapSource: LibraryPlacesMapSource?
     var rootAccount: (() -> Void)?
     var explore: Explore?
+    @State private var showsGraph = false
     @State private var peopleSearch = ""
     @State private var selectsPeople = false
     @State private var selectedPeople = Set<String>()
@@ -503,6 +504,14 @@ struct LibraryDirectoryView: View {
                 }
                 .padding(.horizontal, 12).frame(minHeight: 44)
                 .background(Color(uiColor: .secondarySystemBackground), in: .rect(cornerRadius: 15))
+                Button { showsGraph = true } label: {
+                    Image(systemName: "point.3.connected.trianglepath.dotted").font(.title3).frame(width: 44, height: 44)
+                }
+                .accessibilityLabel(studio("关系图谱", "People graph"))
+                .accessibilityIdentifier("people-graph")
+                .sheet(isPresented: $showsGraph) {
+                    PeopleGraphView(start: nil, source: source, media: media)
+                }
                 Button {
                     selectsPeople.toggle()
                     selectedPeople.removeAll()
@@ -888,11 +897,18 @@ struct LibraryDirectoryPortrait: View {
     let entry: LibraryDirectoryEntry
     let media: MediaLibraryController
     let size: CGFloat
+    var cachedOnly = false
 
     var body: some View {
         LazyImage(request: request) { state in
             if let image = state.image {
                 image.resizable().scaledToFill()
+            } else if cachedOnly, case let .person(person) = entry, let initial = person.name.first {
+                let colors: [Color] = [.indigo, .teal, .orange, .purple, .blue, .pink]
+                let tint = colors[Int(person.id.utf8.last ?? 0) % colors.count]
+                Text(String(initial).uppercased())
+                    .font(.system(size: size * 0.41, weight: .semibold, design: .rounded))
+                    .foregroundStyle(tint).frame(width: size, height: size).background(tint.opacity(0.15))
             } else if case .partner = entry {
                 Text(entry.name.split(whereSeparator: \.isWhitespace).prefix(2).compactMap(\.first).map(String.init).joined().uppercased())
                     .font(.system(size: size * 0.32, weight: .semibold))
@@ -911,7 +927,9 @@ struct LibraryDirectoryPortrait: View {
 
     private var request: ImageRequest? {
         let pixels = max(1, Int((size * scale).rounded(.up)))
-        return Self.request(for: entry, media: media, pixels: pixels)
+        var value = Self.request(for: entry, media: media, pixels: pixels)
+        if cachedOnly { value?.options.insert(.returnCacheDataDontLoad) }
+        return value
     }
 
     static func request(for entry: LibraryDirectoryEntry, media: MediaLibraryController, pixels: Int) -> ImageRequest? {

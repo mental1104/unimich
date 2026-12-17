@@ -1987,8 +1987,8 @@ extension LibraryMutationClient {
     }
 }
 
-nonisolated struct ExploreStory: Decodable, Sendable {
-    struct Photo: Decodable, Identifiable, Sendable {
+nonisolated struct ExploreStory: Codable, Sendable {
+    struct Photo: Codable, Identifiable, Sendable {
         let id: String
         let day: String
         let revision: Double
@@ -2016,8 +2016,8 @@ extension LibraryMutationClient {
     }
 }
 
-nonisolated struct ExploreTopics: Decodable, Sendable {
-    struct Topic: Decodable, Sendable {
+nonisolated struct ExploreTopics: Codable, Sendable {
+    struct Topic: Codable, Sendable {
         let zh: String?
         let en: String?
         let ids: [String]
@@ -2178,5 +2178,30 @@ extension LibraryMutationClient {
         let value = try JSONDecoder().decode(AdviceVersion.self, from: data)
         guard value.assetId == asset, UUID(uuidString: value.id) != nil else { throw LibraryWriteError.malformedResponse }
         return value
+    }
+}
+
+extension LibraryMutationClient {
+    func graphPreferences() async throws -> [String: String] {
+        try await browseFields("people-graph")
+    }
+
+    func setGraphSelf(_ id: String?) async throws {
+        let patch = ["self": try id.map(validID) ?? ""]
+        _ = try await send("PATCH", ["fork", "browse-preferences", "people-graph"], body: JSONEncoder().encode(patch),
+                           query: [.init(name: "userId", value: userID)], expectedStatus: 204)
+    }
+
+    /// 服务端异步生成图谱，202 与确认没有关联的 200 空数组需分别处理。
+    func graphEvidence() async throws -> [GraphEvidence]? {
+        var request = try request("GET", ["fork", "people", "graph"])
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        let (data, response) = try await session.data(for: request)
+        let result = try checked(data, response)
+        switch (response as? HTTPURLResponse)?.statusCode {
+        case 202: return nil
+        case 200: return try JSONDecoder().decode([GraphEvidence].self, from: result)
+        default: throw LibraryWriteError.malformedResponse
+        }
     }
 }

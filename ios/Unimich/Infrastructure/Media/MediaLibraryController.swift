@@ -3045,3 +3045,48 @@ private actor ProfileImageCache {
         directoryURL(namespace: namespace).appending(path: "profile-image")
     }
 }
+
+extension MediaLibraryController {
+    /// 只有确定仅云端才读取远端详情。关联待核实、原件在本机或已匹配时仅使用本地数据。
+    func permitsCloudInfo(_ asset: TimelineAssetSummary) -> Bool {
+        guard savedPhotosLibrary == nil, !asset.isDeviceOnly, asset.deviceIdentity == nil,
+              deviceGallery.identity(assetID: asset.id) == nil,
+              mediaReadOrigin(assetID: asset.id, revision: asset.thumbnailRevision) != .devicePhotos,
+              !localMediaMatches.hasLocalPhotoIdentity(assetID: asset.id, revision: asset.thumbnailRevision) else { return false }
+        return gallerySyncState(for: asset) == .remoteOnly ||
+            localMediaMatches.permitsRemoteVideo(assetID: asset.id, revision: asset.thumbnailRevision)
+    }
+
+    func indexedViewerDetail(_ asset: TimelineAssetSummary, cached: AssetDetail?, reader: any AssetDetailReading) async throws -> AssetDetail {
+        let owner = scope
+        let identity = deviceGallery.identity(assetID: asset.id) ?? asset.deviceIdentity
+        let remoteID = asset.isDeviceOnly ? identity?.remoteID : asset.id
+        var result = cached
+        if let owner, let remoteID, let stored = try? await libraryIndexStore.cachedAssetMetadata(id: remoteID, scope: owner),
+           stored.id == asset.id { result = stored }
+        if asset.isDeviceOnly {
+            result = try await DeviceGalleryDetailReader(gallery: deviceGallery, remote: reader).assetDetail(id: asset.id)
+        } else if savedPhotosLibrary != nil {
+            result = try await reader.assetDetail(id: asset.id)
+        }
+        #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-ui-testing-search"), management.client == nil {
+                return try await reader.assetDetail(id: asset.id)
+            }
+        #endif
+        if result == nil {
+            let localID = identity?.localID ?? localMediaMatches.association(assetID: asset.id, revision: asset.thumbnailRevision)?.localIdentity.localIdentifier
+            let item = localID.flatMap { deviceGallery.item(assetID: "photos-local|" + $0) }
+            result = AssetDetail(id: asset.id, capturedAt: asset.captureLocalDate, originalFileName: item?.isVideo == true || asset.mediaKind == .video ? "Video" : "Photo",
+                                 originalMimeType: nil, width: item?.asset.pixelWidth, height: item?.asset.pixelHeight, description: nil,
+                                 cameraMake: nil, cameraModel: nil, lensModel: nil, fileSizeBytes: nil, iso: nil, focalLength: nil,
+                                 aperture: nil, exposureTime: nil, latitude: item?.asset.location?.coordinate.latitude,
+                                 longitude: item?.asset.location?.coordinate.longitude, city: nil, state: nil, country: nil)
+        }
+        if let owner, let remoteID {
+            result?.people = (try? await libraryIndexStore.indexedPeople(assetID: remoteID, scope: owner)) ?? []
+        }
+        guard !Task.isCancelled, owner == scope, let result else { throw CancellationError() }
+        return result
+    }
+}

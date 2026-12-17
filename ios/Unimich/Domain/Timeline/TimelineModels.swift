@@ -162,6 +162,7 @@ nonisolated struct LibraryFeaturePreferences: Codable, Sendable {
 }
 
 nonisolated struct LibraryPerson: Codable, Identifiable, Hashable, Sendable {
+    var birthDate: String? = nil
     let id: String
     let name: String
     let updatedAt: Date

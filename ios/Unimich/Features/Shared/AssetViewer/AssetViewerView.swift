@@ -717,6 +717,7 @@ struct AssetViewerView: View {
             }
             .task(id: "\(session.selectedAssetID)|\(media.management.generation)|\(openingIsActive)") {
                 guard !openingIsActive, !isDismissing, let asset = session.selectedAsset else { return }
+                guard asset.isDeviceOnly || media.savedPhotosLibrary != nil || media.permitsCloudInfo(asset) else { return }
                 await favorite.refresh(asset, manager: media.management,
                                        local: media.savedPhotosLibrary ?? (asset.isDeviceOnly ? media.deviceGallery.library : nil))
             }
@@ -740,7 +741,7 @@ struct AssetViewerView: View {
                     selectedPlace = nil
                     selectedPlaceAssetID = nil
                 }
-                guard media.savedPhotosLibrary == nil, !isDismissing, let coordinate = selectedPlaceCoordinate, let locations else { return }
+                guard let selected = session.selectedAsset, media.permitsCloudInfo(selected), !isDismissing, let coordinate = selectedPlaceCoordinate, let locations else { return }
                 let assetID = session.selectedAssetID
                 let revision = locations.revision
                 do {
@@ -770,7 +771,7 @@ struct AssetViewerView: View {
             // when opening settles, including reduced-motion/no-source openings.
             .task(id: openingIsActive ? nil : AssetDetailLoadRequest(
                 assetID: session.selectedAssetID,
-                includesNeighbors: showsInfo
+                cloud: session.selectedAsset.map { media.permitsCloudInfo($0) } == true
             )) {
                 guard !openingIsActive else { return }
                 await loadSelectedAssetDetail()
@@ -3049,7 +3050,7 @@ struct AssetViewerView: View {
 
     private func updateViewerPrefetch() {
         guard !isDismissing else { return }
-        guard let selectedIndex = session.selectedIndex,
+        guard let selectedIndex = session.selectedIndex, media.permitsCloudInfo(session.assets[selectedIndex]),
               let viewerPreviewTargetPixels
         else {
             media.cancelViewerPrefetching()
@@ -3059,7 +3060,8 @@ struct AssetViewerView: View {
             .compactMap { offset -> TimelineAssetSummary? in
                 let index = selectedIndex + offset
                 guard session.assets.indices.contains(index) else { return nil }
-                return session.assets[index]
+                let candidate = session.assets[index]
+                return media.permitsCloudInfo(candidate) ? candidate : nil
             }
             .map {
                 MediaLibraryController.viewerPreviewDescriptor(
@@ -3462,16 +3464,6 @@ struct AssetViewerView: View {
     private func loadSelectedAssetDetail() async {
         let assetID = session.selectedAssetID
         await loadAssetDetail(assetID)
-        guard !Task.isCancelled, session.selectedAssetID == assetID, showsInfo,
-              let selectedIndex = session.selectedIndex
-        else { return }
-
-        let neighborIndices = [selectedIndex - 1, selectedIndex + 1]
-            .filter(session.assets.indices.contains)
-        for index in neighborIndices {
-            await loadAssetDetail(session.assets[index].id)
-            guard !Task.isCancelled, session.selectedAssetID == assetID, showsInfo else { return }
-        }
     }
 
     private func preloadCachedAssetDetails(_ assetIDs: [String]) async {
@@ -3493,7 +3485,7 @@ struct AssetViewerView: View {
     }
 
     private func loadAssetDetail(_ assetID: String) async {
-        guard !refreshedDetailAssetIDs.contains(assetID) else { return }
+        guard !refreshedDetailAssetIDs.contains(assetID) || session.selectedAsset.map({ !media.permitsCloudInfo($0) }) == true else { return }
         let cachedDetail: AssetDetail?
         if case let .loaded(detail)? = detailStates[assetID] {
             cachedDetail = detail
@@ -3513,13 +3505,21 @@ struct AssetViewerView: View {
         } else if detailStates[assetID] == nil {
             detailStates[assetID] = .loading
         }
+        guard let asset = session.selectedAsset, asset.id == assetID else { return }
         do {
-            let detail = try await assetDetails.assetDetail(id: assetID)
+            let detail: AssetDetail
+            if media.permitsCloudInfo(asset) {
+                detail = try await assetDetails.assetDetail(id: assetID)
+                guard !Task.isCancelled, media.permitsCloudInfo(asset) else { return }
+                refreshedDetailAssetIDs.insert(assetID)
+            } else {
+                refreshedDetailAssetIDs.remove(assetID)
+                detail = try await media.indexedViewerDetail(asset, cached: cachedDetail, reader: assetDetails)
+            }
             guard !Task.isCancelled else { return }
             if detailStates[assetID] != .loaded(detail) {
                 detailStates[assetID] = .loaded(detail)
             }
-            refreshedDetailAssetIDs.insert(assetID)
         } catch is CancellationError {
             if cachedDetail == nil, case .loading? = detailStates[assetID] {
                 detailStates[assetID] = .idle
@@ -4360,7 +4360,7 @@ private final class AssetViewerNativeDismissalController: NSObject {
 
 private struct AssetDetailLoadRequest: Hashable {
     let assetID: String
-    let includesNeighbors: Bool
+    let cloud: Bool
 }
 
 private struct AssetDetailCacheWindowRequest: Hashable {
