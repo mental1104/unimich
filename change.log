@@ -1,3 +1,7 @@
+2026-12-17 | 修复 Mac 选片器偶发误判 NAS UUID 原片不可读
+- 来源 dev 890373024，沿用 Immich v3.4.2，未同步上游。保留 Fork 的只读 SMB 和 UUID 寻址。editor-bridge/selection 的 reference.go、open_darwin.go 和 open_other.go 在 Mac 直接禁止跟随符号链接打开，再按文件句柄校验类型、长度和首尾读取，其他平台保留路径预检。无服务端、API、数据库或 SDK 变更。
+- 新增 reference_darwin_test.go 可选实机回归。Mac 枚举 SMB 目录后同组 8 个冷缓存 NEF 修复前 0/8、修复后 8/8，另组 8/8。editor-bridge check、Windows amd64 交叉构建和 Mac install 成功，已核对运行进程及安装文件摘要。未验证 Windows 真机及编辑器界面全流程。回退可还原本提交后重装素材中心。
+
 2026-12-17 | iOS 云端高码率 4K 视频先播 HLS 并按缓冲接力原片
 - 来源 dev da5dd50cb，签名基于 iOS 内容相同的 589de655f 加本轮补丁，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。仅修改个人 iOS 客户端。Go、Web、官方客户端、SDK、鉴权、Range 协议、数据库及迁移不变。
 - AssetViewerView 在正常打开与重建时传递详情长边。VideoPlaybackSession 先走原有 PhotoKit 和下载缓存路径。iPhone/iPad Wi-Fi 普通云端自动播放在长边 ≥3840、估算 ≥25 Mbps 时复用 Fork 的移动高清 HLS，缺少该能力则保留原片路径。全景、低码率及缺失元数据沿用旧规则。

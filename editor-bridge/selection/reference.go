@@ -95,16 +95,16 @@ func source(mount, id, name string, size int64) (string, error) {
 		return "", os.ErrInvalid
 	}
 	src := filepath.Join(mount, id+strings.ToLower(filepath.Ext(name)))
-	info, err := os.Lstat(src)
-	if err != nil || !info.Mode().IsRegular() || info.Size() == 0 || size > 0 && info.Size() != size {
-		return "", os.ErrInvalid
-	}
-	// SMB 可能允许读取属性，但拒绝实际打开或随机读取。
-	file, err := os.Open(src)
+	file, err := openReference(src)
 	if err != nil {
 		return "", err
 	}
 	defer file.Close()
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() == 0 || size > 0 && info.Size() != size {
+		return "", os.ErrInvalid
+	}
+	// SMB 可能允许打开文件，但拒绝随机读取。
 	var sample [1]byte
 	for _, offset := range []int64{0, info.Size() - 1} {
 		if _, err := file.ReadAt(sample[:], offset); err != nil {
