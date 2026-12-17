@@ -542,3 +542,26 @@ test('keeps a legacy album group in place when dropping a folder before it', asy
   await expect(rows).toHaveText([/Zulu/, /Alpha/, /Mixed/]);
   expect(api.updateAlbumInfo).not.toHaveBeenCalled();
 });
+
+test('reorders custom partitions while the default stays first', async ({ page }) => {
+  await page.goto(Route.albums());
+  const tabs = page.getByRole('navigation', { name: 'album_categories', exact: true });
+  const partitions = tabs.locator('[data-album-category]');
+  const trips = tabs.getByRole('button', { name: 'Trips', exact: true });
+  const empty = tabs.getByRole('button', { name: 'Empty', exact: true });
+  const fixed = 'album_category_default';
+  await expect(partitions).toHaveText([fixed, 'Trips', 'Empty']);
+  await trips.click();
+  await empty.dragTo(trips, { targetPosition: { x: 5, y: 10 } });
+  await expect(partitions).toHaveText([fixed, 'Empty', 'Trips']);
+  await expect(trips).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(partitions).toHaveText([fixed, 'Empty', 'Trips']);
+  await trips.dragTo(partitions.first());
+  await expect(partitions).toHaveText([fixed, 'Empty', 'Trips']);
+  await expect(partitions.first()).not.toHaveAttribute('draggable', 'true');
+  await empty.dragTo(trips);
+  await expect(partitions).toHaveText([fixed, 'Trips', 'Empty']);
+  await empty.press('Alt+ArrowLeft');
+  await expect(partitions).toHaveText([fixed, 'Empty', 'Trips']);
+});

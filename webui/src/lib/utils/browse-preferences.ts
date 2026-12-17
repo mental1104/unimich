@@ -14,7 +14,16 @@ type Scope =
   | `album:${string}`
   | `person:${string}`;
 type Option =
-  'sort' | 'ratings' | 'media' | 'favorites' | 'sceneStacks' | 'albumFilter' | 'flat' | 'hideNames' | 'square';
+  | 'sort'
+  | 'ratings'
+  | 'media'
+  | 'favorites'
+  | 'sceneStacks'
+  | 'albumFilter'
+  | 'flat'
+  | 'hideNames'
+  | 'square'
+  | 'categoryOrder';
 
 export async function loadBrowsePreferences(scope: BrowseScope) {
   if (authManager.authenticated) await loadSnapshot(authManager.user.id, scope);

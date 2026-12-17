@@ -1,3 +1,7 @@
+2026-12-17 | Web 相册页大分区排序
+- 基于 dev ccf4c5661，沿用官方 v3.4.2，未同步上游。Fork AlbumCategories.svelte 复用卡片排序工具，支持拖到自定义分区前后和 Alt 加左右键移动，默认分区固定首位并保留相册投放。browse-preferences.ts 按浏览器账号保存分区 ID 顺序，新分区追加，跨设备不同步。无接口、数据库、SDK 或原生端变更，工作室仍仅本机。
+- Mac mini 复用 Web 构建目录，清理两份过渡包约 66 MiB。构建、ESLint、tsc、Svelte 检查通过。group-menu.spec.ts 验证双向拖拽、默认首位、选中态、刷新和键盘。初测小标题弹窗超时及卡片拖动失准，custom-order.spec.ts 固定拖动视口后 Chrome for Testing 156 模拟接口全套相册 36 项通过。NAS Web 入口 401f6535、健康、匿名鉴权和备份校验通过，线上页面模拟接口 21 项通过。真实图库、Safari 与原生端未验证。异常用 web-album-partition-order-20261217/previous.tar.gz 恢复静态入口并重启 API，旧版忽略本地顺序。
+
 2026-12-17 | HLS 实时播放启用 QSV 解码缩放并提前拒绝缺失原片
 - 基于 dev b39ffeb86，核对官方 v3.4.2 hls.service.ts，未同步上游。worker_hls_encode.go 在已启用 QSV 的普通 H.264/HEVC 输出中使用核显解码、缩放、旋转和编码，首批未发布时允许回退到原硬编路径及软件编码，沿用原超时、四片批次和槽位。worker_hls.go 记录首批耗时并在会话成功前检查源文件，缺失时沿用会话失败和租约清理，API 仍返回 500。未改数据库、鉴权、路由、客户端、静音预览或 AV1 策略。
 - worker_hls_test.go 覆盖方向、降级、缓存、缺失与恢复。Mac Go 1.27.4 应用层 HLS 竞态测试三轮通过，Linux amd64 vet 通过。全应用层测试在仓库中因 TestWorkerRoutesMatchInventory 引用旧 docs/ 路径失败，在隔离快照将 docs 链接到 doc 后通过。未修改仓库目录结构。

@@ -8,6 +8,8 @@ test('custom order moves albums in both directions and survives reload and filte
   api,
   data,
 }) => {
+  // 让起点和落点同时可见，避免沿用上一用例的窄视口导致拖动中滚屏。
+  await page.setViewportSize({ width: 1440, height: 1100 });
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
   const [a, b, c] = ['One', 'Two', 'Three'].map((albumName, index) =>
     factory.album({ albumName, customGroupName: index === 1 ? 'Other' : 'Travel' }),
