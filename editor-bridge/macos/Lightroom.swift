@@ -90,11 +90,17 @@ enum LightroomBridge {
       guard let result = try? String(contentsOf: reply, encoding: .utf8) else { continue }
       try? FileManager.default.removeItem(at: reply)
       guard result == "OK \(leaves.count)" else {
+        if result.contains("dng_error_unsupported_raw") {
+          throw LightroomFailure("Lightroom 不支持此 RAW。请升级 Lightroom Classic，或关闭「优先 RAW」后选 JPG 重试。")
+        }
         throw LightroomFailure("Lightroom 未确认整批导入 · " + String(result.prefix(180)))
       }
       let ids = leaves.map { String($0.prefix(36)) }
       UserDefaults.standard.set(Array(registeredPhotos.union(ids)), forKey: lrKey)
-      message = "Lightroom 已核对 \(ids.count) 张 · " + title
+      let formats = leaves.map { ($0 as NSString).pathExtension.uppercased() }
+      let rawCount = formats.filter { Asset.rawFormats.contains($0) }.count
+      let format = formats.count == 1 ? formats[0] : "RAW \(rawCount) 张"
+      message = "Lightroom 已核对 \(ids.count) 张 · \(format) · \(title)"
       return
     }
     throw LightroomFailure("等待 Lightroom 超时，请检查网络卷授权和收藏夹后重试")

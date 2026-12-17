@@ -94,7 +94,7 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 		}
 		for _, item := range results.Items {
 			if item.Supported {
-				seen.Store(item.ID, item.Type)
+				seen.Store(item.ID, item)
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -108,7 +108,7 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 		}
 		for _, item := range result.Items {
 			if item.Supported {
-				seen.Store(item.ID, item.Type)
+				seen.Store(item.ID, item)
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -138,7 +138,7 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 			http.NotFound(w, r)
 			return
 		}
-		if err := client.Preview(r.Context(), id, kind == "VIDEO", r.Header.Get("Range"), w); err != nil {
+		if err := client.Preview(r.Context(), id, kind.(selection.Item).Type == "VIDEO", r.Header.Get("Range"), w); err != nil {
 			http.Error(w, "preview unavailable", http.StatusBadGateway)
 		}
 	})
@@ -160,27 +160,33 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 		}
 		defer active.Unlock()
 		var ids []string
+		preferRAW := target == "lightroom" && r.Header.Get("X-Unimich-Prefer-RAW") == "1"
 		if r.URL.Path == "/send-album" || r.URL.Path == "/album-plan" {
 			var input struct{ Album, Type, Digest string }
 			if (target != "resolve" && target != "lightroom") || runtime.GOOS != "darwin" || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&input) != nil {
 				http.Error(w, "请选择相簿", 400)
 				return
 			}
-			var err error
 			if target == "lightroom" {
 				input.Type = "IMAGE"
 			}
-			ids, err = client.AlbumSnapshot(r.Context(), input.Album, input.Type)
+			items, err := client.AlbumItems(r.Context(), input.Album, input.Type)
 			if err != nil {
 				http.Error(w, err.Error(), 409)
+				return
+			}
+			var rawCount int
+			ids, rawCount, err = client.DeliveryIDs(r.Context(), items, preferRAW)
+			if err != nil {
+				http.Error(w, err.Error(), 502)
 				return
 			}
 			digest := albumDigest(target, input.Album, input.Type, ids)
 			if r.URL.Path == "/album-plan" {
 				json.NewEncoder(w).Encode(struct {
-					Count  int
-					Digest string
-				}{len(ids), digest})
+					Count, RawCount int
+					Digest          string
+				}{len(ids), rawCount, digest})
 				return
 			}
 			if input.Digest != digest {
@@ -194,9 +200,20 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 				http.Error(w, "每次请选择 1 至 500 项", 400)
 				return
 			}
+			items := make([]selection.Item, 0, len(ids))
 			for _, id := range ids {
-				if kind, ok := seen.Load(id); !ok || (target != "resolve" && kind != "IMAGE") {
+				value, ok := seen.Load(id)
+				if !ok || (target != "resolve" && value.(selection.Item).Type != "IMAGE") {
 					http.Error(w, "请重新检索素材", 400)
+					return
+				}
+				items = append(items, value.(selection.Item))
+			}
+			if preferRAW {
+				var err error
+				ids, _, err = client.DeliveryIDs(r.Context(), items, true)
+				if err != nil {
+					http.Error(w, err.Error(), 502)
 					return
 				}
 			}

@@ -1,3 +1,8 @@
+2026-12-17 | Mac 素材中心向 Lightroom Classic 优先发送 RAW
+- 来源 dev 589de655f，沿用 Immich v3.4.2，未同步上游。保留 Fork 只读 UUID 引用和 JPEG 回传，不变更服务端 API、数据库、SDK 和移动客户端。
+- editor-bridge 的 selection/raw.go、browse.go、picker.go 和 macos 的 Picker、Browse、Lightroom 支持手选与整簿按同组同拍摄时刻配对 JPG 主图，确认前去重，显示格式和不支持 RAW 的提示。README 更新使用方法。
+- editor-bridge check 和 install 通过。Mac Lightroom Classic 14.2 实测选片器发送遇到不支持的 NEF，单独通过插件导入 DNG 并核对目录成功。新版提示、整簿和 RAW 回传未实机验证。可关闭优先 RAW，或回退该提交并重新安装。
+
 2026-12-17 | 原生离线城市足迹、人物关系与探索搜索
 - 来源 dev 15c719997，沿用 Immich v3.4.2、Remmich 86410ce84，未同步上游。仅修改 ios 原生客户端与验证记录，保留 Go、自定义探索和图谱偏好接口，不改 Web、SDK、API、生产数据库和已发布迁移。
 - LibraryPlacesMap、AssetLocationMapView 默认复用内置市界，在线底图可选。LibraryDirectoryView 和 AssetViewerInfoView 进入 CityJournal，按拍摄地日期分段、年份、人物和跨市界一公里筛选。离线底图限中国市界，不含街道，未同步地点不计入时间线。

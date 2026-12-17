@@ -27,6 +27,13 @@ struct Filter: Encodable {
   let base: URL
   let session: URLSession
   @Published var target = ""
+  @Published var preferRAW = UserDefaults.standard.object(forKey: "lightroomPreferRAW") as? Bool ?? true {
+    didSet {
+      UserDefaults.standard.set(preferRAW, forKey: "lightroomPreferRAW")
+      files = []
+      message = ""
+    }
+  }
   @Published var albumMode = false
   @Published var connection = ""
   @Published var directory = AlbumDirectory(Sections: [], Unavailable: false)
@@ -88,6 +95,7 @@ struct Filter: Encodable {
       request.setValue("http://127.0.0.1:" + String(base.port!), forHTTPHeaderField: "Origin")
     }
     request.setValue(target, forHTTPHeaderField: "X-Unimich-Target")
+    if lightroom && preferRAW { request.setValue("1", forHTTPHeaderField: "X-Unimich-Prefer-RAW") }
     if path.hasPrefix("draft/") {
       if fromLightroom { request.setValue("lightroom", forHTTPHeaderField: "X-Unimich-Editor") }
       request.timeoutInterval = 200
@@ -293,7 +301,7 @@ struct Filter: Encodable {
   func importAlbum() {
     guard albumMode, !filter.Album.isEmpty, !affinity, !sending, !review, !showingSources else { return }
     struct Receipt: Decodable { let Count: Int; let Directory: String }
-    struct Plan: Decodable { let Count: Int; let Digest: String }
+    struct Plan: Decodable { let Count, RawCount: Int; let Digest: String }
     var snapshot = ["Album": filter.Album, "Type": lightroom ? "IMAGE" : filter.Type]
     guard let album = albums.first(where: { $0.id == filter.Album }) else { return }
     let name = album.AlbumName + " · " + filter.Album.prefix(8)
@@ -311,8 +319,9 @@ struct Filter: Encodable {
         let plan = try JSONDecoder().decode(Plan.self, from: await request("album-plan", JSONEncoder().encode(snapshot)))
         checkingAlbum = false
         let scope = snapshot["Type"] == "VIDEO" ? "段视频" : snapshot["Type"] == "IMAGE" ? "张照片" : "项素材"
+        let formats = lightroom && preferRAW ? "优先 RAW，含 \(plan.RawCount) 张 RAW，同一配对只导入一次。" : ""
         guard confirm("从「\(album.AlbumName)」导入 \(plan.Count) \(scope)？",
-          "目标为 \(editor)。按相簿当前内容导入，忽略搜索和手选。已选列表将保留。", action:"导入 \(plan.Count) 项") else { return }
+          "目标为 \(editor)。\(formats)按相簿当前内容导入，忽略搜索和手选。已选列表将保留。", action:"导入 \(plan.Count) 项") else { return }
         snapshot["Digest"] = plan.Digest
         let session = lightroom ? try await lightroomSession() : nil
         let data = try await request("send-album", JSONEncoder().encode(snapshot))
@@ -768,6 +777,11 @@ struct PickerWindow: View {
   var toolbar: some View {
     HStack(spacing:14) {
       controls.disabled(library.review || library.target.isEmpty || (library.albumMode && currentAlbum == nil))
+      if library.lightroom {
+        Toggle("优先 RAW", isOn: $library.preferRAW)
+          .toggleStyle(.checkbox).fixedSize()
+          .help("发送时，JPG 主图优先使用同一叠放、同一拍摄时刻的唯一 RAW。没有匹配则保留原图。")
+      }
       Divider().frame(height:20)
       Picker("发送目标",selection: Binding(get:{library.target},set:{library.choose($0)})) {
         Text("DaVinci Resolve").tag("resolve")

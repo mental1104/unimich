@@ -25,6 +25,7 @@
 在标准位置安装 Lightroom Classic 后运行 `./unimich editor-bridge install`。插件随素材中心复制到用户的 Adobe Lightroom Modules 目录。重启 Lightroom，在「文件 → 增效工具管理器」核对 Unimich 已启用。保持素材中心运行，首次导入请允许 Lightroom 访问网络卷。
 
 - 前台按素材中心快捷键或用 Lightroom 的「从 Unimich 选片或导入相簿」。选择 Lightroom，勾选后点右下角发送，或点照片墙下方左侧的「导入相簿全部照片」读取当前完整快照。使用与 Resolve 相同的只读 NAS UUID 挂载。手选进入「Unimich / 选片」，整簿进入相簿名带 ID 前缀的收藏夹，重复发送按路径复用，不删除旧成员。
+- 「优先 RAW」默认开启并记住选择，适用于手选和整簿。发送时在同一叠放内查找与 JPG 主图拍摄时刻相同的唯一在线 RAW，命中后按实际 UUID 去重。无匹配、离线或有歧义时保留原选择。回执显示单张格式或批量 RAW 数量。遇到不支持的 RAW 时升级 Lightroom Classic，或关闭开关并选 JPG 重试。回传仍为 JPEG。
 - 目录写入逐项执行。若中途失败，已加入目录的照片可能保留，排除故障后重试。只在插件核对收藏夹成员并回执后登记可回传的原片。超时后即使照片已出现，也请从素材中心重新发送一次。
 - 勾选「自动叠放新版本」，调色后在 Lightroom 的文件菜单使用「保存所选照片为 Unimich 新版本」。插件检查图库和照片路径，导出原尺寸 sRGB JPEG 至交接目录。素材中心复用既有工作台草稿和独立上传密钥，单张上限 32 MiB，提交成功后清理本次渲染。失败可授权后重试。关闭自动叠放会暂停处理待回传的文件。普通 Lightroom 调整、保存目录或导出到其他位置不会触发回传。
 - 运行 `./unimich editor-bridge check`。另在 editor-bridge 目录用 Lua 5.1 运行 `lua lightroom/test.lua` 做模拟验证。实机还要验证网络卷授权、重复导入、混合相簿、调色及网页叠放。

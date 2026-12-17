@@ -3,7 +3,8 @@ import SwiftUI
 
 extension Asset {
   var ext: String { (OriginalFileName as NSString).pathExtension.uppercased() }
-  var raw: Bool { ["DNG", "NEF", "ARW", "CR2", "CR3", "RAF", "RW2"].contains(ext) }
+  static let rawFormats: Set<String> = ["DNG", "NEF", "ARW", "CR2", "CR3", "RAF", "RW2"]
+  var raw: Bool { Self.rawFormats.contains(ext) }
   var day: String {
     if let local = LocalDateTime, local.count >= 10 { return String(local.prefix(10)) }
     return FileCreatedAt.isEmpty ? "日期未知" : String(FileCreatedAt.prefix(10))

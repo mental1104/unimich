@@ -19,7 +19,8 @@ type Filter struct {
 type Item struct {
 	ID, OriginalFileName, Type, FileCreatedAt, LocalDateTime string
 	Width, Height                                            int
-	IsFavorite, Supported                                    bool
+	IsFavorite, Supported, IsOffline                         bool
+	Stack                                                    *StackInfo
 }
 
 type Results struct {
@@ -90,6 +91,15 @@ func (s Client) Thumbnail(ctx context.Context, id string) (io.ReadCloser, error)
 
 // AlbumSnapshot 只使用相簿条件，完整读取后才允许创建批次。类型过滤在核对总数后生效。
 func (s Client) AlbumSnapshot(ctx context.Context, id, kind string) ([]string, error) {
+	items, err := s.AlbumItems(ctx, id, kind)
+	if err != nil {
+		return nil, err
+	}
+	ids, _, err := s.DeliveryIDs(ctx, items, false)
+	return ids, err
+}
+
+func (s Client) AlbumItems(ctx context.Context, id, kind string) ([]Item, error) {
 	if !uuid.MatchString(id) || (kind != "" && kind != "IMAGE" && kind != "VIDEO") {
 		return nil, errors.New("无效的相簿或媒体类型")
 	}
@@ -115,7 +125,7 @@ func (s Client) AlbumSnapshot(ctx context.Context, id, kind string) ([]string, e
 	}
 	changed := errors.New("相簿内容有变化或无法完整读取，请刷新后重试")
 	seen := map[string]bool{}
-	var ids []string
+	var items []Item
 	for page := 1; ; page++ {
 		result, err := s.Search(ctx, Filter{Album: id, Page: page})
 		if err != nil {
@@ -132,7 +142,7 @@ func (s Client) AlbumSnapshot(ctx context.Context, id, kind string) ([]string, e
 			if !a.Supported {
 				return nil, errors.New("相簿含不支持的素材，未发送：" + a.OriginalFileName)
 			}
-			ids = append(ids, a.ID)
+			items = append(items, a)
 		}
 		if result.NextPage == "" {
 			break
@@ -148,8 +158,8 @@ func (s Client) AlbumSnapshot(ctx context.Context, id, kind string) ([]string, e
 	if after != before || len(seen) != before.AssetCount {
 		return nil, changed
 	}
-	if len(ids) == 0 {
+	if len(items) == 0 {
 		return nil, errors.New("相簿内没有符合类型的照片或视频")
 	}
-	return ids, nil
+	return items, nil
 }
