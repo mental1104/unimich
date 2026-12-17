@@ -1,3 +1,12 @@
+## 2026-12-17 移动端对齐 Web 探索、侧栏和标签浏览
+- 来源 dev b26d22a52，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。AppShellView、LibraryNavigationSidebar 接入共享链接、回忆及标签目录，按服务端用户侧栏偏好显示。旧偏好缓存允许缺字段。保留手机底栏、平板侧栏、本地图库与备份。模块范围见 ios/docs/web-mobile-parity.md。
+- ExploreTopicsView、ExploreStoriesView、LibraryMutationClient 和 ImmichAPI 复用已鉴权的 fork/search/explore。展示服务端专题与封面，支持换批、展开、游标续页、按原顺序进入查看器和漫游日期定位。缺少专题接口时保留关键词入口。CLIP 计算和选片留在服务端，客户端只做展示轮换、分页合并和校验。不改服务端、Web、官方协议、OpenAPI、数据库或索引。
+- Unimich 0.7.1 (5)，Xcode 27.2。LocalMediaMetadataHTTPTests 和 ExplorePlaceLayoutTests 合计 19 项通过。iPhone 17e、iPad Pro 11/13 英寸 M5 模拟器合成资料验证专题进入、查看器打开与返回、漫游和日期进入网格，13 英寸另通过主导航测试。
+- iPhone 18 Pro 模拟器以已有登录只读核对专题封面、网格、全屏查看与返回、漫游日期打开同一照片。发现手机侧栏收起与新面板同时展示会丢失导航，PhotosView 改为菜单消失后核验账号再执行；修复后真实标签目录和选择标签后的照片结果已截图确认。未对生产数据执行写入。
+- 同一模拟器复现封面越界抢占换批点击，限制卡片命中区域后验证轮播、换批、展开、收起与点击卡片进入专题。手机和平板合成资料验证主导航切换、地图模式、账号面板关闭后返回媒体页和相册入口。
+- 大专题实测时 SwiftUI 只保留可见区附近的控件，按控件数或拍摄时间去重的验收方法均不能统计已加载量。临时模拟器构建直接读出已加载资产数从 100 增加到 188，与服务端总数一致。诊断标记已移除。未验证长会话跨多页、断网恢复、共享链接全流程、真机体验和官方客户端。
+- 最终 arm64 Debug 来自 b26d22a52 的隔离副本加本轮 Swift 补丁，源码摘要 966e95d8a1e4，签名验证通过。保留约 141 MiB 安装包和验证证据，清理临时签名工作区（每次约 2.2 GiB）及被替换的包。iPhone 15 Pro 与 iPad Pro 11 英寸第四代均不可用，安装前检查返回 CoreDevice 4016，未更新真机。如出现导航失败、错图或跨账号残留，回退本次提交并重新安装客户端，无需回滚服务端数据。
+
 ## 2026-12-17 减少移动端图库同步扫描与温热时的屏外预取
 - 来源 dev 8fb48cc94，沿用 Immich v3.4.2 和 Remmich 86410ce84 基线，未同步上游。保留 Fork 的原生 SQLite 共享摘要、双向预览、回滑缓存和优先可见加载。SQLiteLibraryIndexStore 发布分组索引时在原事务中收集失去成员关系的 ID，直接保存月份也检查失去引用的摘要。无删除跳过清理，整月移除、重复 ID 清空重写或超过 4096 个候选沿用全量检查，仍校验相簿、其他分组和已接受时间线。无结构迁移，不触碰原片、服务端、API 或官方客户端。
 - RootView、MediaLibraryController 在系统温热或低电量时保留最多 48 个邻近和落点预取，严重或危急时暂停列表推测预取。可见请求和预览不降级。LibraryIndexController 在非正常温度状态下让自动缩略图缓存等到停止滑动至少 6 秒，正常仍为 2 秒，沿用原温控暂停。AccountStorageArchitectureTests、LibraryIndexSynchronizationTests、LocalPhotoDisplayReadLeaseTests 覆盖引用、温控和预取优先级。

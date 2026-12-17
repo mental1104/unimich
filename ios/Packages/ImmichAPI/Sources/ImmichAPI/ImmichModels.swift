@@ -421,6 +421,10 @@ public struct ImmichLibraryPreferences: Sendable {
     public let sharedLinksEnabled: Bool
     public let memoriesEnabled: Bool
     public let peopleEnabled: Bool
+    public let sidebarMemories: Bool
+    public let sidebarSharedLinks: Bool
+    public let sidebarPeople: Bool
+    public let sidebarTags: Bool
 }
 
 public struct ImmichSharedLink: Identifiable, Sendable {

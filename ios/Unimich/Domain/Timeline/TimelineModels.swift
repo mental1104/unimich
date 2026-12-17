@@ -150,6 +150,15 @@ nonisolated struct LibraryFeaturePreferences: Codable, Sendable {
     let sharedLinksEnabled: Bool
     let memoriesEnabled: Bool
     let peopleEnabled: Bool
+    // 旧索引没有侧栏设置，沿用原入口直至刷新当前账号的偏好。
+    var sidebarMemories: Bool?
+    var sidebarSharedLinks: Bool?
+    var sidebarPeople: Bool?
+    var sidebarTags: Bool?
+
+    var showsMemories: Bool { memoriesEnabled && sidebarMemories != false }
+    var showsSharedLinks: Bool { sharedLinksEnabled && sidebarSharedLinks != false }
+    var showsPeople: Bool { peopleEnabled && sidebarPeople != false }
 }
 
 nonisolated struct LibraryPerson: Codable, Identifiable, Hashable, Sendable {

@@ -874,7 +874,11 @@ public actor ImmichClient {
                 return ImmichLibraryPreferences(foldersEnabled: preferences.folders.enabled,
                                                 sharedLinksEnabled: preferences.sharedLinks.enabled,
                                                 memoriesEnabled: preferences.memories.enabled,
-                                                peopleEnabled: preferences.people.enabled)
+                                                peopleEnabled: preferences.people.enabled,
+                                                sidebarMemories: preferences.memories.sidebarWeb,
+                                                sidebarSharedLinks: preferences.sharedLinks.sidebarWeb,
+                                                sidebarPeople: preferences.people.sidebarWeb,
+                                                sidebarTags: preferences.tags.enabled && preferences.tags.sidebarWeb)
             case let .undocumented(statusCode, _): throw Self.map(status: statusCode)
             }
         } catch { throw Self.map(error) }
@@ -1000,6 +1004,28 @@ public actor ImmichClient {
     }
 
     /// Fork 时间线复用官方并行数组校验，随机搜索复用官方资产映射。
+    public nonisolated static func decodeExplorePage(_ data: Data, ownerID: String) throws
+        -> (items: [ImmichTimelineAsset], total: Int, next: String?)
+    {
+        struct Page: Decodable {
+            let items: [Components.Schemas.AssetResponseDto]
+            let total: Int
+            let hasNext: Bool
+            let next: String?
+        }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            try dateTranscoder.decode(decoder.singleValueContainer().decode(String.self))
+        }
+        let page = try decoder.decode(Page.self, from: data)
+        guard page.items.count <= 100, page.total >= 0,
+              page.items.allSatisfy({ !$0.isTrashed && $0.visibility == .timeline && $0.ownerId == ownerID }),
+              !page.hasNext || page.next.flatMap({ UUID(uuidString: $0) }) != nil else {
+            throw ImmichAPIError.invalidResponse
+        }
+        return (page.items.map(timelineAsset), page.total, page.hasNext ? page.next : nil)
+    }
+
     public nonisolated static func decodeBrowseAssets(_ data: Data, randomSearch: Bool) throws -> [ImmichTimelineAsset] {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in

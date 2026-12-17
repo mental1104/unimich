@@ -4,7 +4,7 @@ import UIKit
 
 /// Sidebar choices select existing destinations; none starts a sync or media write.
 nonisolated enum LibrarySidebarAction: Sendable {
-    case photos, videos, albums, collections, people, map, explore, pending, memories, sync, account, favorites, archive, trash, savedSearches
+    case photos, videos, albums, collections, people, map, explore, pending, memories, sharedLinks, tags, sync, account, favorites, archive, trash, savedSearches
     case savedSearch(NativeSearchQuery)
 
     var collection: LibraryAssetCollection? {
@@ -35,6 +35,7 @@ nonisolated struct LibrarySidebarCollectionRequest: Identifiable, Sendable {
 /// Read-only sidebar over the existing account preset store. Full conditions are
 /// decoded by the same codec as SearchPresetsPanel, including advanced filters.
 struct LibraryNavigationSidebar: View {
+    @Environment(\.sidebarPreferences) private var preferences
     let manager: LibraryManagementController
     let destination: NativeTabDestination
     let navigate: (LibrarySidebarAction, UUID) -> Void
@@ -62,8 +63,19 @@ struct LibraryNavigationSidebar: View {
                     route("Explore", symbol: "safari", action: .explore, id: "explore")
                     route("Albums", symbol: "rectangle.stack", action: .albums, id: "albums")
                     route("Collections", symbol: "square.grid.2x2", action: .collections, id: "collections")
-                    route("People", symbol: "person.2", action: .people, id: "people")
+                    if preferences?.showsPeople != false {
+                        route("People", symbol: "person.2", action: .people, id: "people")
+                    }
                     route("Map", symbol: "map", action: .map, id: "map")
+                    if preferences?.showsMemories == true {
+                        route("Memories", symbol: "sparkles.rectangle.stack", action: .memories, id: "memories")
+                    }
+                    if preferences?.showsSharedLinks == true {
+                        route("Shared Links", symbol: "link", action: .sharedLinks, id: "shared-links")
+                    }
+                    if preferences?.sidebarTags == true {
+                        route("Tags", symbol: "tag", action: .tags, id: "tags")
+                    }
                     route("Pending albums", symbol: "tray", action: .pending, id: "pending")
                     route("Favorites", symbol: "heart", action: .favorites, id: "favorites")
                     route("Archive", symbol: "archivebox", action: .archive, id: "archive")
@@ -187,7 +199,7 @@ struct SidebarLibraryCollection: View {
 struct PermanentLibrarySidebar: View {
     let manager: LibraryManagementController
     let selection: NativeTabDestination
-    let memoriesEnabled: Bool
+    @Environment(\.sidebarPreferences) private var preferences
     let navigate: (LibrarySidebarAction, UUID) -> Void
 
     var body: some View {
@@ -205,12 +217,20 @@ struct PermanentLibrarySidebar: View {
                     Divider().padding(.vertical, 7)
                     route("Albums", "rectangle.stack", .albums, .albums)
                     route("Collections", "square.grid.2x2", .collections, .library)
-                    route("People", "person.2", .people, .people)
+                    if preferences?.showsPeople != false {
+                        route("People", "person.2", .people, .people)
+                    }
                     route("Map", "map", .map, .map)
                     Divider().padding(.vertical, 7)
                     route("Favorites", "heart", .favorites)
-                    if memoriesEnabled {
+                    if preferences?.showsMemories == true {
                         route("Memories", "sparkles.rectangle.stack", .memories)
+                    }
+                    if preferences?.showsSharedLinks == true {
+                        route("Shared Links", "link", .sharedLinks)
+                    }
+                    if preferences?.sidebarTags == true {
+                        route("Tags", "tag", .tags)
                     }
                     route("Pending albums", "tray", .pending)
                     route("Archive", "archivebox", .archive)
@@ -252,5 +272,70 @@ struct PermanentLibrarySidebar: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityIdentifier("sidebar-" + icon)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var sidebarPreferences: LibraryFeaturePreferences? = nil
+}
+
+struct LibraryTagDirectory: View {
+    let showAccount: () -> Void
+    let source: ImmichTimelineRepository
+    let media: MediaLibraryController
+    let assetDetails: any AssetDetailReading
+    @Environment(\.dismiss) private var dismiss
+    @State private var tags: [NativeSearchTag]?
+    @State private var failed = false
+    @State private var filter = ""
+    @State private var retry = 0
+
+    var body: some View {
+        Group {
+            if let tags {
+                let matches = tags.filter { filter.isEmpty || $0.value.localizedCaseInsensitiveContains(filter) }
+                List(matches) { tag in
+                    NavigationLink {
+                        SearchView(source: source, media: media, assetDetails: assetDetails, showAccount: showAccount,
+                                   sidebarRequest: request(tag))
+                    } label: {
+                        Label(tag.value, systemImage: "tag")
+                    }
+                }
+                .searchable(text: $filter)
+                .overlay {
+                    if tags.isEmpty {
+                        ContentUnavailableView("No tags", systemImage: "tag")
+                    } else if matches.isEmpty {
+                        ContentUnavailableView.search(text: filter)
+                    }
+                }
+            } else if failed {
+                Button(L10n.string("Retry")) { retry += 1 }
+            } else {
+                ProgressView()
+            }
+        }
+        .navigationTitle("Tags")
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+        }
+        .task(id: retry) {
+            guard tags == nil else { return }
+            failed = false
+            do {
+                let values = try await source.searchTags()
+                try Task.checkCancellation()
+                tags = values
+            } catch {
+                if !Task.isCancelled { failed = true }
+            }
+        }
+    }
+
+    private func request(_ tag: NativeSearchTag) -> LibrarySidebarSearchRequest {
+        var query = NativeSearchQuery()
+        query.tags.setSelected(tag.id, selected: true)
+        return .init(owner: media.management.generation, query: query, showsPresets: false)
     }
 }

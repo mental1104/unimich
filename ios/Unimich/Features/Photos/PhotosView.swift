@@ -431,6 +431,7 @@ struct PhotosView: View {
     @State private var sceneReloadRequest = 0
     @State private var selection = TimelineAssetSelection()
     @State private var sidebarPresented = false
+    @State private var pendingSidebarAction: (LibrarySidebarAction, UUID)?
     @State private var showsSync = false
 
     private var isSelectingAssets: Bool {
@@ -531,11 +532,17 @@ struct PhotosView: View {
         .popover(isPresented: $sidebarPresented, arrowEdge: .top) {
             LibraryNavigationSidebar(manager: media.management, destination: tabDestination,
                                      navigate: { action, owner in
+                                         pendingSidebarAction = (action, owner)
                                          sidebarPresented = false
-                                         guard owner == media.management.generation else { return }
-                                         sidebarNavigation?(action, owner)
                                      }, close: { sidebarPresented = false },
                                      sceneControl: isSceneRoot ? AnyView(PhotosSceneControl(state: scenes, reload: reloadScenes)) : nil)
+                .onDisappear {
+                    // 等菜单退出后再呈现目标面板，避免 UIKit 丢弃同时发出的展示请求。
+                    guard let (action, owner) = pendingSidebarAction else { return }
+                    pendingSidebarAction = nil
+                    guard owner == media.management.generation, isTabContentActivated else { return }
+                    sidebarNavigation?(action, owner)
+                }
         }
     }
 

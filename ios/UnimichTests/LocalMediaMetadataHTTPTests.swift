@@ -6,6 +6,68 @@ import Testing
 /// 真实LibraryMutationClient/URLSession字节边界；只替换HTTP协议来源，不复制decoder或绕过鉴权/请求构造。
 @Suite("Local media metadata HTTP sequence")
 @MainActor struct LocalMediaMetadataHTTPTests {
+    @Test func sidebarFollowsServerPreferencesAndReadsOldCache() throws {
+        let data = Data(#"{"foldersEnabled":true,"sharedLinksEnabled":true,"memoriesEnabled":true,"peopleEnabled":true}"#.utf8)
+        var preferences = try JSONDecoder().decode(LibraryFeaturePreferences.self, from: data)
+        #expect(preferences.showsMemories && preferences.showsPeople && preferences.showsSharedLinks)
+        preferences.sidebarMemories = false
+        preferences.sidebarPeople = false
+        preferences.sidebarSharedLinks = false
+        #expect(!preferences.showsMemories && !preferences.showsPeople && !preferences.showsSharedLinks)
+        #expect(preferences.sharedLinksEnabled && preferences.memoriesEnabled && preferences.peopleEnabled)
+    }
+
+    @Test func exploreRequestsKeepSeedAnchorAndCursor() async throws {
+        let topics = Data(#"{"themes":{"semantic:lake":{"ids":["a","b"],"zh":"湖","en":"Lake","total":47}}}"#.utf8)
+        let page = Data(#"{"items":[],"total":47,"hasNext":false}"#.utf8)
+        let fixture = LocalMetadataHTTPFixture([.init(chunks: [topics]), .init(chunks: [page])])
+        defer { fixture.close() }
+        let deck = try await fixture.client.exploreTopics(seed: 42)
+        #expect(deck.themes["semantic:lake"]?.total == 47)
+        let response = try await fixture.client.explorePageData(theme: "semantic:lake", seed: 42, anchor: metadataHTTPAssetA, after: metadataHTTPAssetB)
+        #expect(response == page)
+        let requests = await fixture.script.requests
+        try #require(requests.count == 2)
+        for request in requests {
+            #expect(request.method == "POST" && request.url.path == "/prefix/api/fork/search/explore")
+            #expect(request.authorization == "Bearer synthetic-local-read")
+        }
+        let first = try JSONSerialization.jsonObject(with: #require(requests.first?.body)) as? [String: Any]
+        #expect(first?.count == 2 && first?["mode"] as? String == "topics")
+        let body = try JSONSerialization.jsonObject(with: #require(requests.last?.body)) as? [String: Any]
+        #expect(body?.count == 5 && body?["mode"] as? String == "page")
+        #expect(body?["theme"] as? String == "semantic:lake" && body?["seed"] as? Int == 42)
+        #expect(body?["anchor"] as? String == metadataHTTPAssetA && body?["after"] as? String == metadataHTTPAssetB)
+    }
+
+    @Test func exploreBatchesRotateWithoutChangingFeaturedPhotos() {
+        var themes = [String: ExploreTopics.Topic]()
+        for id in ["lake", "forest", "screenshot"] + (1 ... 14).map(String.init) {
+            themes["semantic:" + id] = .init(zh: id, en: id, ids: ["a", "b"], total: 2)
+        }
+        themes["empty"] = .init(zh: nil, en: nil, ids: [], total: 0)
+        var deck = ExploreDeck(.init(themes: themes, themesUnavailable: false))
+        #expect(deck.cards.count == 17 && deck.slides.count == 4)
+        #expect(deck.slides.first?.id == "semantic:lake")
+        #expect(!deck.slides.contains { $0.id == "semantic:screenshot" })
+        let first = Set(deck.cards.prefix(8).map(\.id))
+        deck.shuffle(expanded: false)
+        #expect(first.isDisjoint(with: deck.cards.prefix(8).map(\.id)))
+        #expect(deck.cards.allSatisfy { $0.covers.first == "b" })
+        #expect(deck.slides.allSatisfy { $0.covers.first == "a" })
+    }
+
+    @Test func explorePagesKeepOrderAndRejectLoops() throws {
+        var pages = ExplorePages()
+        let items = PreviewFixtures.assets.prefix(3).map(PreviewTimelineReader.map)
+        try pages.append([items[1], items[0]], total: 3, next: "a")
+        try pages.append([items[0]], total: 3, next: "b")
+        #expect(throws: LibraryWriteError.self) { try pages.append([items[2]], total: 3, next: "a") }
+        #expect(pages.after == "b" && pages.assets.count == 2)
+        try pages.append([items[2]], total: 3, next: nil)
+        #expect(!pages.needsPage && pages.assets.map(\.id) == [items[1].id, items[0].id, items[2].id])
+    }
+
     @Test(arguments: [false, true])
     func explorationOnlySendsSeedAndOptionalPhotoID(_ walking: Bool) async throws {
         let data = Data("""

@@ -89,7 +89,7 @@ struct AppShellView: View {
     @State private var videosContentLoading = true
 
     private enum Panel: String, Identifiable {
-        case account, search, pending, memories
+        case account, search, pending, memories, sharedLinks, tags
         var id: String {
             rawValue
         }
@@ -497,10 +497,16 @@ struct AppShellView: View {
                         ToolbarItem(placement: .confirmationAction) { Button("Done") { panel = nil } }
                     }
             }
-        case .pending, .memories:
+        case .pending, .memories, .sharedLinks, .tags:
             NavigationStack {
                 if let source = browsingRepository {
-                    if value == .pending {
+                    if value == .tags {
+                        LibraryTagDirectory(showAccount: showAccount, source: source, media: media, assetDetails: assetDetails)
+                            .id(media.management.generation)
+                    } else if value == .sharedLinks {
+                        LibrarySharedLinksView(store: libraryOpening.links, source: source, media: media,
+                                               assetDetails: assetDetails, context: rootCollectionNavigation)
+                    } else if value == .pending {
                         LibraryPendingAlbumsView(source: source, ownerID: session.userID, media: media,
                                                  assetDetails: assetDetails, context: rootCollectionNavigation)
                     } else {
@@ -520,7 +526,6 @@ struct AppShellView: View {
             HStack(spacing: 0) {
                 if wide {
                     PermanentLibrarySidebar(manager: media.management, selection: tabSelectionState.selection,
-                                            memoriesEnabled: libraryOpening.preferences?.memoriesEnabled == true,
                                             navigate: navigateSidebar)
                         .padding(.top, proxy.safeAreaInsets.top)
                         .padding(.bottom, proxy.safeAreaInsets.bottom)
@@ -530,6 +535,7 @@ struct AppShellView: View {
                 }
                 tabShell
             }
+            .environment(\.sidebarPreferences, libraryOpening.preferences)
             .onChange(of: wide, initial: true) { _, visible in tabSelectionState.updateSidebar(visible) }
         }
         .gallerySyncPresentation(isPresented: $showsSync) {
@@ -928,6 +934,8 @@ struct AppShellView: View {
         case .explore: tabSelectionState.selection = .search
         case .pending: panel = .pending
         case .memories: panel = .memories
+        case .sharedLinks: panel = .sharedLinks
+        case .tags: panel = .tags
         case .sync: showsSync.toggle()
         case .account: showAccount()
         case .albums:
@@ -1381,6 +1389,19 @@ private struct ExploreOverview: View {
 
     var body: some View {
         ScrollView {
+            ExploreTopicsView(source: source, media: media, assetDetails: assetDetails, active: active, columns: topicColumns) {
+                LazyVGrid(columns: topicColumns, spacing: 12) {
+                    topic("Mountains", icon: "mountain.2")
+                    topic("Seaside", icon: "water.waves")
+                    topic("Sunset", icon: "sunset")
+                    topic("Night views", icon: "moon.stars")
+                    topic("Food", icon: "fork.knife")
+                    topic("Pets", icon: "pawprint")
+                }
+            }
+            .id(media.management.generation)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { topicWidth = $0 }
+            .padding()
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: coverColumns), spacing: 12) {
                 ForEach([LibraryAssetCollection.recentlyAdded, .recentlyTaken]) { collection in
                     NavigationLink {
@@ -1412,20 +1433,6 @@ private struct ExploreOverview: View {
                     .buttonStyle(.plain)
                     .padding(.horizontal, 16)
             }
-            VStack(alignment: .leading, spacing: 12) {
-                ExploreStoriesView(media: media, active: active)
-                    .id(media.management.generation)
-                Text("Topics").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                LazyVGrid(columns: topicColumns, spacing: 12) {
-                    topic("Mountains", icon: "mountain.2")
-                    topic("Seaside", icon: "water.waves")
-                    topic("Sunset", icon: "sunset")
-                    topic("Night views", icon: "moon.stars")
-                    topic("Food", icon: "fork.knife")
-                    topic("Pets", icon: "pawprint")
-                }
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { topicWidth = $0 }
-            }.padding()
             if let layout = ExplorePlaceLayout(width: topicWidth, accessibility: typeSize.isAccessibilitySize) {
                 let covers = [opening.previews[.recentlyAdded]?.cover?.id, opening.previews[.recentlyTaken]?.cover?.id,
                               showsMemories ? opening.memories.covers.first?.asset.id : nil]

@@ -16,13 +16,28 @@ final class SearchAcceptanceUITests: XCTestCase {
         }
         let first = app.buttons["story-photo"].firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 8))
+        let hero = app.buttons["topic-featured"].firstMatch
+        XCTAssertTrue(hero.waitForExistence(timeout: 5))
         capture("explore-home", app: app)
+        hero.tap()
+        let tile = app.buttons["topic-photo"].firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 8))
+        capture("explore-gallery", app: app)
+        tile.tap()
+        let back = element("asset-viewer-back", in: app)
+        XCTAssertTrue(back.waitForExistence(timeout: 8))
+        back.tap()
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
         first.tap()
         XCTAssertTrue(app.navigationBars["2021-04-12"].waitForExistence(timeout: 6))
         capture("explore-walk", app: app)
         app.buttons["story-photo"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["2022-04-12"].waitForExistence(timeout: 6))
         capture("explore-next", app: app)
+        app.buttons["story-open"].firstMatch.tap()
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
     }
 
     /// 手机五项固定主导航，平板在宽窗口使用独立侧栏。账号面板关闭后保留原浏览状态。

@@ -114,7 +114,7 @@ struct LibrarySharedLinksCard: View {
     }
 }
 
-private struct LibrarySharedLinksView: View {
+struct LibrarySharedLinksView: View {
     @Namespace private var cardTransition
     let store: LibrarySharedLinksStore
     let source: ImmichTimelineRepository

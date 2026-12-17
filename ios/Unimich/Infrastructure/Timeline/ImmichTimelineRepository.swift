@@ -611,7 +611,11 @@ actor ImmichTimelineRepository: TimelineReading, VideoReading, AssetDetailReadin
         return LibraryFeaturePreferences(foldersEnabled: preferences.foldersEnabled,
                                          sharedLinksEnabled: preferences.sharedLinksEnabled,
                                          memoriesEnabled: preferences.memoriesEnabled,
-                                         peopleEnabled: preferences.peopleEnabled)
+                                         peopleEnabled: preferences.peopleEnabled,
+                                         sidebarMemories: preferences.sidebarMemories,
+                                         sidebarSharedLinks: preferences.sidebarSharedLinks,
+                                         sidebarPeople: preferences.sidebarPeople,
+                                         sidebarTags: preferences.sidebarTags)
     }
 
     func libraryFolderTree(refresh: Bool = false) async throws -> LibraryFolderTree {
@@ -1235,6 +1239,17 @@ actor ImmichTimelineRepository: TimelineReading, VideoReading, AssetDetailReadin
         case .audio: .audio
         case .other: .other
         }
+    }
+
+    func explorePage(client: LibraryMutationClient, theme: String, seed: UInt32, anchor: String?, after: String?) async throws
+        -> (items: [TimelineAssetSummary], total: Int, next: String?)
+    {
+        let (_, owner) = try requestContext()
+        guard session?.userID == client.userID, activeEndpoint == client.apiURL else { throw TimelineReadError.routeUnavailable }
+        let data = try await client.explorePageData(theme: theme, seed: seed, anchor: anchor, after: after)
+        try requireCurrent(owner)
+        let page = try ImmichClient.decodeExplorePage(data, ownerID: client.userID)
+        return (page.items.map(Self.map), page.total, page.next)
     }
 
     func browseAssets(client: LibraryMutationClient, scope: BrowseScope, filters: BrowseFilters, exclusions: Data,

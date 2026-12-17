@@ -7,13 +7,13 @@ import Foundation
     let timeline: PhotosTimelineStore
 
     /// assetID必须仍在assets当前确认批次中；缺项返回nil。之后的抽样不会改变这份值快照与查看器读取器。
-    init?(assetID: String, assets: [TimelineAssetSummary]) {
+    init?(assetID: String, assets: [TimelineAssetSummary], contentName: String = "Random photos") {
         guard let selected = assets.first(where: { $0.id == assetID }) else { return nil }
         let snapshot = NativeSearchSnapshot(assets: assets)
         timeline = PhotosTimelineStore(reader: snapshot)
         timeline.bootstrap(.init(generation: 0, summaries: [.init(id: NativeSearchSnapshot.bucket, assetCount: assets.count)],
                                  assetsByBucket: [NativeSearchSnapshot.bucket: assets], groupedCatalogs: .init(), isComplete: true))
         route = .init(selectedAsset: selected, initialAssets: assets,
-                      origin: .timeline(bucketID: NativeSearchSnapshot.bucket, contentName: "Random photos"), ordering: .sourceOrder)
+                      origin: .timeline(bucketID: NativeSearchSnapshot.bucket, contentName: contentName), ordering: .sourceOrder)
     }
 }

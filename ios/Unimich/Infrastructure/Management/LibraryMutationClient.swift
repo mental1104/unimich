@@ -2005,3 +2005,39 @@ extension LibraryMutationClient {
         return try JSONDecoder().decode(Response.self, from: data).stories
     }
 }
+
+nonisolated struct ExploreTopics: Decodable, Sendable {
+    struct Topic: Decodable, Sendable {
+        let zh: String?
+        let en: String?
+        let ids: [String]
+        let total: Int
+    }
+
+    let themes: [String: Topic]
+    let themesUnavailable: Bool?
+}
+
+extension LibraryMutationClient {
+    func exploreTopics(seed: UInt32) async throws -> ExploreTopics {
+        struct Request: Encodable {
+            let mode = "topics"
+            let seed: UInt32
+        }
+        let body = try JSONEncoder().encode(Request(seed: seed))
+        let data = try await send("POST", ["fork", "search", "explore"], body: body, expectedStatus: 200)
+        return try JSONDecoder().decode(ExploreTopics.self, from: data)
+    }
+
+    func explorePageData(theme: String, seed: UInt32, anchor: String?, after: String?) async throws -> Data {
+        struct Request: Encodable {
+            let mode = "page"
+            let theme: String
+            let seed: UInt32
+            let anchor: String?
+            let after: String?
+        }
+        let body = try JSONEncoder().encode(Request(theme: theme, seed: seed, anchor: anchor, after: after))
+        return try await send("POST", ["fork", "search", "explore"], body: body, expectedStatus: 200)
+    }
+}

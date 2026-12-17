@@ -1,12 +1,15 @@
 import SwiftUI
 
 struct ExploreStoriesView: View {
+    let source: ImmichTimelineRepository
     let media: MediaLibraryController
+    let assetDetails: any AssetDetailReading
     let active: Bool
     @State private var stories = [ExploreStory]()
     @State private var selected: ExploreStory.Photo?
     @State private var refresh = 0
     @State private var failed = false
+    @State private var loaded: Int?
     @State private var loading = false
 
     private var chinese: Bool { L10n.language.resolvedCode() == "zh-Hans" }
@@ -31,13 +34,14 @@ struct ExploreStoriesView: View {
             }
         }
         .task(id: active ? refresh : nil) {
-            guard active else { return }
+            guard active, loaded != refresh else { return }
             loading = true
             defer { loading = false }
             do {
                 let result = try await load(nil)
                 try Task.checkCancellation()
                 stories = result
+                loaded = refresh
                 failed = false
             } catch let LibraryWriteError.http(status) where [400, 404, 405, 501].contains(status) {
                 stories = []
@@ -47,7 +51,7 @@ struct ExploreStoriesView: View {
             }
         }
         .sheet(item: $selected) { initial in
-            Journey(photo: initial, media: media, load: load)
+            Journey(photo: initial, source: source, media: media, assetDetails: assetDetails, load: load)
         }
     }
 
@@ -87,7 +91,9 @@ struct ExploreStoriesView: View {
 
     private struct Journey: View {
         @State var photo: ExploreStory.Photo
+        let source: ImmichTimelineRepository
         let media: MediaLibraryController
+        let assetDetails: any AssetDetailReading
         let load: (String?) async throws -> [ExploreStory]
         @Environment(\.dismiss) private var dismiss
         @State private var history = [ExploreStory.Photo]()
@@ -121,6 +127,17 @@ struct ExploreStoriesView: View {
                 .navigationTitle(photo.day)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
+                    ToolbarItem(placement: .principal) {
+                        NavigationLink {
+                            ExploreThemeGallery(source: source, media: media, assetDetails: assetDetails, theme: "all",
+                                                title: L10n.string("Explore"), anchor: photo.id)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(photo.day).font(.headline)
+                                Image(systemName: "arrow.up.right").font(.caption)
+                            }
+                        }.accessibilityIdentifier("story-open")
+                    }
                     ToolbarItem(placement: .cancellationAction) {
                         if !history.isEmpty {
                             Button("Back", systemImage: "chevron.backward") { photo = history.removeLast() }
