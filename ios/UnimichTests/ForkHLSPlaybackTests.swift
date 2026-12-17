@@ -44,6 +44,10 @@ struct ForkHLSPlaybackTests {
         #expect(playback.mobilePlaylist(valid.replacingOccurrences(of: "1080x1920", with: "1920x1080"), master: master, high: true) != nil)
         let low = valid.replacingOccurrences(of: "3780000", with: "2227500").replacingOccurrences(of: "1080x1920", with: "720x1280").replacingOccurrences(of: "/19/", with: "/18/")
         #expect(playback.mobilePlaylist(low, master: master, high: false)?.absoluteString == root.absoluteString + "/video/stream/\(session)/18/playlist.m3u8")
+        let warm = playback.secondBatchRequest(playlist: try #require(playback.mobilePlaylist(low, master: master, high: false)))
+        #expect(warm.httpMethod == "HEAD")
+        #expect(warm.value(forHTTPHeaderField: "Authorization") == "Bearer test")
+        #expect(warm.url?.absoluteString == root.absoluteString + "/video/stream/\(session)/18/seg_8.m4s")
         #expect(playback.mobilePlaylist(valid, master: master, high: false) == nil)
         for other in ["https://other.invalid/x", "//other.invalid/x", relative + "?token=other", relative.replacingOccurrences(of: "/a/", with: "/b/"), relative.replacingOccurrences(of: "/19/", with: "/18/")] {
             #expect(playback.mobilePlaylist(header + other, master: master, high: true) == nil)

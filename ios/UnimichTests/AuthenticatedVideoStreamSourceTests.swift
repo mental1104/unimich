@@ -164,13 +164,22 @@ struct AuthenticatedVideoStreamSourceTests {
         #expect(policy.pumpDelayMilliseconds == 0 && !policy.isThrottled)
     }
 
-    @Test(arguments: ["video-fast-start", "video-tail-moov"])
-    func loadsMP4MetadataAcrossBoundedRequests(fixture: String) async throws {
+    @Test func originalRangesAreBoundedAndStopAtEOF() {
+        let size: Int64 = 2 * 1024 * 1024
+        #expect(AuthenticatedVideoStreamSource.originalRange(offset: 0, end: size * 4) == 0 ..< size)
+        #expect(AuthenticatedVideoStreamSource.originalRange(offset: size, end: size + 1) == size ..< (size + 1))
+        #expect(AuthenticatedVideoStreamSource.originalRange(offset: .max - 1, end: .max) == (Int64.max - 1) ..< Int64.max)
+        #expect(AuthenticatedVideoStreamSource.originalRange(offset: size, end: size) == nil)
+        #expect(AuthenticatedVideoStreamSource.originalRange(offset: -1, end: size) == nil)
+    }
+
+    @Test(arguments: ["video-fast-start", "video-tail-moov"], [false, true])
+    func loadsMP4MetadataAcrossBoundedRequests(fixture: String, parallel: Bool) async throws {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [VideoFixtureProtocol.self]
         let source = try AuthenticatedVideoStreamSource(
             configuration: .init(assetID: "fixture", url: #require(URL(string: "https://video-fixture.invalid/\(fixture).mp4")), authorization: "Bearer fixture"),
-            sessionConfiguration: configuration
+            parallelOriginal: parallel, sessionConfiguration: configuration
         )
         defer { source.invalidate() }
         let seconds = try await withThrowingTaskGroup(of: Double.self) { group in

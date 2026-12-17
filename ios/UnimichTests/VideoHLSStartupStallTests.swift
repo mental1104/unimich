@@ -34,3 +34,14 @@ extension VideoHLSStartupStallTests {
         #expect(!VideoPlaybackSession.canHandoff(position: 5, stable: 3, ahead: 8, rateRatio: 1.4))
     }
 }
+
+extension VideoHLSStartupStallTests {
+    @Test func handoffRequiresSynchronizedClocks() {
+        #expect(VideoPlaybackSession.clocksAligned(lag: 0.06))
+        #expect(VideoPlaybackSession.clocksAligned(lag: -0.06))
+        #expect(!VideoPlaybackSession.clocksAligned(lag: 0.07))
+        #expect(!VideoPlaybackSession.clocksAligned(lag: -0.07))
+        #expect(!VideoPlaybackSession.clocksAligned(lag: .nan))
+        #expect(!VideoPlaybackSession.clocksAligned(lag: .infinity))
+    }
+}

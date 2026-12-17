@@ -72,7 +72,7 @@ nonisolated struct ForkHLSPlayback: Sendable {
     }
 
     /// 仅测实际首片前 128 KiB 的响应体，不把服务器等待首字节的耗时算进下载速度。
-    @concurrent func selectHD(recentFast: Bool?) async -> Selection {
+    @concurrent func selectHD(recentFast: Bool?, currentHD: Bool? = nil) async -> Selection {
         if recentFast == false {
             return .automatic
         }
@@ -80,6 +80,7 @@ nonisolated struct ForkHLSPlayback: Sendable {
         let settings = URLSessionConfiguration.ephemeral
         settings.httpCookieStorage = nil
         settings.urlCache = nil
+        if currentHD != nil { settings.allowsCellularAccess = false }
         settings.timeoutIntervalForResource = 3
         let rate = LockedState(0.0)
         let delegate = MediaRedirectAuthorizationDelegate(includeFastTransfers: true) { sample in rate.withLock { $0 = sample.bitsPerSecond } }
@@ -100,6 +101,7 @@ nonisolated struct ForkHLSPlayback: Sendable {
             guard let high = mobilePlaylist(body, master: master, high: true),
                   let low = mobilePlaylist(body, master: master, high: false),
                   high.deletingLastPathComponent().deletingLastPathComponent() == low.deletingLastPathComponent().deletingLastPathComponent() else { return .automatic }
+            if let currentHD { return Selection(playlist: currentHD ? high : low, measuredFast: nil) }
             if recentFast == true {
                 return Selection(playlist: high, measuredFast: nil)
             }
@@ -113,6 +115,28 @@ nonisolated struct ForkHLSPlayback: Sendable {
             let fast = measured >= 5_200_000
             return Selection(playlist: fast ? high : low, measuredFast: fast)
         } catch { return .automatic }
+    }
+
+    /// 移动 HEVC 每批生成八片。首帧后用同一租约预热第二批，HEAD 不下载分片正文。
+    @concurrent func warmSecondBatch(high: Bool) async {
+        guard let playlist = await selectHD(recentFast: nil, currentHD: high).playlist,
+              !Task.isCancelled else { return }
+        let settings = URLSessionConfiguration.ephemeral
+        settings.httpCookieStorage = nil
+        settings.urlCache = nil
+        settings.allowsCellularAccess = false
+        settings.timeoutIntervalForResource = 8
+        let client = URLSession(configuration: settings, delegate: MediaRedirectAuthorizationDelegate(), delegateQueue: nil)
+        defer { client.invalidateAndCancel() }
+        let request = secondBatchRequest(playlist: playlist)
+        _ = try? await client.data(for: request)
+    }
+
+    func secondBatchRequest(playlist: URL) -> URLRequest {
+        var request = URLRequest(url: playlist.deletingLastPathComponent().appending(path: "seg_8.m4s"))
+        request.httpMethod = "HEAD"
+        request.setValue(stream.authorization, forHTTPHeaderField: "Authorization")
+        return request
     }
 
     /// 将同一次打开的主列表直接交给 AVFoundation；两个 Cookie 分别限制到 Fork 和官方资产路径。

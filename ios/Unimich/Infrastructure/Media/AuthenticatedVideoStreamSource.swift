@@ -145,6 +145,7 @@ final nonisolated class AuthenticatedVideoStreamSource: NSObject, @unchecked Sen
     private var loadingContexts: [ObjectIdentifier: RequestContext] = [:]
     private var nextRequestSequence = 0
     private var contentLength: Int64?
+    private let parallelOriginal: Bool
     private var bufferPolicy = VideoStreamBufferPolicy()
     private var pumpScheduled = false
     private var taskIDByLoadingRequest: [ObjectIdentifier: Int] = [:]
@@ -154,6 +155,7 @@ final nonisolated class AuthenticatedVideoStreamSource: NSObject, @unchecked Sen
 
     init(
         configuration: AuthenticatedVideoStreamConfiguration,
+        parallelOriginal: Bool = false,
         contentLengthChanged: @escaping @Sendable (Int64) -> Void = { _ in },
         sessionConfiguration: URLSessionConfiguration = .ephemeral
     ) throws {
@@ -168,6 +170,7 @@ final nonisolated class AuthenticatedVideoStreamSource: NSObject, @unchecked Sen
             throw AuthenticatedVideoStreamError.invalidRequest
         }
 
+        self.parallelOriginal = parallelOriginal
         self.configuration = configuration
         self.contentLengthChanged = contentLengthChanged
         assetID = configuration.assetID
@@ -183,7 +186,12 @@ final nonisolated class AuthenticatedVideoStreamSource: NSObject, @unchecked Sen
 
         sessionConfiguration.requestCachePolicy = .reloadIgnoringLocalCacheData
         sessionConfiguration.urlCache = nil
-        sessionConfiguration.waitsForConnectivity = true
+        sessionConfiguration.waitsForConnectivity = !parallelOriginal
+        if parallelOriginal {
+            sessionConfiguration.allowsCellularAccess = false
+            sessionConfiguration.httpCookieStorage = nil
+            sessionConfiguration.timeoutIntervalForRequest = 10
+        }
         session = URLSession(
             configuration: sessionConfiguration,
             delegate: self,
@@ -565,12 +573,83 @@ final nonisolated class AuthenticatedVideoStreamSource: NSObject, @unchecked Sen
         let delay = lock.withLock { () -> Int? in
             guard !isInvalidated, !pumpScheduled else { return nil }
             pumpScheduled = true
-            return bufferPolicy.pumpDelayMilliseconds
+            return parallelOriginal ? 0 : bufferPolicy.pumpDelayMilliseconds
         }
         guard let delay else { return }
         // Starving playback must not pay a fixed delay for every small range. Buffered
         // playback still yields for range publication and retains the ten-second gate.
         delegateQueue.asyncAfter(deadline: .now() + .milliseconds(delay)) { [weak self] in self?.pump() }
+    }
+
+    // 原片只对已确认文件长度的连续媒体读取并行发起 Range。状态仅由串行 delegateQueue 访问。
+    private final class Part {
+        let task: URLSessionDataTask
+        let range: Range<Int64>
+        var data = Data()
+
+        init(task: URLSessionDataTask, range: Range<Int64>) {
+            self.task = task
+            self.range = range
+        }
+    }
+
+    private var parts: [Part] = []
+    private var originalContext: RequestContext?
+    private var blocks: [Int64: Data] = [:]
+    private var cursor: Int64?
+    private var bufferedBytes: Int64 = 0
+    private static let block: Int64 = 2 * 1024 * 1024
+
+    // 只统计播放器当前读取位置之后连续驻留在本会话内存中的数据。按平均码率加 25% 余量估算。
+    func cachedSeconds(bitrate: Double) -> Double {
+        guard bitrate.isFinite, bitrate > 0 else { return 0 }
+        return Double(lock.withLock { bufferedBytes }) * 8 / (bitrate * 1.25)
+    }
+
+    static func originalRange(offset: Int64, end: Int64) -> Range<Int64>? {
+        guard offset >= 0, offset < end else { return nil }
+        return offset ..< (offset + min(2 * 1024 * 1024, end - offset))
+    }
+
+    private func stopOriginal(_ error: (any Error)? = nil) {
+        let context = originalContext
+        originalContext = nil
+        cursor = nil
+        lock.withLock { bufferedBytes = 0 }
+        for part in parts { part.task.cancel() }
+        parts.removeAll()
+        if let error, let context { finish(context, error: error) }
+        schedulePump()
+    }
+
+    // AVFoundation 可能取消并重发相邻请求。按文件绝对偏移复用完成的分块，按需顺序交付。
+    private func drainOriginal() {
+        guard let length = contentLength, !lock.withLock({ isInvalidated }) else { return }
+        if let context = originalContext {
+            let offset = context.nextOffset
+            let base = offset - offset % Self.block
+            if let data = blocks[base] {
+                let available = Int64(data.count) - (offset - base)
+                guard let range = context.beginChunk(maxBytes: available),
+                      context.configure(plan: .init(contentLength: length, responseRange: range,
+                                                    expectedByteCount: Int64(range.count)), applyResponse: { _ in }) else {
+                    stopOriginal(AuthenticatedVideoStreamError.invalidRange)
+                    return
+                }
+                let start = Int(offset - base)
+                let result = context.respond(with: data.subdata(in: start ..< (start + range.count)))
+                lock.withLock { deliveredByteCount += result.deliveredByteCount }
+                cursor = range.upperBound
+                originalContext = nil
+                if result.isComplete { finish(context) }
+            }
+        }
+        if let cursor {
+            var end = cursor - cursor % Self.block
+            while let data = blocks[end] { end += Int64(data.count) }
+            lock.withLock { bufferedBytes = max(0, end - cursor) }
+        }
+        schedulePump()
     }
 
     private func pump() {
@@ -589,6 +668,17 @@ final nonisolated class AuthenticatedVideoStreamSource: NSObject, @unchecked Sen
                 // Small finite probes and EOF metadata remain serviceable while media is paced.
                 let metadata = isMetadata(context)
                 guard metadata || !bufferPolicy.isThrottled else { continue }
+                if parallelOriginal, !metadata, let contentLength, context.nextOffset < contentLength,
+                   context.loadingRequest.contentInformationRequest == nil {
+                    originalContext = context
+                    if cursor != context.nextOffset { bufferedBytes = 0 }
+                    cursor = context.nextOffset
+                    fillOriginal(context.nextOffset)
+                    if blocks[context.nextOffset - context.nextOffset % Self.block] != nil {
+                        delegateQueue.async { [weak self] in self?.drainOriginal() }
+                    }
+                    return nil
+                }
                 let count = metadata ? Int64(262_144) : bufferPolicy.chunkBytes(contentLength: contentLength)
                 guard let range = context.beginChunk(maxBytes: count) else { continue }
                 let task = session.dataTask(with: Self.request(configuration: configuration, range: range))
@@ -597,12 +687,38 @@ final nonisolated class AuthenticatedVideoStreamSource: NSObject, @unchecked Sen
                 startedRequestCount += 1
                 return task
             }
+            if parallelOriginal, !bufferPolicy.isThrottled, let cursor { fillOriginal(cursor) }
             return nil
         }
         task?.resume()
     }
 
+    // 在串行队列和 source lock 下调度。最多 4 个下载、64 个前向块，另留两块处理回读。
+    private func fillOriginal(_ offset: Int64) {
+        guard let contentLength else { return }
+        let base = offset - offset % Self.block
+        let end = base + min(contentLength - base, 64 * Self.block)
+        let retained = max(0, base - 2 * Self.block) ..< end
+        blocks = blocks.filter { retained.contains($0.key) }
+        parts.removeAll { part in
+            guard !retained.contains(part.range.lowerBound) else { return false }
+            part.task.cancel()
+            return true
+        }
+        var next = base
+        while parts.count < 4, let range = Self.originalRange(offset: next, end: end) {
+            next = range.upperBound
+            guard blocks[range.lowerBound] == nil, !parts.contains(where: { $0.range == range }) else { continue }
+            let task = session.dataTask(with: Self.request(configuration: configuration, range: range))
+            parts.append(Part(task: task, range: range))
+            startedRequestCount += 1
+            task.resume()
+        }
+    }
+
     private func cancel(_ loadingRequest: AVAssetResourceLoadingRequest) {
+        if originalContext?.loadingRequest === loadingRequest { originalContext = nil }
+
         let result = lock.withLock {
             let key = ObjectIdentifier(loadingRequest)
             let context = loadingContexts.removeValue(forKey: key)
@@ -768,6 +884,17 @@ extension AuthenticatedVideoStreamSource: URLSessionDataDelegate, URLSessionTask
         didReceive response: URLResponse,
         completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void
     ) {
+        if let part = parts.first(where: { $0.task === dataTask }) {
+            guard let response = response as? HTTPURLResponse, response.statusCode == 206,
+                  let parsed = Self.parsedContentRange(response: response),
+                  parsed.range == part.range, parsed.totalLength == contentLength else {
+                completionHandler(.cancel)
+                stopOriginal(AuthenticatedVideoStreamError.invalidRange)
+                return
+            }
+            completionHandler(.allow)
+            return
+        }
         guard let context = context(for: dataTask.taskIdentifier),
               let response = response as? HTTPURLResponse
         else {
@@ -827,6 +954,14 @@ extension AuthenticatedVideoStreamSource: URLSessionDataDelegate, URLSessionTask
         dataTask: URLSessionDataTask,
         didReceive data: Data
     ) {
+        if let part = parts.first(where: { $0.task === dataTask }) {
+            guard data.count <= part.range.count - part.data.count else {
+                stopOriginal(AuthenticatedVideoStreamError.invalidResponse)
+                return
+            }
+            part.data.append(data)
+            return
+        }
         guard let context = context(for: dataTask.taskIdentifier), context.sendsData else {
             return
         }
@@ -851,6 +986,16 @@ extension AuthenticatedVideoStreamSource: URLSessionDataDelegate, URLSessionTask
         task: URLSessionTask,
         didCompleteWithError error: (any Error)?
     ) {
+        if let part = parts.first(where: { $0.task === task }) {
+            guard error == nil, part.data.count == part.range.count else {
+                stopOriginal(error ?? AuthenticatedVideoStreamError.invalidResponse)
+                return
+            }
+            parts.removeAll { $0 === part }
+            blocks[part.range.lowerBound] = part.data
+            drainOriginal()
+            return
+        }
         guard let context = removeContext(for: task.taskIdentifier) else { return }
         if let error {
             let normalized = (error as NSError).code == NSURLErrorCancelled

@@ -184,6 +184,7 @@ final class VideoPlaybackSession {
     private var longEdge = 0
     private var handoffTask: Task<Void, Never>?
     private var handedOff = false
+    private var handoffWatch: Task<Void, Never>?
     private var originalBitrate: Double?
     #if DEBUG
         private(set) var networkSelectionAtOpen: [String: Any] = [:]
@@ -301,6 +302,7 @@ final class VideoPlaybackSession {
         let preparationGeneration = generation
         var stageOriginal = false
         resetItem(preservingRecoveryTask: preservingRecoveryTask)
+        player.automaticallyWaitsToMinimizeStalling = true
         preparationMedia = media
         preparationScope = media.scope
         preparationAccountGeneration = media.management.generation
@@ -379,7 +381,9 @@ final class VideoPlaybackSession {
                 let hls: AVURLAsset?
                 if let reusable {
                     let revision = media.videoNetworkRevision
-                    let choice = !stageOriginal && mobileHD && autoplay && !attemptedAdaptiveRecovery ? await reusable.selectHD(recentFast: media.recentHLSRate()) : .automatic
+                    let choice = mobileHD && autoplay && !attemptedAdaptiveRecovery
+                        ? await reusable.selectHD(recentFast: stageOriginal ? nil : media.recentHLSRate(), currentHD: stageOriginal ? false : nil)
+                        : .automatic
                     try Task.checkCancellation()
                     guard accepts(generation: preparationGeneration), media.scope == preparationScope,
                           media.management.generation == preparationAccountGeneration,
@@ -388,7 +392,7 @@ final class VideoPlaybackSession {
                     if revision == media.videoNetworkRevision, let fast = choice.measuredFast {
                         media.rememberHLSRate(fast: fast)
                     }
-                    usingHighPlaylist = selected != nil && choice.measuredFast != false
+                    usingHighPlaylist = !stageOriginal && selected != nil && choice.measuredFast != false
                     hls = try reusable.asset(mobileHD: mobileHD, selected: selected)
                 } else {
                     hls = originalTransport ? nil : try await AuthenticatedVideoStreamSource.nativeHLSAssetIfNeeded(configuration: configuration)
@@ -1000,6 +1004,8 @@ final class VideoPlaybackSession {
             phase = .playing
             activateAudioForObservedPlayback(generation: generation)
         case .paused:
+            // 新的 AVKit 宿主绑定期间可能短暂暂停，用户显式暂停会先清除 intendedPlayback。
+            if handedOff, intendedPlayback, !displayedVideoFrame || playerItem?.isPlaybackBufferEmpty == true { return }
             guard playerItem?.status == .readyToPlay,
                   phase != .preparing,
                   phase != .suspended,
@@ -1117,6 +1123,7 @@ final class VideoPlaybackSession {
         // 稳定起播后撤销初始低码率上限，继续由 AVFoundation 根据实际吞吐升降档。
         let measuredVideoThroughput = playerItem.accessLog()?.events.last?.observedBitrate ?? 0
         if handedOff, intendedPlayback, !phase.isSeeking, displayedVideoFrame,
+           (streamSource?.cachedSeconds(bitrate: originalBitrate ?? 0) ?? 0) < 1,
            playerItem.duration.seconds - position > 2,
            Self.bufferedSecondsAhead(timeRanges: playerItem.loadedTimeRanges, currentSeconds: position) < 1,
            let media = preparationMedia, switchToAdaptive(using: media)
@@ -1248,6 +1255,9 @@ final class VideoPlaybackSession {
     /// 来自当前播放器控制器的解码显示状态；成功后撤销有界首帧检测，不以播放时钟冒充画面。
     func noteDisplayReady(_ ready: Bool, item: AVPlayerItem?) {
         guard item === playerItem, ready, !isClosed, !phase.isFailed else { return }
+        if handedOff, !displayedVideoFrame, intendedPlayback, player.timeControlStatus == .paused {
+            player.play()
+        }
         displayedVideoFrame = true
         #if DEBUG
             VideoCohortAcceptance.current?.ready(true, session: self, item: item)
@@ -1268,22 +1278,31 @@ final class VideoPlaybackSession {
         position >= 5 && stable >= 3 && ahead >= 8 && rateRatio >= 1.5 && rateRatio.isFinite
     }
 
+    nonisolated static func clocksAligned(lag: Double) -> Bool {
+        lag.isFinite && abs(lag) <= 0.06
+    }
+
     /// 后台播放器静音预播以驱动连续加载，暂停时 AVPlayer 可能只读取少量数据。用实际载入的连续媒体时长估算最低下载速度，
     /// 避免把 HLS 小分片的峰值速度当成原片可持续吞吐。
     private func stageOriginalPlayback(using media: MediaLibraryController, owner: Int) {
         let network = media.videoNetworkRevision
         handoffTask = Task { @MainActor [weak self, weak media] in
+            var source: AuthenticatedVideoStreamSource?
+            var warmup: Task<Void, Never>?
             let staging = AVPlayer()
             staging.isMuted = true
             staging.allowsExternalPlayback = false
             defer {
+                warmup?.cancel()
                 if self?.player !== staging {
+                    source?.invalidate()
                     staging.pause()
                     staging.replaceCurrentItem(with: nil)
                 }
             }
             var started: TimeInterval?
             var anchor = 0.0
+            var syncDeadline: TimeInterval?
             for _ in 0 ..< 250 {
                 do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
                 guard let self, let media, accepts(generation: owner), intendedPlayback,
@@ -1292,21 +1311,27 @@ final class VideoPlaybackSession {
                       let revision, media.localMediaMatches.permitsRemoteVideo(assetID: assetID, revision: revision),
                       let current = playerItem, selectedNativeHLS else { return }
                 let position = player.currentTime().seconds
-                guard displayedVideoFrame, position >= 2, player.rate == 1 else {
+                let size = current.presentationSize
+                if warmup == nil, displayedVideoFrame, position < 5, current.duration.seconds > 9,
+                   min(size.width, size.height) > 0, let playback = forkPlayback {
+                    warmup = Task { await playback.warmSecondBatch(high: min(size.width, size.height) >= 1000) }
+                }
+                guard displayedVideoFrame, position >= 2, abs(player.rate - 1) < 0.05 else {
                     if started != nil { return }
                     continue
                 }
                 guard current.duration.seconds - position > 9,
-                      Self.bufferedSecondsAhead(timeRanges: current.loadedTimeRanges, currentSeconds: position) >= (started == nil ? 8 : 4) else {
+                      Self.bufferedSecondsAhead(timeRanges: current.loadedTimeRanges, currentSeconds: position) >= (started == nil ? 3 : 1.5) else {
                     if started != nil { return }
                     continue
                 }
                 let now = ProcessInfo.processInfo.systemUptime
                 guard let started, let item = staging.currentItem else {
                     guard let config = try? media.videoStreamConfiguration(assetID: assetID, original: true),
-                          let asset = try? AuthenticatedVideoStreamSource.nativeOriginalAsset(configuration: config, allowsCellular: false)
+                          let original = try? AuthenticatedVideoStreamSource(configuration: config, parallelOriginal: true)
                     else { return }
-                    let item = AVPlayerItem(asset: asset)
+                    source = original
+                    let item = AVPlayerItem(asset: original.asset)
                     item.preferredForwardBufferDuration = 16
                     staging.replaceCurrentItem(with: item)
                     staging.seek(to: player.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: { _ in })
@@ -1316,11 +1341,27 @@ final class VideoPlaybackSession {
                     continue
                 }
                 guard now - started <= 12, item.status != .failed, abs(position - anchor - (now - started)) < 0.5 else { return }
-                let ahead = Self.bufferedSecondsAhead(timeRanges: item.loadedTimeRanges, currentSeconds: position)
+                let loaded = Self.bufferedSecondsAhead(timeRanges: item.loadedTimeRanges, currentSeconds: position)
+                let lag = position - staging.currentTime().seconds
+                guard lag.isFinite, staging.timeControlStatus == .playing else { continue }
+                let cached = source?.cachedSeconds(bitrate: originalBitrate ?? 0) ?? 0
+                let ahead = max(loaded, cached - abs(lag))
                 let ratio = (ahead + position - anchor) / (now - started)
                 guard item.status == .readyToPlay, abs(item.duration.seconds - current.duration.seconds) < 1,
                       Self.canHandoff(position: position, stable: now - started, ahead: ahead, rateRatio: ratio) else { continue }
+                // 仍由 HLS 显示画面。用系统时钟在未来的同一刻对齐原片，预留解码时间。
+                if !Self.clocksAligned(lag: lag), syncDeadline == nil {
+                    let lead = CMTime(seconds: 0.8, preferredTimescale: 600)
+                    staging.automaticallyWaitsToMinimizeStalling = false
+                    staging.setRate(1, time: player.currentTime() + lead,
+                                    atHostTime: CMClockGetTime(CMClockGetHostTimeClock()) + lead)
+                    syncDeadline = now + 1
+                    continue
+                }
+                guard now >= (syncDeadline ?? 0), Self.clocksAligned(lag: lag),
+                      !item.isPlaybackBufferEmpty else { continue }
                 installBufferedOriginal(staging, position: position)
+                streamSource = source
                 return
             }
         }
@@ -1329,7 +1370,6 @@ final class VideoPlaybackSession {
     /// AVPlayerItem 绑定后不能跨播放器复用。整体接管已缓冲的播放器，先停旧声轨再解除静音。
     private func installBufferedOriginal(_ staging: AVPlayer, position: Double) {
         guard let item = staging.currentItem else { return }
-        staging.pause()
         generation += 1
         let owner = generation
         handoffTask = nil
@@ -1338,6 +1378,7 @@ final class VideoPlaybackSession {
         savedPosition = position
         usingOriginalTransport = true
         handedOff = true
+        staging.automaticallyWaitsToMinimizeStalling = false
         staging.isMuted = player.isMuted
         staging.volume = player.volume
         staging.allowsExternalPlayback = player.allowsExternalPlayback
@@ -1354,8 +1395,28 @@ final class VideoPlaybackSession {
             playbackDiagnostics?.mark("bufferedOriginalInstalled")
             LiveDeviceAcceptanceProbe.current?.videoTransportSelected("bufferedOriginal")
         #endif
-        player.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-        player.play()
+        if player.timeControlStatus != .playing { player.play() }
+        handoffWatch = Task { @MainActor [weak self] in
+            var last = position
+            var stalled = 0
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+                guard let self, accepts(generation: owner), handedOff, !attemptedAdaptiveRecovery,
+                      !phase.isFailed, let media = preparationMedia else { return }
+                let now = player.currentTime().seconds
+                defer { last = now }
+                guard intendedPlayback, !phase.isSeeking, phase != .suspended, !isPictureInPictureEngaged,
+                      item.duration.seconds - now > 2, abs(now - last) < 0.04 else {
+                    stalled = 0
+                    continue
+                }
+                stalled += 1
+                if stalled >= 4 {
+                    _ = switchToAdaptive(using: media)
+                    return
+                }
+            }
+        }
     }
 
     /// 原片或高清分支只回退一次。新播放 ID 避免异步释放旧租约时误删恢复会话。
@@ -1466,6 +1527,8 @@ final class VideoPlaybackSession {
         handoffTask?.cancel()
         handoffTask = nil
         handedOff = false
+        handoffWatch?.cancel()
+        handoffWatch = nil
         panoramaTask?.cancel(); panoramaTask = nil
         panoramaSource?.invalidate(); panoramaSource = nil
         panoramaVideoOutput = nil
