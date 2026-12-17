@@ -455,7 +455,7 @@ private struct StudioSession: View {
     }
 }
 
-private struct StudioComposition<ImageContent: View>: View {
+struct StudioComposition<ImageContent: View>: View {
     let frame: StudioFrame?
     let detail: AssetDetail?
     let image: ImageContent

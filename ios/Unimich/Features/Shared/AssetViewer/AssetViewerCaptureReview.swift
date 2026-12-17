@@ -84,17 +84,22 @@ struct AssetViewerCaptureReview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                HStack(spacing: 2) {
-                    tab(.parameters, "Shooting")
-                    if hasFocus {
-                        tab(.focus, isSubject ? "Subject area" : "Focus")
+                if hasFocus || detail.reviewHistogram != nil {
+                    HStack(spacing: 2) {
+                        tab(.parameters, "Shooting")
+                        if hasFocus {
+                            tab(.focus, isSubject ? "Subject area" : "Focus")
+                        }
+                        if detail.reviewHistogram != nil {
+                            tab(.histogram, "Histogram")
+                        }
                     }
-                    if detail.reviewHistogram != nil {
-                        tab(.histogram, "Histogram")
-                    }
+                    .padding(3)
+                    .background(Color.primary.opacity(0.055), in: .capsule)
+                } else {
+                    equipment
+                    Spacer(minLength: 0)
                 }
-                .padding(3)
-                .background(Color.primary.opacity(0.055), in: .capsule)
 
                 if hasParameters || session.reference != nil {
                     pin
@@ -156,23 +161,34 @@ struct AssetViewerCaptureReview: View {
         .accessibilityIdentifier("asset-review-pin")
     }
 
+    @ViewBuilder private var equipment: some View {
+        if camera != nil || lens != nil {
+            HStack(spacing: 10) {
+                Image(systemName: "camera.fill")
+                    .foregroundStyle(.secondary)
+                    .frame(width: 36, height: 36)
+                    .background(Color(uiColor: .systemBackground), in: .circle)
+                VStack(alignment: .leading, spacing: 3) {
+                    if let camera {
+                        Text(camera).font(.subheadline.bold())
+                            .accessibilityIdentifier("asset-viewer-camera")
+                    }
+                    if let lens {
+                        Text(lens).font(.caption).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("asset-viewer-lens")
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
     private var parameters: some View {
         let current = facts(for: detail)
         let comparing: [String: String]? = session.reference.flatMap { $0.id == detail.id ? nil : facts(for: $0) }
         let extras = extraFacts
         return VStack(spacing: 10) {
-            VStack(spacing: 3) {
-                Text(camera ?? detail.originalFileName)
-                    .font(.subheadline.weight(.semibold))
-                    .accessibilityIdentifier("asset-viewer-camera")
-                if let lens {
-                    Text(lens)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("asset-viewer-lens")
-                }
-            }
-            .multilineTextAlignment(.center)
+            if hasFocus || detail.reviewHistogram != nil { equipment }
 
             if let reference = session.reference {
                 Label {
@@ -245,7 +261,7 @@ struct AssetViewerCaptureReview: View {
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                         Text(current[title] ?? "—")
-                            .font(.footnote.weight(.medium))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(changed ? Color.accentColor : .primary)
                         if let comparing {
                             Text(changed ? comparing[title] ?? "—" : L10n.string("Same value"))

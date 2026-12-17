@@ -2,6 +2,42 @@ import XCTest
 
 /// 在独立DEBUG宿主验证真实搜索视图；全部账号、结果和像素为本地合成资料。
 final class SearchAcceptanceUITests: XCTestCase {
+    @MainActor func testPhotoDetails() {
+        let app = launch()
+        submit("synthetic", in: app)
+        let first = app.buttons["search-result-search-alpha-1"]
+        XCTAssertTrue(first.waitForExistence(timeout: 12))
+        first.tap()
+        XCTAssertTrue(element("asset-viewer-rendered-pixels-search-alpha-1", in: app).waitForExistence(timeout: 10))
+        let info = element("asset-viewer-info", in: app)
+        XCTAssertTrue(info.waitForExistence(timeout: 10))
+        capture("live-viewer", app: app)
+        info.tap()
+        capture("live-tap", app: app)
+        let camera = element("asset-viewer-camera", in: app)
+        XCTAssertTrue(camera.waitForExistence(timeout: 10))
+        XCTAssertEqual(camera.label, "NIKON Z 8")
+        capture("live-summary", app: app)
+        let expand = element("photo-info-expand", in: app)
+        if expand.exists { expand.tap() }
+        capture("live-expanded", app: app)
+        XCTAssertFalse(app.buttons["photo-info-advice"].exists)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            XCTAssertTrue(element("asset-viewer-landscape-split", in: app).waitForExistence(timeout: 8))
+            let close = element("photo-info-close", in: app)
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: close)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 8), .completed)
+            XCTAssertGreaterThan(app.frame.width, app.frame.height)
+            XCTAssertTrue(app.frame.contains(close.frame))
+            capture("live-side", app: app)
+        }
+        element("photo-info-close", in: app).tap()
+        XCTAssertTrue(camera.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element("asset-viewer-page-search-alpha-1", in: app).exists)
+        XCUIDevice.shared.orientation = .portrait
+    }
+
     @MainActor func testStudio() {
         continueAfterFailure = false
         let app = XCUIApplication()

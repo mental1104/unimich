@@ -1,3 +1,9 @@
+2026-12-17 | 原生照片详情布局、操作与工作室入口
+- 来源 dev 9e0637a10，沿用 Immich v3.4.2、Remmich 86410ce84，本轮未同步上游。AssetViewerView 与 AssetViewerInfoView 共用两档竖屏高度及横屏限宽，翻页、参数与直方图切换不因内容测量改变看图区域。增加收起与展开按钮，时间、格式和城市置顶；AssetViewerCaptureReview 整合相机、镜头和曝光参数，保留参考照片、对焦、直方图、文件来源、原片加载和地图操作。
+- 原生查看器在当前账号服务器照片上直接打开 StudioView 的构图参考线或 AdviceView 的项目和版本，保留详情上下文。设备独有照片与视频不展示服务器摄影入口，不在移动端生成 CLIP 向量。沿用 Fork 鉴权和既有读写接口，无 Web、服务端、数据库、OpenAPI 或 SDK 变更。
+- Unimich 0.7.1 (5)，Xcode 27.2，AssetViewerPresentationTests、AssetCaptureTests、AssetViewerSessionTests、AssetViewerOpeningDragTests 和 UnimichTests 的相关用例共 34 项通过。iPhone 17e、iPad Pro 13 英寸 M5 模拟器以 SearchUITestHost 合成数据从搜索打开、核对设备和曝光、展开与关闭。iPhone 18 Pro 模拟器用已登录账号从探索只读打开真实照片，顶部日期打开详情，切换高度、查看三分构图与检测点，进入分析关闭的编辑建议，关闭后返回同一照片。未上传或写入图库。
+- iPad 横屏检查侧栏关闭按钮可见可用。独立工作区 arm64 Debug 签名包源码摘要 7841cf3bbbc3，验签通过，签名来源补丁与本次暂存 Swift 一致。内置盘保留 145 MiB 安装包和验证证据，清理约 2.3 GiB 临时签名目录及两份约 145 MiB 旧包。iPhone 15 Pro、iPad Pro 11 英寸第四代安装前检查均返回 CoreDevice 4016，未更新真机。未实测视频、Live Photo、地图触摸、极大字体和官方客户端。若发生手势或画面定位异常，回退本次提交后原位重装旧版，不需迁移数据。
+
 2026-12-17 | 原生摄影专题、人工修正与编辑建议
 - 来源 dev d160ac227，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。StudioView 增加摄影专题与编辑建议，单张复盘也可进入建议。PhotographyTopics、PhotographyModels 使用服务端人像、雪山、主体、光影和场景筛选，展示人像参考线、检测点与分区亮度。允许确认专题归属、修改或清除手动点、选择主体类型。已编辑或无尺寸照片不开放坐标标注。
 - AdviceView 浏览项目和版本，比较原片、预览及标注，展示报告和三种软件的步骤。生成与重新分析须明确确认，按版本读取状态，失败不自动重提。LibraryMutationClient 复用 Fork framing、subjects 和 photo-edit-advice 认证接口，检查所属照片与版本，冲突提示重读。保留工作室本机进度；无本地 CLIP 或推理，未改服务端、Web、数据库、官方 API、OpenAPI 或 SDK。

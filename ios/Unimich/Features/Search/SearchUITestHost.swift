@@ -223,9 +223,9 @@
         func assetDetail(id: String) async throws -> AssetDetail {
             .init(id: id, capturedAt: Date(timeIntervalSince1970: 1_700_000_000),
                   originalFileName: "\(id).jpg", originalMimeType: "image/jpeg", width: 600, height: 400,
-                  description: "Synthetic search acceptance image", cameraMake: nil, cameraModel: nil,
-                  lensModel: nil, fileSizeBytes: 1024, iso: nil, focalLength: nil, aperture: nil,
-                  exposureTime: nil, latitude: nil, longitude: nil, city: nil, state: nil, country: nil)
+                  description: "Synthetic search acceptance image", cameraMake: "Nikon", cameraModel: "NIKON Z 8",
+                  lensModel: "NIKKOR Z 24–70mm f/2.8 S", fileSizeBytes: 1024, iso: 200, focalLength: 50, aperture: 2.8,
+                  exposureTime: "1/500", latitude: nil, longitude: nil, city: "Shanghai", state: nil, country: nil)
         }
     }
 #endif

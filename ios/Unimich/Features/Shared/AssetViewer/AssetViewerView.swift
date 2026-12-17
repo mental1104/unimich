@@ -94,7 +94,7 @@ struct AssetViewerView: View {
     @State private var fullResolutionLoadErrors: [String: String] = [:]
     @State private var livePhotoMotionByteCounts: [String: Int] = [:]
     @State private var neighborLoadTask: Task<Void, Never>?
-    @State private var infoContentHeightsByAssetID: [String: CGFloat] = [:]
+    @State private var expandedInfo = false
     @State private var infoDragTranslation: CGFloat = 0
     @State private var viewerPreviewTargetPixels: MediaPixelSize?
     @State private var pagerPosition: String?
@@ -1067,17 +1067,11 @@ struct AssetViewerView: View {
             infoDragTranslation: infoDragTranslation
         )
         let mapScope = locations?.namespace
-        let targetInfoWidth = viewerRect.width / 2
+        let targetInfoWidth = AssetInfoLayout.width(viewerRect.width)
         let infoWidth = targetInfoWidth * infoProgress
-        let maxInfoHeight = max(0, viewerRect.height - 220 - infoGap)
-        let selectedInfoContentHeight = infoContentHeight(for: session.selectedAssetID)
-        let targetInfoHeight = min(maxInfoHeight, selectedInfoContentHeight)
+        let targetInfoHeight = AssetInfoLayout.height(viewerRect.height, gap: infoGap, expanded: expandedInfo)
         let infoHeight = targetInfoHeight * infoProgress
-        // Keep the original metadata position, but let its scroll content extend
-        // behind the floating bottom controls so the appended map can peek out.
-        let mapUnderlap = selectedPlaceCoordinate != nil ? max(0, pageSize.height - viewerRect.maxY) : 0
-        let portraitInfoViewportHeight = targetInfoHeight + mapUnderlap
-        let portraitInfoVisibleHeight = infoHeight + mapUnderlap * infoProgress
+        // 地图和参数都在工具栏上方滚动，避免控件挡住文字或截获地图触摸。
         let gap = infoGap * infoProgress
         let portraitMediaHeight = max(220, viewerRect.height - infoHeight - gap)
         let mediaRect = isLandscape
@@ -1116,8 +1110,11 @@ struct AssetViewerView: View {
                         renderedImageMetadata: renderedImageMetadataForInfo(for: asset),
                         videoPlaybackMetadata: videoPlaybackMetadata(for: asset),
                         fullResolutionState: fullResolutionState(for: asset),
-                        anchorsContentToBottom: true,
-                        contentHeightChanged: { updateInfoContentHeight($0, for: asset.id) },
+                        media: media,
+                        asset: asset,
+                        expanded: $expandedInfo,
+                        canExpand: !isLandscape && viewerRect.height > 540,
+                        hideInfo: { setInfoVisible(false) },
                         retry: { retryDetail(for: asset.id) },
                         loadFullResolution: { requestFullResolution(for: asset.id) },
                         storagePresence: AnyView(AssetStoragePresenceView(media: media, asset: asset)),
@@ -1160,16 +1157,18 @@ struct AssetViewerView: View {
                         renderedImageMetadata: renderedImageMetadataForInfo(for: asset),
                         videoPlaybackMetadata: videoPlaybackMetadata(for: asset),
                         fullResolutionState: fullResolutionState(for: asset),
-                        anchorsContentToBottom: false,
-                        contentHeightChanged: { updateInfoContentHeight($0, for: asset.id) },
+                        media: media,
+                        asset: asset,
+                        expanded: $expandedInfo,
+                        canExpand: !isLandscape && viewerRect.height > 540,
+                        hideInfo: { setInfoVisible(false) },
                         retry: { retryDetail(for: asset.id) },
                         loadFullResolution: { requestFullResolution(for: asset.id) },
                         storagePresence: AnyView(AssetStoragePresenceView(media: media, asset: asset)),
                         mediaReadOrigin: readOrigin(for: asset),
                         place: asset.id == session.selectedAssetID ? currentPlace : nil,
                         showsMap: showsInfo && !openingIsActive,
-                        bottomContentInset: mapUnderlap,
-                        mapViewportSize: CGSize(width: viewerRect.width, height: portraitInfoVisibleHeight),
+                        mapViewportSize: CGSize(width: viewerRect.width, height: infoHeight),
                         mapIsSelected: asset.id == session.selectedAssetID,
                         mapInteractionEnabled: asset.id == session.selectedAssetID && pagerPhase == .idle && infoProgress >= 0.99 && !isDismissing,
                         mapInteractionRegionChanged: { frame in
@@ -1184,13 +1183,13 @@ struct AssetViewerView: View {
                         }
                     )
                     .environment(\.isScrollEnabled, true)
-                    .frame(height: portraitInfoViewportHeight)
+                    .frame(height: targetInfoHeight)
                 }
-                .frame(width: viewerRect.width, height: portraitInfoVisibleHeight, alignment: .top)
+                .frame(width: viewerRect.width, height: infoHeight, alignment: .top)
                 .clipped()
                 .position(
                     x: viewerRect.midX,
-                    y: mediaRect.maxY + gap + portraitInfoVisibleHeight / 2
+                    y: mediaRect.maxY + gap + infoHeight / 2
                 )
                 .opacity(showsMediaBackground ? 1 : 0)
                 .allowsHitTesting(
@@ -1452,13 +1451,11 @@ struct AssetViewerView: View {
             return CGRect(
                 x: viewerRect.minX,
                 y: viewerRect.minY,
-                width: viewerRect.width - viewerRect.width / 2 * infoProgress,
+                width: viewerRect.width - AssetInfoLayout.width(viewerRect.width) * infoProgress,
                 height: viewerRect.height
             )
         }
-        let maxInfoHeight = max(0, viewerRect.height - 220 - infoGap)
-        let infoHeight = min(maxInfoHeight, infoContentHeight(for: session.selectedAssetID))
-            * infoProgress
+        let infoHeight = AssetInfoLayout.height(viewerRect.height, gap: infoGap, expanded: expandedInfo) * infoProgress
         let gap = infoGap * infoProgress
         return CGRect(
             x: viewerRect.minX,
@@ -1564,12 +1561,28 @@ struct AssetViewerView: View {
                     }
 
                     let contextWidth = min(240, max(120, geometry.size.width - 200))
-                    AssetViewerContextHeader(
-                        presentation: selectedAssetContextPresentation,
-                        height: controlVisualSize
-                    )
-                    .equatable()
-                    .frame(width: contextWidth)
+                    Button { setInfoVisible(!showsInfo) } label: {
+                        Group {
+                            if showsInfo, let detail = selectedAssetDetail {
+                                Text(detail.originalFileName)
+                                    .font(.subheadline.weight(.medium))
+                                    .lineLimit(1).truncationMode(.middle)
+                                    .padding(.horizontal, 14)
+                                    .frame(height: controlVisualSize)
+                                    .adaptiveGlassEffect(.regular, in: Capsule())
+                            } else {
+                                AssetViewerContextHeader(
+                                    presentation: selectedAssetContextPresentation,
+                                    height: controlVisualSize
+                                )
+                                .equatable()
+                            }
+                        }
+                        .frame(width: contextWidth)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(L10n.string(showsInfo ? "Hide Info" : "Show Info"))
                     .accessibilityIdentifier("asset-viewer-context")
                 }
             }
@@ -1987,6 +2000,7 @@ struct AssetViewerView: View {
                     } label: {
                         Image(systemName: showsInfo ? "info.circle.fill" : "info.circle")
                             .frame(width: controlHitSize, height: controlHitSize)
+                            .contentShape(.rect)
                     }
                     .accessibilityLabel(L10n.string(showsInfo ? "Hide Info" : "Show Info"))
                     .accessibilityValue(showsInfo ? "Shown" : "Hidden")
@@ -3112,18 +3126,6 @@ struct AssetViewerView: View {
         #endif
     }
 
-    private func updateInfoContentHeight(_ height: CGFloat, for assetID: String) {
-        let measuredHeight = ceil(height)
-        guard measuredHeight > 0,
-              abs(measuredHeight - (infoContentHeightsByAssetID[assetID] ?? 0)) >= 1
-        else { return }
-        infoContentHeightsByAssetID[assetID] = measuredHeight
-    }
-
-    private func infoContentHeight(for assetID: String) -> CGFloat {
-        infoContentHeightsByAssetID[assetID] ?? 220
-    }
-
     private func toggleChrome() {
         guard !showsInfo else { return }
         withAnimation(chromeAnimation) {
@@ -3398,6 +3400,7 @@ struct AssetViewerView: View {
             chromeVisible = visible || !videoFirstFrameReady
             infoDragTranslation = 0
             showsInfo = visible
+            if !visible { expandedInfo = false }
         }
     }
 
@@ -3406,6 +3409,7 @@ struct AssetViewerView: View {
             chromeVisible = visible || !videoFirstFrameReady
             infoDragTranslation = 0
             showsInfo = visible
+            if !visible { expandedInfo = false }
         }
     }
 

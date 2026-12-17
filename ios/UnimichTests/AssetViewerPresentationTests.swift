@@ -7,6 +7,16 @@ import UIKit
 @Suite("Overlapping viewer returns")
 @MainActor
 struct AssetViewerPresentationTests {
+    @Test func detailPanelReservesMediaAndCapsSideWidth() {
+        #expect(AssetInfoLayout.width(1366) == 440)
+        #expect(AssetInfoLayout.width(720) == 360)
+        #expect(AssetInfoLayout.height(200, gap: 12, expanded: false) == 0)
+        let compact = AssetInfoLayout.height(720, gap: 12, expanded: false)
+        let expanded = AssetInfoLayout.height(720, gap: 12, expanded: true)
+        #expect(compact < expanded)
+        #expect(720 - expanded - 12 >= 220)
+    }
+
     @Test func nextViewerOpensWhilePreviousReturnRemainsMounted() throws {
         let store = AssetViewerPresentationStore()
         let owner = UUID()

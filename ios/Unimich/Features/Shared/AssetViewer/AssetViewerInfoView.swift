@@ -168,8 +168,11 @@ struct AssetViewerInfoView: View {
     let renderedImageMetadata: AssetViewerRenderedImageMetadata?
     let videoPlaybackMetadata: AssetViewerVideoPlaybackMetadata?
     let fullResolutionState: AssetViewerFullResolutionState?
-    let anchorsContentToBottom: Bool
-    let contentHeightChanged: (CGFloat) -> Void
+    let media: MediaLibraryController
+    let asset: TimelineAssetSummary
+    @Binding var expanded: Bool
+    let canExpand: Bool
+    let hideInfo: () -> Void
     let retry: () -> Void
     let loadFullResolution: () -> Void
     /// 当前展示资源的来源，不把Immich缓存命中称为网络传输。
@@ -214,18 +217,10 @@ struct AssetViewerInfoView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .background {
-                    GeometryReader { contentGeometry in
-                        Color.clear.preference(
-                            key: AssetViewerInfoContentHeightKey.self,
-                            value: max(0, contentGeometry.size.height - mapAppendixHeight)
-                        )
-                    }
-                }
                 .padding(.bottom, bottomContentInset)
                 .frame(
                     minHeight: geometry.size.height,
-                    alignment: anchorsContentToBottom ? .bottom : .top
+                    alignment: .top
                 )
                 .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -1 } action: { away in
                     scrollAwayFromTop = away
@@ -247,7 +242,6 @@ struct AssetViewerInfoView: View {
                 scrollDismissalBlockedChanged(scrollAwayFromTop)
             }
         }
-        .onPreferenceChange(AssetViewerInfoContentHeightKey.self, perform: contentHeightChanged)
         .onChange(of: mapIsSelected) { _, selected in
             if selected {
                 scrollDismissalBlockedChanged(scrollAwayFromTop)
@@ -265,18 +259,55 @@ struct AssetViewerInfoView: View {
         }
     }
 
-    private var mapAppendixHeight: CGFloat {
-        guard showsMap, case let .loaded(detail) = state,
-              PlaceCoordinate(latitude: detail.latitude, longitude: detail.longitude) != nil else { return 0 }
-        // The map is appended to the scroll content; it must not resize the
-        // metadata panel or move the photo when Info first opens.
-        return AssetLocationMapView.height + 16
+    private func heading(_ detail: AssetDetail) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(TimelineCaptureDateFormatting.string(from: detail.capturedAt, dateStyle: .long, timeStyle: .none))
+                    .font(.headline)
+                HStack(spacing: 6) {
+                    Text(TimelineCaptureDateFormatting.string(from: detail.capturedAt, dateStyle: .none, timeStyle: .short))
+                    Text("·")
+                    Text(typeBadge(for: detail)).fontWeight(.medium)
+                    if let city = detail.city, !city.isEmpty {
+                        Text("·")
+                        Text(city).lineLimit(1)
+                    }
+                }
+                .font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            if canExpand {
+                Button {
+                    expanded.toggle()
+                } label: {
+                    Image(systemName: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel(expanded ? studio("缩小详情", "Collapse details") : studio("展开详情", "Expand details"))
+                .accessibilityIdentifier("photo-info-expand")
+            }
+            Button(action: hideInfo) {
+                Image(systemName: "xmark").font(.subheadline.bold())
+                    .frame(width: 34, height: 34).background(infoSurface, in: Circle())
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(L10n.string("Hide Info"))
+            .accessibilityIdentifier("photo-info-close")
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 4)
     }
 
     private func details(_ detail: AssetDetail, viewportSize: CGSize) -> some View {
         let equipment = equipmentSummary(for: detail)
-        let hasReview = !isVideo(detail) && (detail.capture != nil || detail.histogram != nil || review.reference != nil)
-        return VStack(spacing: 16) {
+        let hasReview = !isVideo(detail) && (detail.capture != nil || detail.histogram != nil || review.reference != nil
+            || equipment.camera != nil || equipment.lens != nil || detail.whiteBalance != nil || !Self.exposureFacts(for: detail).isEmpty)
+        return VStack(spacing: 12) {
+            heading(detail)
+            if asset.mediaKind != .video, !asset.isDeviceOnly, UUID(uuidString: asset.id) != nil,
+               asset.id == detail.id, media.management.client != nil, media.scope != nil, media.scope == media.management.backupScope {
+                PhotoDetailTools(media: media, asset: asset, detail: detail).id(asset.id)
+            }
             if hasReview {
                 AssetViewerCaptureReview(
                     session: $review,
@@ -292,9 +323,6 @@ struct AssetViewerInfoView: View {
                 .clipShape(.rect(cornerRadius: DesignMetrics.defaultCornerRadius))
             }
 
-            if let storagePresence {
-                storagePresence
-            }
             if let description = detail.description?.trimmingCharacters(in: .whitespacesAndNewlines),
                !description.isEmpty
             {
@@ -308,21 +336,10 @@ struct AssetViewerInfoView: View {
             }
 
             VStack(spacing: 0) {
-                Text(TimelineCaptureDateFormatting.string(
-                    from: detail.capturedAt,
-                    dateStyle: .long,
-                    timeStyle: .short
-                ))
-                .font(.headline)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
-
-                Divider().overlay(Color.primary.opacity(0.16))
-
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 8) {
-                            Text(detail.originalFileName)
+                            Text(detail.originalFileName).textSelection(.enabled)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                                 .layoutPriority(1)
@@ -336,7 +353,7 @@ struct AssetViewerInfoView: View {
                                     .accessibilityIdentifier("asset-viewer-video-playback-file")
                             }
                         }
-                        DisclosureGroup("Image loading details") {
+                        DisclosureGroup(studio("加载与原片", "Image loading details")) {
                             VStack(alignment: .leading, spacing: 6) {
                                 renderedImageMetadataRow
                                 if let mediaReadOrigin {
@@ -358,13 +375,6 @@ struct AssetViewerInfoView: View {
                         .tint(.secondary)
                         .accessibilityIdentifier("asset-viewer-loading-details")
                     }
-                    Spacer(minLength: 8)
-                    Text(typeBadge(for: detail))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: 28)
-                        .background(Color.primary.opacity(0.1), in: Capsule())
                 }
                 .padding(16)
 
@@ -422,6 +432,7 @@ struct AssetViewerInfoView: View {
             .clipShape(.rect(cornerRadius: DesignMetrics.defaultCornerRadius))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("asset-viewer-metadata-card")
+            if let storagePresence { storagePresence }
             if showsMap, let coordinate = PlaceCoordinate(latitude: detail.latitude, longitude: detail.longitude) {
                 AssetLocationMapView(coordinate: coordinate, place: place, viewportSize: viewportSize,
                                      isSelected: mapIsSelected, interactionEnabled: mapInteractionEnabled,
@@ -533,12 +544,15 @@ struct AssetViewerInfoView: View {
         let camera = [detail.cameraMake, detail.cameraModel]
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
-            .joined(separator: " ")
+            .reduce("") { make, model in
+                let brand = make.lowercased().replacingOccurrences(of: " corporation", with: "")
+                return brand.isEmpty || model.lowercased().hasPrefix(brand) ? model : make + " " + model
+            }
         let lens = detail.lensModel?.trimmingCharacters(in: .whitespacesAndNewlines)
         var photoFacts: [String] = []
         if let width = detail.width, let height = detail.height, width > 0, height > 0 {
             if !isVideo(detail) {
-                photoFacts.append(String(format: "%.1f MP", Double(width * height) / 1_000_000))
+                photoFacts.append(String(format: "%.1f MP", Double(width) * Double(height) / 1_000_000))
             }
             photoFacts.append("\(width.formatted()) × \(height.formatted()) px")
         }
@@ -676,17 +690,65 @@ private struct AssetViewerEquipmentSummary {
     }
 }
 
-private struct AssetViewerInfoContentHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
 
 private extension Array where Element: Hashable {
     func removingDuplicates() -> [Element] {
         var seen = Set<Element>()
         return filter { seen.insert($0).inserted }
+    }
+}
+
+/// 信息层与缩放/关闭手势共用同一几何，切换照片和加载 EXIF 时保持取景区域稳定。
+nonisolated enum AssetInfoLayout {
+    static func width(_ available: CGFloat) -> CGFloat { min(available / 2, 440) }
+
+    static func height(_ available: CGFloat, gap: CGFloat, expanded: Bool) -> CGFloat {
+        let limit = max(0, available - 220 - gap)
+        return min(limit, expanded ? available * 0.72 : available * 0.52)
+    }
+}
+
+private struct PhotoDetailTools: View {
+    let media: MediaLibraryController
+    let asset: TimelineAssetSummary
+    let detail: AssetDetail
+    @State private var composition = false
+    @State private var advice = false
+    @State private var frame: StudioFrame?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button { composition = true } label: {
+                Label(studio("构图分析", "Composition"), systemImage: "viewfinder")
+                    .frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .accessibilityIdentifier("photo-info-composition")
+            Button { advice = true } label: {
+                Label(studio("编辑建议", "Edit advice"), systemImage: "wand.and.stars")
+                    .frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .accessibilityIdentifier("photo-info-advice")
+        }
+        .font(.subheadline.weight(.semibold))
+        .buttonStyle(.bordered)
+        .tint(Color(uiColor: .systemBlue))
+        .buttonBorderShape(.roundedRectangle(radius: 14))
+        .sheet(isPresented: $advice) {
+            NavigationStack {
+                AdviceView(media: media, asset: detail.id)
+                    .toolbar { Button("Done") { advice = false }.accessibilityIdentifier("photo-advice-close") }
+            }
+        }
+        .fullScreenCover(isPresented: $composition, onDismiss: { frame = nil }) {
+            StudioComposition(frame: frame, detail: detail,
+                              image: ImmichThumbnail(descriptor: .init(assetID: asset.id, updatedAt: asset.thumbnailRevision,
+                                                                     derivative: .preview, targetPixels: nil),
+                                                     media: media, contentMode: .fit))
+                .task {
+                    guard !detail.isEdited, let client = media.management.client else { return }
+                    let result = try? await client.studioFrame(id: detail.id)
+                    if !Task.isCancelled, media.management.client === client { frame = result }
+                }
+        }
     }
 }
