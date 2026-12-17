@@ -89,6 +89,7 @@ struct AssetViewerView: View {
     @State private var viewerDragAxis: AssetViewerDragAxis?
     @State private var memoryDragAxis: AssetViewerDragAxis?
     @State private var infoScrollDismissalBlocked = false
+    @State private var originalCacheAssetIDs: Set<String> = []
     @State private var fullResolutionRequestIDs: [String: Int] = [:]
     @State private var fullResolutionLoadErrors: [String: String] = [:]
     @State private var livePhotoMotionByteCounts: [String: Int] = [:]
@@ -692,13 +693,14 @@ struct AssetViewerView: View {
     /// 将播放准备与其余加载修饰符分开推断，保留原任务的顺序与取消身份。
     private var viewerLoading: some View {
         viewerPlaybackLoading
-            .task(id: "\(session.selectedAssetID)|\(session.selectedAsset?.thumbnailRevision.timeIntervalSinceReferenceDate ?? 0)|\(openingIsActive)|\(isDismissing)") {
-                guard !openingIsActive, !isDismissing, let asset = session.selectedAsset, asset.mediaKind != .video else { return }
-                // 只升级当前停留的单张图片；快速翻页取消，不让相邻预取下载原片。
-                do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
-                guard !Task.isCancelled, !isDismissing, session.selectedAssetID == asset.id,
-                      fullResolutionRequestIDs[asset.id] == nil else { return }
-                requestFullResolution(for: asset.id)
+            .viewerOriginalUpgrade(
+                asset: session.selectedAsset,
+                settled: scenePhase == .active && !openingIsActive && !isDismissing
+                    && !isDismissalInteractionActive && pagerPhase == .idle,
+                zoomed: zoomedAssetID == session.selectedAssetID
+            ) { assetID in
+                guard session.selectedAssetID == assetID, fullResolutionRequestIDs[assetID] == nil else { return }
+                requestFullResolution(for: assetID)
             }
             .onChange(of: media.videoNetworkRevision) { _, _ in
                 videoPlaybackSession?.videoNetworkConditionsChanged(using: media)
@@ -777,7 +779,9 @@ struct AssetViewerView: View {
     /// 选择/路由/手势的观察器继续包在读取任务之外；不缓存旧State值，不改变回调时机或取消条件。
     private var viewerObservation: some View {
         viewerLoading
-            .onChange(of: session.selectedAssetID) { _, newAssetID in
+            .onChange(of: session.selectedAssetID) { previousID, newAssetID in
+                // 回滑也要重新等待，已解码的图片仍由页面保留，退出时统一清理缓存。
+                fullResolutionRequestIDs.removeValue(forKey: previousID)
                 viewerRefresh.cancel()
                 captureReview.clearSelection()
                 interactiveMapFrame = nil
@@ -894,7 +898,7 @@ struct AssetViewerView: View {
         dismissalThumbnailRevealTask?.cancel()
         nativeDismissalController.reset()
         var requestedFullSizeAssets: [TimelineAssetSummary] = []
-        for asset in session.assets where fullResolutionRequestIDs[asset.id] != nil {
+        for asset in session.assets where originalCacheAssetIDs.contains(asset.id) {
             requestedFullSizeAssets.append(asset)
         }
         neighborLoadTask?.cancel()
@@ -2649,7 +2653,7 @@ struct AssetViewerView: View {
         openingTask?.cancel()
         openingGeneration += 1
         let originalAssets = session.assets.filter {
-            fullResolutionRequestIDs[$0.id] != nil
+            originalCacheAssetIDs.contains($0.id)
         }
         neighborLoadTask?.cancel()
         pagerSelectionTask?.cancel()
@@ -2684,6 +2688,7 @@ struct AssetViewerView: View {
             dismissalAssetOpacity = 1
             nativeDismissalTransitionActive = false
             isLandingDismissal = false
+            originalCacheAssetIDs.removeAll()
             fullResolutionRequestIDs.removeAll()
             fullResolutionLoadErrors.removeAll()
             livePhotoMotionByteCounts.removeAll()
@@ -3239,6 +3244,7 @@ struct AssetViewerView: View {
 
     private func requestFullResolution(for assetID: String) {
         fullResolutionLoadErrors.removeValue(forKey: assetID)
+        originalCacheAssetIDs.insert(assetID)
         fullResolutionRequestIDs[assetID, default: 0] += 1
     }
 

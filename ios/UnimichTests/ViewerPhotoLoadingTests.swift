@@ -128,6 +128,33 @@ struct ViewerPhotoLoadingTests {
         #expect(fixture.state.metadata.last?.source == .preview)
     }
 
+    @Test func automaticUpgradeKeepsPreviewUntilSettled() async throws {
+        let fixture = try await makeFixture()
+        defer { fixture.close() }
+        fixture.state.automatic = true
+        try await waitUntil { fixture.state.metadata.last?.source == .preview }
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(fixture.loader.urls.allSatisfy { $0.lastPathComponent == "thumbnail" })
+        try await waitUntil { fixture.state.metadata.last?.source == .original }
+        #expect(fixture.loader.urls.count { $0.lastPathComponent == "original" } == 1)
+    }
+
+    @Test func pagingCancelsUpgradeAndZoomBypassesDelay() async throws {
+        let fixture = try await makeFixture()
+        defer { fixture.close() }
+        fixture.state.automatic = true
+        try await waitUntil { fixture.state.metadata.last?.source == .preview }
+        try await Task.sleep(for: .milliseconds(400))
+        fixture.state.selected = false
+        try await Task.sleep(for: .milliseconds(950))
+        #expect(fixture.state.requestID == nil)
+        fixture.state.selected = true
+        fixture.state.zoomed = true
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(fixture.state.requestID == 1)
+        try await waitUntil { fixture.state.metadata.last?.source == .original }
+    }
+
     private func waitUntil(_ condition: () -> Bool) async throws {
         for _ in 0 ..< 150 {
             if condition() {
@@ -207,6 +234,8 @@ private struct PhotoFixture {
 
 @MainActor
 private final class PhotoLoadingState: ObservableObject {
+    @Published var zoomed = false
+    @Published var automatic = false
     @Published var selected: Bool
     @Published var requestID: Int?
     @Published var revisedAsset: TimelineAssetSummary?
@@ -231,6 +260,12 @@ private struct PhotoLoadingView: View {
             fullResolutionRequestID: state.requestID, renderedImageMetadataChanged: { state.metadata.append($0) },
             fullResolutionLoadFailed: { _ in }, zoomChanged: { _ in }, livePhotoPressChanged: { _ in }, toggleChrome: {}
         )
+        .viewerOriginalUpgrade(asset: state.revisedAsset ?? asset, settled: state.automatic && state.selected,
+                               zoomed: state.zoomed)
+        { _ in
+            guard state.requestID == nil else { return }
+            state.requestID = 1
+        }
     }
 }
 

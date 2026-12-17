@@ -1,3 +1,10 @@
+## 2026-12-17 连续浏览照片时延后自动请求原片
+- 来源 dev 750b31f49，参考 Immich v3.4.2 的 imageLoadOriginal 与 Remmich 86410ce84 的手动原片入口，未合入上游。保留 Fork 停留自动升级能力。AssetViewerView、ZoomableStillImageView 将选中 150 ms 改为前台停稳 1200 ms 后自动请求，开始滑动、退出或离开前台取消等待。放大跳过延时，手动请求及相邻预览不变。离开当前页清除该页请求标记，单独记录原片缓存清理范围。未改列表预取、视频、服务端、API、数据库或官方客户端。
+- Mac mini M6 内置盘、Xcode 27.2、Unimich 0.7.1 (5) Debug，iPhone 17e iOS 27.2 模拟器。ViewerPhotoLoadingTests 的 UIKit 宿主和本地模拟加载器逐张新建，唯一 ID、每张 400 ms、单并发。复放旧 150 ms 与新策略，8 张小图两组预览均 8 次，提前请求原片 8→0，最后停留能加载原片。小图组含首次启动与最后停留，进程 CPU 1.65→2.27 秒，等待时长不同，不能证明降耗。
+- 独立等时对照使用同进程、预生成 4000×3000 纯色 PNG，24×18 预览，每组 8 张，无网络，clock() 统计每次建宿主至关闭进程 CPU 时间之和。旧、新、新、旧四组分别为 2.738、0.435、0.428、0.917 秒，预览均 8 次，原片请求和交付 8、0、0、8 次。排除进程首组预热后新策略平均少约 53%。此为加载组件对照，未测真实图库持续滚动、GPU、电池或机身温度。
+- 最终 ViewerPhotoLoadingTests、AssetViewerSessionTests、ViewerVideoReadinessTests 共 22 项通过，覆盖停稳、滑动中断和放大。SwiftFormat 3 文件及 git diff --check 通过。合成图 UI 测试验证左滑、右滑、左滑与下滑返回。iPhone 17e 模拟器横竖屏通过，iPad Pro 13 M5 模拟器横屏通过，竖屏首次右滑选中断言超时，相同代码重跑横竖屏通过，偶发原因未确定。
+- 签名构建来自 750b31f49 加本轮 iOS 改动，复用会话缓存，签名校验通过，保留 140 MiB 安装包和测试记录，移除约 9.7 MiB 临时重复导出。iPhone 15 Pro、iPad Pro 11 第四代均不可用（CoreDevice 4016），未安装，真机未验证。若停留清晰度或缩放回退，撤回本提交并原位安装上一版本。
+
 ## 2026-12-17 原生详情翻页时移除居中加载标志
 - 来源 dev 70dd42211，参考 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。保留 Fork 原生查看器及品牌组件。AssetViewerView 与 ViewerVideoReadiness 在视频翻页和打开动画期间隐藏提示，静止后仍在准备才延迟 800 ms 在边缘显示小转圈。ImmichThumbnail 仅为详情视频封面关闭独立进度。ZoomableStillImageView 缺图时仅当前页提示，AssetViewerInfoView 复用延迟提示，TimelineAssetPreview 长按预览移除居中标志。保留无障碍标签与错误提示。未改缓存、HLS、API、数据库或官方客户端。
 - Mac mini 内置盘复用会话缓存，Xcode 27.2，Unimich 0.7.1 (5) Debug，SwiftFormat 7 文件通过。iOS 27.2 iPhone 17e 模拟器 7 组 50 项测试通过，含 ViewerVideoReadinessTests 翻页断言。iPhone 18 Pro 模拟器连接实际图库，两段视频各播放两轮，首帧 0.88–1.53 秒，观察首帧前封面无遮挡。
