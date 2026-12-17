@@ -61,6 +61,17 @@ func (j hlsEncode) qsvFilter() string {
 	return filter + ",setsar=1"
 }
 
+func (j hlsEncode) mobileHD() bool {
+	return !j.preview && (j.variant == mobileHEVC[0] || j.variant == mobileHEVC[1])
+}
+
+func (j hlsEncode) batchSize() int {
+	if j.mobileHD() {
+		return 8
+	}
+	return 4
+}
+
 func (j hlsEncode) args(mode hlsMode) []string {
 	hardware := mode != hlsSoftware
 	n := strconv.Itoa
@@ -108,10 +119,14 @@ func (j hlsEncode) args(mode hlsMode) []string {
 	if codec == "hevc" {
 		args = append(args, "-tag:v", "hvc1")
 	}
+	if j.mobileHD() {
+		// 限制单秒码率突增，避免首个关键帧耗尽弱网缓冲。
+		args = append(args, "-maxrate", n(j.variant.Bitrate*6/5), "-bufsize", n(j.variant.Bitrate))
+	}
 	// 与 API 的 CFR 帧号对齐；跳播保留原时间戳，不能让每批 fMP4 都从零开始。
 	return append(args, "-vf", filter, "-threads", "2", "-bf", "0", "-b:v", n(j.variant.Bitrate), "-g", n(j.gop), "-keyint_min", n(j.gop),
 		"-copyts", "-r", fmt.Sprintf("%d/%d", j.stream.PacketCount*j.stream.TimeBase, j.stream.TotalDuration),
-		"-frames:v", n(min(4, j.count-j.index)*j.gop), "-avoid_negative_ts", "disabled", "-f", "hls", "-hls_time", "1", "-hls_list_size", "0",
+		"-frames:v", n(min(j.batchSize(), j.count-j.index)*j.gop), "-avoid_negative_ts", "disabled", "-f", "hls", "-hls_time", "1", "-hls_list_size", "0",
 		"-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", "init.mp4", "-hls_segment_options", "movflags=+frag_discont",
 		"-hls_flags", "temp_file", "-hls_segment_filename", "seg_%d.m4s", "-start_number", n(j.index), "playlist.m3u8")
 }
@@ -186,7 +201,7 @@ func (j hlsEncode) batch(ctx context.Context, mode hlsMode, ready func(int)) (bo
 	defer ticker.Stop()
 	next := j.index
 	publish := func() error {
-		for next < min(j.index+4, j.count) {
+		for next < min(j.index+j.batchSize(), j.count) {
 			file := fmt.Sprintf("seg_%d.m4s", next)
 			source := filepath.Join(temp, file)
 			if !hlsNonempty(source) {

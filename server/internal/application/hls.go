@@ -49,6 +49,7 @@ func NewHLS(store ports.HLSStore, files ports.HLSFiles, worker ports.HLSWorker, 
 	if len(data.HLS.Variants) == 0 || len(data.HLS.H264) == 0 || len(data.HLS.HEVC) == 0 || len(data.HLS.AV1) == 0 || data.HLS.SegmentDuration <= 0 {
 		return nil, errors.New("invalid embedded HLS constants")
 	}
+	data.HLS.Variants = append(data.HLS.Variants, mobileHEVC[:]...)
 	return &HLS{store: store, files: files, worker: worker, read: read, info: info, constants: data.HLS, sessions: map[string]*hlsAPIState{}}, nil
 }
 
@@ -205,7 +206,7 @@ func (s *HLS) End(ctx context.Context, actor domain.Actor, id, sessionID string,
 // SessionEnded 清理 id 的 API 推断状态；不直接删除数据库行或转码目录。
 func (s *HLS) SessionEnded(id string) { s.mu.Lock(); defer s.mu.Unlock(); delete(s.sessions, id) }
 
-// track 为 id 记录 variant；nil 用于主列表复用，档位改变拒绝旧档位的挂起请求，返回独立状态副本。
+// track 为 id 记录 variant；nil 用于主列表复用，移动高清档之间允许短暂并行，返回独立状态副本。
 func (s *HLS) track(id string, variant *int) hlsAPIState {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -214,7 +215,7 @@ func (s *HLS) track(id string, variant *int) hlsAPIState {
 		state = &hlsAPIState{}
 		s.sessions[id] = state
 	}
-	if state.lastVariant != nil && (variant == nil || *state.lastVariant != *variant) {
+	if s.rejectPreviousVariant(state.lastVariant, variant) {
 		s.worker.RejectHLS(fmt.Sprintf("%s:%d:", id, *state.lastVariant), "Variant changed")
 	}
 	state.lastVariant = variant
@@ -357,7 +358,11 @@ func (s *HLS) mainPlaylist(sessionID, prefix string, asset domain.HLSStream, set
 		return s.constants.Variants[indices[i]].Bitrate < s.constants.Variants[indices[j]].Bitrate
 	})
 	lines := []string{"#EXTM3U", fmt.Sprintf("#EXT-X-VERSION:%d", s.constants.Version), "#EXT-X-INDEPENDENT-SEGMENTS"}
+	useMobile := settings.mobileHD && containsHLS(settings.VideoCodecs, "hevc")
 	for _, index := range indices {
+		if s.mobileVariant(index) != useMobile {
+			continue
+		}
 		variant := s.constants.Variants[index]
 		if variant.Resolution > target || !containsHLS(settings.VideoCodecs, variant.Codec) || !(preview && variant.Resolution == s.constants.PreviewResolution) && !containsHLS(settings.Resolutions, variant.Resolution) {
 			continue

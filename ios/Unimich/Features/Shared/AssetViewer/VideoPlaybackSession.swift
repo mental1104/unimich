@@ -189,6 +189,7 @@ final class VideoPlaybackSession {
         originalBitrate
     }
 
+    private var usingHighPlaylist = false
     private var usingOriginalTransport = false
     private var attemptedAdaptiveRecovery = false
     private var originalFallbackPending = false
@@ -361,12 +362,24 @@ final class VideoPlaybackSession {
                 if let revision, !media.localMediaMatches.permitsRemoteVideo(assetID: assetID, revision: revision) {
                     throw LocalPhotoDisplayEvidencePending.photoSourceNotConfirmed
                 }
-                let hls: AVURLAsset? = if let reusable {
-                    try reusable.asset(mobileHD: mobileHD)
-                } else {
-                    originalTransport ? nil : try await AuthenticatedVideoStreamSource.nativeHLSAssetIfNeeded(configuration: configuration)
-                }
                 forkPlayback = reusable
+                let hls: AVURLAsset?
+                if let reusable {
+                    let revision = media.videoNetworkRevision
+                    let choice = mobileHD && autoplay && !attemptedAdaptiveRecovery ? await reusable.selectHD(recentFast: media.recentHLSRate()) : .automatic
+                    try Task.checkCancellation()
+                    guard accepts(generation: preparationGeneration), media.scope == preparationScope,
+                          media.management.generation == preparationAccountGeneration,
+                          media.activeAPIURL == preparationEndpoint else { throw CancellationError() }
+                    let selected = revision == media.videoNetworkRevision ? choice.playlist : nil
+                    if revision == media.videoNetworkRevision, let fast = choice.measuredFast {
+                        media.rememberHLSRate(fast: fast)
+                    }
+                    usingHighPlaylist = selected != nil && choice.measuredFast != false
+                    hls = try reusable.asset(mobileHD: mobileHD, selected: selected)
+                } else {
+                    hls = originalTransport ? nil : try await AuthenticatedVideoStreamSource.nativeHLSAssetIfNeeded(configuration: configuration)
+                }
                 if originalTransport {
                     usingOriginalTransport = true
                     item = try AVPlayerItem(asset: AuthenticatedVideoStreamSource.nativeOriginalAsset(configuration: configuration, allowsCellular: false))
@@ -413,9 +426,10 @@ final class VideoPlaybackSession {
             applyNowPlayingMetadata(to: item)
             item.preferredForwardBufferDuration = 10
             // 高清清单只含源片可用的 720p/1080p 档，由 AVPlayer 根据分片下载速度与缓冲切换。
-            hlsStartupCapReleased = mobileHD && forkPlayback != nil
+            let startLow = mobileHD && forkPlayback != nil && !usingHighPlaylist && media.recentHLSRate() == false
+            hlsStartupCapReleased = mobileHD && forkPlayback != nil && !startLow
             if selectedNativeHLS, !hlsStartupCapReleased {
-                item.preferredPeakBitRate = panoramaKind == .insta360 ? 500_000 : 1_500_000
+                item.preferredPeakBitRate = startLow ? 2_400_000 : (panoramaKind == .insta360 ? 500_000 : 1_500_000)
             }
             if isPanorama {
                 attachPanoramaOutput(to: item)
@@ -1082,8 +1096,17 @@ final class VideoPlaybackSession {
         #endif
         // 稳定起播后撤销初始低码率上限，继续由 AVFoundation 根据实际吞吐升降档。
         let measuredVideoThroughput = playerItem.accessLog()?.events.last?.observedBitrate ?? 0
+        if usingHighPlaylist, position >= 1, intendedPlayback, !phase.isSeeking,
+           playerItem.duration.seconds - position > 2,
+           Self.bufferedSecondsAhead(timeRanges: playerItem.loadedTimeRanges, currentSeconds: position) < 0.75,
+           playerItem.isPlaybackBufferEmpty || (measuredVideoThroughput > 0 && measuredVideoThroughput < 3_400_000),
+           let media = preparationMedia, switchToAdaptive(using: media)
+        {
+            return
+        }
         if selectedNativeHLS, !hlsStartupCapReleased, position >= 8,
            panoramaKind != .insta360 || measuredVideoThroughput >= 5_000_000,
+           playerItem.preferredPeakBitRate != 2_400_000 || measuredVideoThroughput >= 5_200_000,
            Self.bufferedSecondsAhead(timeRanges: playerItem.loadedTimeRanges, currentSeconds: position) >= 5
         {
             hlsStartupCapReleased = true
@@ -1209,11 +1232,15 @@ final class VideoPlaybackSession {
         firstFrameWatchdog = nil
     }
 
-    /// A slow/unsupported LAN original retries adaptive once; the opposite escalation is never automatic.
-    private func switchOriginalToAdaptive(using media: MediaLibraryController) -> Bool {
-        guard usingOriginalTransport, !attemptedAdaptiveRecovery, panoramaKind != .insta360,
+    /// 原片或高清分支只回退一次。新播放 ID 避免异步释放旧租约时误删恢复会话。
+    private func switchToAdaptive(using media: MediaLibraryController) -> Bool {
+        guard usingOriginalTransport || usingHighPlaylist, !attemptedAdaptiveRecovery, panoramaKind != .insta360,
               !isClosed, media.scope == preparationScope, media.management.generation == preparationAccountGeneration,
               media.activeAPIURL == preparationEndpoint else { return false }
+        if usingHighPlaylist {
+            media.rememberHLSRate(fast: false)
+            playbackOpenID = UUID()
+        }
         attemptedAdaptiveRecovery = true
         originalFallbackPending = true
         saveCurrentPosition()
@@ -1233,8 +1260,8 @@ final class VideoPlaybackSession {
     }
 
     func videoNetworkConditionsChanged(using media: MediaLibraryController) {
-        if !media.prefersOriginalVideo {
-            _ = switchOriginalToAdaptive(using: media)
+        if usingOriginalTransport, !media.prefersOriginalVideo {
+            _ = switchToAdaptive(using: media)
         }
     }
 
@@ -1284,9 +1311,9 @@ final class VideoPlaybackSession {
 
     private func fail(_ failure: VideoPlaybackFailure, generation: Int) {
         guard accepts(generation: generation), !phase.isFailed, !originalFallbackPending else { return }
-        if usingOriginalTransport, let media = preparationMedia,
+        if usingOriginalTransport || usingHighPlaylist, let media = preparationMedia,
            [.network(retryable: true), .unsupportedMedia, .firstFrameTimedOut].contains(failure),
-           switchOriginalToAdaptive(using: media)
+           switchToAdaptive(using: media)
         {
             return
         }
@@ -1334,6 +1361,7 @@ final class VideoPlaybackSession {
             transportRecoveryTask = nil
         }
         selectedNativeHLS = false
+        usingHighPlaylist = false
         usingOriginalTransport = false
         originalFallbackPending = false
         audioActivationTask?.cancel()

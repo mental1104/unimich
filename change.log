@@ -1,3 +1,13 @@
+2026-12-17 | 移动 HLS 分片预转码和切档保护
+- 基于 dev 245da4789，核对 Immich v3.4.2 hls.service.ts，未同步上游。Go hls_mobile.go 在原 18 档之后增加 720p 1.65 Mbps 和 1080p 2.8 Mbps HEVC，沿用原 1.35 倍带宽声明。hls.go 仅在 mobile-hd 且允许 HEVC 时发布这两档。两档之间的并发请求保留原超时与取消，释放会话照常清理。worker_hls_encode.go 为新档位配置最大码率与缓冲，每批最多 8 片，逐片发布。其他请求仍用原索引与 4 片批次，未改变 Web、官方 SDK、鉴权、数据库、原片或全景逻辑。
+- hls_mobile_test.go 验证原清单、档位、切档、片尾及预览。应用层 HLS -race 三轮、已部署源码隔离测试和 linux/amd64 vet 通过。Mac mini 内置盘复用缓存，分别复现 API mobilehd-1217-r1、Worker hlsfast-1217-r2 运行二进制摘要，隔离叠加本次相关改动。NAS 先 Worker 后 API 更新至 steady-1217-r1，核对镜像、运行二进制、健康、未登录能力 401 和 Web 入口摘要。回收镜像和归档，已删除导出文件占用复核为 0。
+- 原生 iPhone、iPad 普通云端自动播放在复用 HLS 会话中识别指定高清清单。ForkHLSPlayback 只按当前资产和会话 UUID 构造相对路径，对首片请求前 128 KiB。URLSession 指标按响应开始至结束测算；有效吞吐至少 5.2 Mbps 选 1080p 分支，较低时首次选同会话 720p 分支，复用弱网结果时主清单先限 2.4 Mbps，8 秒后有 5 秒缓冲且达到升级阈值才解限。MediaLibraryController 的 30 秒提示绑定账号代次、端点和网络版本。VideoPlaybackSession 缓冲不足 0.75 秒且空缓冲或测得不足 3.4 Mbps 时保存位置，一次回退到自适应播放并换租约。未识别清单或无有效速率沿用 AVPlayer 自适应。Wi-Fi 无隧道仍先选原片。ForkHLSPlaybackTests 覆盖横竖屏、跨站、跨资产与旧档位。没有保留临时代理、强制首档或延长测试窗口代码。
+- Mac mini，Xcode 27.2，Unimich 0.7.1 (5) Debug，iPhone 18 Pro iOS 27.2 模拟器连接 NAS 真实图库，普通云视频，3 条 4K 与 1 条 1080p，HEVC 10 位约 60 fps，QSV，单路顺序播放。每次新建 HLS 会话，不清系统页缓存。临时本地代理仅对本次打开的 HLS 响应体限速，按十进制 MB/s，测速范围包含在字节核对中。起播计时从打开到渲染首帧，卡顿用 AVPlayer 访问日志。两条短片各约 5.4 秒，两条长片旧版观察 12 秒、最终版观察 30 秒。限速构建后，交付版另允许小于 5 毫秒的网络样本，按 5 毫秒保守估算，未改变限速测量区间。
+- 1 MB/s 旧版 4 条结束时 1 条 1080p、3 条 720p，共卡顿 2 次，首帧中位 3.97 秒；新版 4 条均 1080p，无卡顿，首帧 1.24–1.88 秒，中位 1.55 秒。限速代理合计接收 20.02 / 30.08 MB，观察时长不同。docker stats 间隔采样 Worker/API 峰值 CPU 旧版 65.76%/3.72%、新版 61.98%/8.36%，容器内存旧版 921.5/621.7 MiB、新版 806.3/484 MiB。Block I/O 计数均为 0，未获取进程 RSS、物理盘读写或端侧功耗；共享服务负载及缓存不同，不能据此推断资源收益。
+- 0.50 和 0.35 MB/s 各 4 条全部 720p，无卡顿，各接收 18.79 MB。0.50 MB/s 测速时首帧 6.03/7.06 秒，复用时 1.35/1.51 秒；0.35 MB/s 分别 7.41/7.32 秒和 1.91/1.76 秒。每轮 2 次 128 KiB，计数与完成请求字节数一致。测速需等待首个高清分片生成，弱网首次播放及提示过期后等待仍明显。样本少，未验证全片、多用户并发、持续变速及断网恢复。
+- iPhone 17e 模拟器 10 组 76 项通过，SwiftFormat 5 文件通过。iPad Pro 13 M5 模拟器仅合成列表，未验证实播。真机包签名通过，iPhone 和 iPad 离线 (4016)，未安装。官方客户端与真机均未验收。恢复可先回退客户端，再按 NAS steady-1217-r1/previous.yml 与 previous.json 先恢复 API 再恢复 Worker 标签，无数据迁移。
+- 移除限速工具后 iPhone 18 Pro 模拟器直连真实图库复测 HLS，4 条均显示 1080p，观察至短片近结束和长片前 12 秒，无卡顿。清理本次临时源码副本、旧包和试验应用，保留签名交付与验收资料。
+
 2026-12-17 | Mac 素材中心照片墙、连续对比与导入范围确认
 - 基于 dev 245da4789，沿用官方 v3.4.2，未同步上游。保留 Fork editor-bridge。macos/Picker、Browse、Hub 改用日期分组、自动翻页、常驻胶片条、连续预览、双图缩放、RAW/JPEG 配对和静音悬停预览，收拢连接与设置。selection/browse.go 读取既有 localDateTime。手选含结果外素材时确认，picker.go 本机新增 /album-plan，/send-album 核对相簿快照摘要。须配套升级 Mac Picker 和 Bridge，无 NAS API、数据库、官方客户端改动。
 - Mac mini 内置盘复用缓存，构建仅含本轮 editor-bridge 改动。./unimich editor-bridge check、install 通过，含 Go vet/test（混合相簿、同数量换片拦截）、Swift 断言（范围、日期、配对、对比）、Node 脚本回归。原位升级保留助手，签名及已安装程序逐字节核对通过。复用约 24 MiB build 目录，检查程序自动清理。既有钥匙串弃用警告保留。

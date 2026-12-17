@@ -31,6 +31,26 @@ struct ForkHLSPlaybackTests {
         #expect(playback.stream.url == url)
     }
 
+    @Test func mobileRateProbeIsConfinedToThisAssetsHEVCPlaylist() throws {
+        let root = try #require(URL(string: "https://test.invalid/base/api/assets/a"))
+        let url = try #require(URL(string: "https://test.invalid/base/api/fork/video-playback/a/session/main.m3u8"))
+        let playback = ForkHLSPlayback(stream: .init(assetID: "a", url: url, authorization: "Bearer test"), assetRoot: root)
+        let session = "11111111-2222-4333-8444-555555555555"
+        let header = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=3780000,RESOLUTION=1080x1920,CODECS=\"hvc1.1.6.L123.B0,mp4a.40.2\"\n"
+        let relative = "../../../../assets/a/video/stream/\(session)/19/playlist.m3u8"
+        let master = playback.masterURL(mobileHD: true)
+        let valid = header + relative
+        #expect(playback.mobilePlaylist(valid, master: master, high: true)?.absoluteString == root.absoluteString + "/video/stream/\(session)/19/playlist.m3u8")
+        #expect(playback.mobilePlaylist(valid.replacingOccurrences(of: "1080x1920", with: "1920x1080"), master: master, high: true) != nil)
+        let low = valid.replacingOccurrences(of: "3780000", with: "2227500").replacingOccurrences(of: "1080x1920", with: "720x1280").replacingOccurrences(of: "/19/", with: "/18/")
+        #expect(playback.mobilePlaylist(low, master: master, high: false)?.absoluteString == root.absoluteString + "/video/stream/\(session)/18/playlist.m3u8")
+        #expect(playback.mobilePlaylist(valid, master: master, high: false) == nil)
+        for other in ["https://other.invalid/x", "//other.invalid/x", relative + "?token=other", relative.replacingOccurrences(of: "/a/", with: "/b/"), relative.replacingOccurrences(of: "/19/", with: "/18/")] {
+            #expect(playback.mobilePlaylist(header + other, master: master, high: true) == nil)
+        }
+        #expect(playback.mobilePlaylist(valid.replacingOccurrences(of: "3780000", with: "6075000"), master: master, high: true) == nil)
+    }
+
     @Test func transientVideoFailuresRemainRetryable() {
         for code in [429, 500, 502, 503, 504, 599] {
             #expect(VideoPlaybackSession.normalizedFailure(for: AuthenticatedVideoStreamError.unavailable(statusCode: code)) == .network(retryable: true))

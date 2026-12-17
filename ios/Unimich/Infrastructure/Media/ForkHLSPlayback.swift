@@ -48,15 +48,82 @@ nonisolated struct ForkHLSPlayback: Sendable {
         mobileHD ? stream.url.appending(queryItems: [URLQueryItem(name: "profile", value: "mobile-hd")]) : stream.url
     }
 
+    /// 只接受当前资产两档移动 HEVC 的相对路径，服务端返回的文本不能决定请求主机。
+    func mobilePlaylist(_ body: String, master: URL, high: Bool) -> URL? {
+        let (width, bandwidth, index) = high ? (1080, 3_780_000, 19) : (720, 2_227_500, 18)
+        let lines = body.split(whereSeparator: \.isNewline)
+        guard lines.first == "#EXTM3U", lines.count < 24 else { return nil }
+        for (header, path) in zip(lines, lines.dropFirst()) {
+            guard header.hasPrefix("#EXT-X-STREAM-INF:BANDWIDTH=\(bandwidth),"),
+                  header.contains("CODECS=\"hvc1"), header.contains("x\(width),") || header.contains("RESOLUTION=\(width)x") else { continue }
+            let parts = path.split(separator: "/")
+            guard parts.count == 11, let session = UUID(uuidString: String(parts[8])) else { continue }
+            let expected = "../../../../assets/\(stream.assetID)/video/stream/\(session.uuidString.lowercased())/\(index)/playlist.m3u8"
+            guard path == expected else { continue }
+            return URL(string: expected, relativeTo: master)?.absoluteURL
+        }
+        return nil
+    }
+
+    nonisolated struct Selection {
+        let playlist: URL?
+        let measuredFast: Bool?
+        static let automatic = Selection(playlist: nil, measuredFast: nil)
+    }
+
+    /// 仅测实际首片前 128 KiB 的响应体，不把服务器等待首字节的耗时算进下载速度。
+    @concurrent func selectHD(recentFast: Bool?) async -> Selection {
+        if recentFast == false {
+            return .automatic
+        }
+        let master = masterURL(mobileHD: true)
+        let settings = URLSessionConfiguration.ephemeral
+        settings.httpCookieStorage = nil
+        settings.urlCache = nil
+        settings.timeoutIntervalForResource = 3
+        let rate = LockedState(0.0)
+        let delegate = MediaRedirectAuthorizationDelegate(includeFastTransfers: true) { sample in rate.withLock { $0 = sample.bitsPerSecond } }
+        let client = URLSession(configuration: settings, delegate: delegate, delegateQueue: nil)
+        defer { client.invalidateAndCancel() }
+        do {
+            var request = URLRequest(url: master)
+            request.setValue(stream.authorization, forHTTPHeaderField: "Authorization")
+            let (bytes, response) = try await client.bytes(for: request)
+            defer { bytes.task.cancel() }
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return .automatic }
+            var data = Data()
+            for try await byte in bytes {
+                guard data.count < 8192 else { return .automatic }
+                data.append(byte)
+            }
+            let body = String(decoding: data, as: UTF8.self)
+            guard let high = mobilePlaylist(body, master: master, high: true),
+                  let low = mobilePlaylist(body, master: master, high: false),
+                  high.deletingLastPathComponent().deletingLastPathComponent() == low.deletingLastPathComponent().deletingLastPathComponent() else { return .automatic }
+            if recentFast == true {
+                return Selection(playlist: high, measuredFast: nil)
+            }
+            try Task.checkCancellation()
+            request.url = high.deletingLastPathComponent().appending(path: "seg_0.m4s")
+            request.setValue("bytes=0-131071", forHTTPHeaderField: "Range")
+            let (sample, reply) = try await client.data(for: request)
+            let measured = rate.withLock { $0 }
+            guard (reply as? HTTPURLResponse)?.statusCode == 206, (65536 ... 131_072).contains(sample.count),
+                  measured.isFinite, measured > 0 else { return .automatic }
+            let fast = measured >= 5_200_000
+            return Selection(playlist: fast ? high : low, measuredFast: fast)
+        } catch { return .automatic }
+    }
+
     /// 将同一次打开的主列表直接交给 AVFoundation；两个 Cookie 分别限制到 Fork 和官方资产路径。
-    /// - Returns: 原生自适应 HLS 资产；不预读主列表、初始化文件或媒体分片。
-    func asset(mobileHD: Bool) throws -> AVURLAsset {
+    /// - Returns: 原生自适应 HLS 资产或本次实测选定的高清分支。
+    func asset(mobileHD: Bool, selected: URL? = nil) throws -> AVURLAsset {
         let masterCookie = try AuthenticatedVideoStreamSource.playbackCookie(configuration: stream)
         let mediaCookie = try AuthenticatedVideoStreamSource.playbackCookie(configuration: .init(
             assetID: stream.assetID, url: assetRoot.appending(path: "video/playback"), authorization: stream.authorization
         ))
-        return AVURLAsset(url: masterURL(mobileHD: mobileHD), options: [AVURLAssetHTTPCookiesKey: [masterCookie, mediaCookie],
-                                                                        AVURLAssetOverrideMIMETypeKey: "application/vnd.apple.mpegurl"])
+        return AVURLAsset(url: selected ?? masterURL(mobileHD: mobileHD), options: [AVURLAssetHTTPCookiesKey: [masterCookie, mediaCookie],
+                                                                                    AVURLAssetOverrideMIMETypeKey: "application/vnd.apple.mpegurl"])
     }
 
     /// 关闭详情后尽力释放本次租约；调用方先验证账号和地址仍有效，失败由服务端租约过期回收。

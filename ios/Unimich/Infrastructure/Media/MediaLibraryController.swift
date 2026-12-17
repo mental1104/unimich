@@ -471,6 +471,19 @@ final class MediaLibraryController {
         }
     }
 
+    @ObservationIgnored private var hlsRate: (owner: UUID, endpoint: URL, revision: Int, fast: Bool, until: Date)?
+
+    func recentHLSRate() -> Bool? {
+        guard let hlsRate, hlsRate.owner == management.generation, hlsRate.endpoint == activeAPIURL,
+              hlsRate.revision == videoNetworkRevision, hlsRate.until > Date() else { return nil }
+        return hlsRate.fast
+    }
+
+    func rememberHLSRate(fast: Bool) {
+        guard let activeAPIURL else { return }
+        hlsRate = (management.generation, activeAPIURL, videoNetworkRevision, fast, Date().addingTimeInterval(30))
+    }
+
     @ObservationIgnored private var videoNetworkSample: VideoNetworkSample?
     @ObservationIgnored private var videoUnmeteredWiFi = false
     private(set) var prefersOriginalVideo = false
@@ -2880,7 +2893,10 @@ final nonisolated class MediaRedirectAuthorizationDelegate: NSObject,
 {
     private let metric: (@Sendable (VideoNetworkSample) -> Void)?
 
-    init(metric: (@Sendable (VideoNetworkSample) -> Void)? = nil) {
+    private let includeFastTransfers: Bool
+
+    init(includeFastTransfers: Bool = false, metric: (@Sendable (VideoNetworkSample) -> Void)? = nil) {
+        self.includeFastTransfers = includeFastTransfers
         self.metric = metric
     }
 
@@ -2889,9 +2905,10 @@ final nonisolated class MediaRedirectAuthorizationDelegate: NSObject,
               let value = metrics.transactionMetrics.last, value.resourceFetchType == .networkLoad,
               let response = value.response as? HTTPURLResponse, (200 ... 299).contains(response.statusCode),
               let start = value.responseStartDate, let end = value.responseEndDate,
-              end.timeIntervalSince(start) >= 0.005, let address = value.remoteAddress else { return }
+              end > start, includeFastTransfers || end.timeIntervalSince(start) >= 0.005,
+              let address = value.remoteAddress else { return }
         metric?(.init(endpoint: endpoint, privatePeer: VideoNetworkSample.isPrivatePeer(address),
-                      bitsPerSecond: Double(task.countOfBytesReceived) * 8 / end.timeIntervalSince(start), recordedAt: end))
+                      bitsPerSecond: Double(task.countOfBytesReceived) * 8 / max(0.005, end.timeIntervalSince(start)), recordedAt: end))
     }
 
     func urlSession(
