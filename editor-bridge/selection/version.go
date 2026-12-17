@@ -14,7 +14,7 @@ import (
 )
 
 // 使用工作台现有的本人图片版本接口。这里只能创建草稿，提交由独立上传凭据完成。
-func (s Client) DraftVersion(ctx context.Context, source, filename string, image io.Reader) (string, error) {
+func (s Client) DraftVersion(ctx context.Context, source, filename string, image io.Reader, lightroom bool) (string, error) {
 	if !uuid.MatchString(source) || filepath.Base(filename) != filename || strings.ContainsAny(filename, "\r\n\\\"\x00") || len(filename) > 255 || !photo.MatchString(filename) && !strings.HasSuffix(strings.ToLower(filename), ".webp") {
 		return "", errors.New("invalid photo version")
 	}
@@ -23,7 +23,11 @@ func (s Client) DraftVersion(ctx context.Context, source, filename string, image
 	if err := form.WriteField("editor", "other"); err != nil {
 		return "", err
 	}
-	if err := form.WriteField("note", "Affinity"); err != nil {
+	note := "Affinity"
+	if lightroom {
+		note = "Lightroom Classic"
+	}
+	if err := form.WriteField("note", note); err != nil {
 		return "", err
 	}
 	file, err := form.CreateFormFile("file", filename)

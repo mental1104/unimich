@@ -50,4 +50,7 @@ if [ ! -e "$scripts/Unimich.lua" ]; then
 fi
 sh macos/install-launchers.sh "$helper"
 printf "%s\n" "$UNIMICH_BRIDGE_SIGN_IDENTITY" > "$HOME/.config/unimich/bridge-signing-id"
+if [ -d "/Applications/Adobe Lightroom Classic/Adobe Lightroom Classic.app" ]; then
+  sh lightroom/install.sh
+fi
 open "$HOME/Applications/Unimich 素材中心.app"

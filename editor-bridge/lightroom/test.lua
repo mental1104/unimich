@@ -1,0 +1,77 @@
+-- Lua 5.1，模拟 Lightroom 目录、文件和渲染，不能代替本机验收。
+package.path = 'lightroom/Unimich.lrplugin/?.lua;' .. package.path
+local root = '/test/Unimich Media/Lightroom/'
+local site = string.rep('1',64)
+local token = '00000000-0000-4000-8000-000000000001'
+local id = '00000000-0000-4000-8000-000000000002'
+local disk, photos, selected, added = {}, {}, {}, 0
+local cat, collection = {}, {}
+_PLUGIN = {}
+function cat:withWriteAccessDo(_,fn) fn(); return 'executed' end
+function cat:createCollectionSet(name) assert(name=='Unimich'); return {} end
+function cat:createCollection(name) assert(name=='山景'); return collection end
+function cat:findPhotoByPath(path) return photos[path] end
+function cat:addPhoto(path)
+    added = added + 1
+    local photo = { localIdentifier=added, path=path }
+    function photo:setPropertyForPlugin(_,k,v) self[k]=v end
+    function photo:getPropertyForPlugin(_,k) return self[k] end
+    function photo:getRawMetadata(k) return self[k] end
+    photos[path]=photo
+    return photo
+end
+function collection:addPhotos(list) self.list=list end
+function collection:getPhotos() return self.list end
+function cat:setActiveSources(list) assert(list[1]==collection) end
+function cat:setSelectedPhotos(first,list) assert(first==list[1]); selected=list end
+function cat:getTargetPhoto() return selected[1] end
+function cat:getTargetPhotos() return selected end
+local files = {
+    createAllDirectories=function() end, exists=function() return 'file' end,
+    delete=function(path) disk[path]=nil end,
+    move=function(a,b) assert(not disk[b]); disk[b]=assert(disk[a]); disk[a]=nil; return true end,
+}
+local warning
+local sdk = {
+    LrApplication={activeCatalog=function() return cat end}, LrFileUtils=files,
+    LrPathUtils={getStandardFilePath=function() return '/test' end,parent=function(p) return p:match('(.+)/') end},
+    LrTasks={pcall=pcall,sleep=function() unimichRunning=false end,startAsyncTask=function(fn) fn() end},
+    LrDialogs={message=function(_,text,kind) if kind=='warning' then warning=text end end},
+    LrUUID={generateUUID=function() return token end},
+    LrExportSession=function(opts)
+        local path=opts.exportSettings.LR_export_destinationPathPrefix..'/test.jpg'
+        assert(opts.photosToExport[1]==selected[1] and opts.exportSettings.LR_format=='JPEG')
+        return {renditions=function() return ipairs({{waitForRender=function()
+            disk[path]='rendered'
+            return true,path
+        end}}) end}
+    end,
+}
+function import(name) return assert(sdk[name]) end
+io.open=function(path,mode)
+    if mode=='rb' and not disk[path] then return nil end
+    return {read=function() return disk[path] end, write=function(_,v) disk[path]=v end, close=function() end}
+end
+local bridge=require 'Bridge'
+disk[root..'site']=site
+local function request(rows,hash)
+    unimichRunning=true
+    disk[root..token..'.request']=token..'\n'..(hash or site)..'\n山景\n'..rows..'\n'
+    disk[root..token..'.reply']=nil
+    bridge.listen()
+    return assert(disk[root..token..'.reply'])
+end
+assert(request('../bad.jpg'):match('^ERROR'))
+assert(request(id..'.jpg',string.rep('0',64)):match('^ERROR'))
+assert(request(id..'.jpg\n'..id..'.jpg'):match('^ERROR'))
+assert(added==0)
+assert(request(id..'.jpg\n'..token..'.png')=='OK 2')
+assert(request(id..'.jpg')=='OK 1' and added==2)
+bridge.run('view')
+assert(disk[root..'action']==site..'/'..id)
+bridge.run('save')
+assert(disk[root..site..'_'..id..'_'..token..'.jpg']=='rendered' and not warning)
+selected[1].path='/other/'..id..'.jpg'
+bridge.run('save')
+assert(warning and warning:find('重新链接'))
+print('Lightroom simulated import, repeat, export and relink checks passed')

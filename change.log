@@ -1,3 +1,8 @@
+2026-12-17 | Lightroom Classic 照片交接与新版本回传
+- 基于 dev b7d2efce0，沿用官方 v3.4.2，未同步上游。保留 Fork 独立 editor-bridge。lightroom/ 新增 Lua 插件，macos/Lightroom.swift、Picker、Hub 和 picker.go 提供 Mac 手选与相簿照片快照、NAS UUID 只读引用、目录回执。Returns、Publish 和 selection/version.go 复用工作台版本链路，独立标注 Lightroom Classic。未改服务端 API、数据库、官方客户端或 Windows 流程。
+- Mac mini 内置盘复用缓存，其他会话改动未纳入构建。./unimich editor-bridge check 与 install 通过，Go vet/test、Swift 断言、Node 回归、Lua 5.1 语法及模拟目录重复交接、重新链接拦截、渲染通过。保留原助手，核对已安装签名、程序及插件文件。移除约 1 MiB 临时采样，保留 2.2 MiB Lua 测试工具缓存。
+- 本机 Lightroom Classic 14.2 已载入插件并创建收藏夹，首次读取被 macOS 网络卷授权阻塞，未完成导入。实测素材中心相簿选片、插件动作文件呼出、无响应时前置提示和保留选择。真实单张和整簿导入、调色回传、网页叠放、全新安装、重启授权及 Windows 未验证。异常时关闭自动叠放、禁用 Unimich 增效工具，退出素材中心后重建前一版 editor-bridge，保留目录、原片、交接文件和既有版本。
+
 2026-12-17 | Affinity 脚本交接和剪贴板版本回传
 - 基于 dev 5cfa31563，沿用官方 v3.4.2，未同步上游。保留 Fork 独立 editor-bridge，affinity/Unimich.js 和 macos/Affinity.swift 按当前工作文档及登记清单匹配原片，提供选片、整图 PNG 回传及查看原片脚本。Picker、Hub、Returns 和 Publish 支持剪贴板确认、站点限定的本次运行授权和已有版本判重。未改 HTTP API、数据库、Web、iOS 或 Resolve 导入。
 - Mac mini 复用内置盘缓存，工作区有其他任务未提交改动，构建范围仅 editor-bridge。./unimich editor-bridge check、build、签名检查通过，原位更新签名 Picker，保留助手。Go vet/test、Swift 检查、Node 模拟 SDK 三项通过，含同名文件隔离、拒绝未登记文档、超限和导出失败。保留已有钥匙串弃用警告。Affinity 3.3.3 已核对菜单复制、拷贝合并项和确认框控件，取消未提交。模拟渲染回放已提交的相同 PNG，实际 Picker 队列完成并只读核对无重复，临时副本约 10 MiB 已移入废纸篓。

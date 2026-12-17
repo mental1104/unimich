@@ -41,7 +41,7 @@ struct Filter: Encodable {
   @Published var publishing = false
   var searchAfterPublish = false
   @Published var shortcutWarning = ""
-  var incompatible: Bool { affinity && selected.contains { $0.Type != "IMAGE" } }
+  var incompatible: Bool { (lightroom || affinity) && selected.contains { $0.Type != "IMAGE" } }
   func choose(_ value: String) {
     guard !sending, value != target, !target.isEmpty else { return }
     files = []
@@ -61,7 +61,7 @@ struct Filter: Encodable {
   private var applied = Filter()
   @Published private(set) var showingSearch = false
   var affinity: Bool { target == "affinity" }
-  var editor: String { affinity ? "Affinity" : "DaVinci Resolve" }
+  var editor: String { lightroom ? "Lightroom Classic" : affinity ? "Affinity" : "DaVinci Resolve" }
 
   init(base: URL) {
     self.base = base
@@ -71,7 +71,7 @@ struct Filter: Encodable {
     session = URLSession(configuration: config)
   }
 
-  func request(_ path: String, _ body: Data? = nil) async throws -> Data {
+  func request(_ path: String, _ body: Data? = nil, fromLightroom: Bool = false) async throws -> Data {
     var request = URLRequest(url: base.appendingPathComponent(path))
     if let body {
       request.httpMethod = "POST"
@@ -81,6 +81,7 @@ struct Filter: Encodable {
     }
     request.setValue(target, forHTTPHeaderField: "X-Unimich-Target")
     if path.hasPrefix("draft/") {
+      if fromLightroom { request.setValue("lightroom", forHTTPHeaderField: "X-Unimich-Editor") }
       request.timeoutInterval = 200
       request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
     }
@@ -259,6 +260,7 @@ struct Filter: Encodable {
   }
 
   var albumAction: String {
+    if lightroom { return "导入相簿全部照片" }
     switch filter.Type {
     case "IMAGE": return "导入相簿全部照片"
     case "VIDEO": return "导入相簿全部视频"
@@ -269,7 +271,8 @@ struct Filter: Encodable {
   func importAlbum() {
     guard albumMode, !filter.Album.isEmpty, !affinity, !sending, !review, !showingSources else { return }
     struct Receipt: Decodable { let Count: Int; let Directory: String }
-    let snapshot = ["Album": filter.Album, "Type": filter.Type]
+    let snapshot = ["Album": filter.Album, "Type": lightroom ? "IMAGE" : filter.Type]
+    let name = (albums.first { $0.id == filter.Album }?.AlbumName ?? "相簿") + " · " + filter.Album.prefix(8)
     ResolveNotice.shared.close()
     searchTask?.cancel()
     loading = false
@@ -279,7 +282,12 @@ struct Filter: Encodable {
     Task {
       defer { sending = false }
       do {
+        let session = lightroom ? try await lightroomSession() : nil
         let data = try await request("send-album", JSONEncoder().encode(snapshot))
+        if let session {
+          try await importLightroom(data, name: String(name), session: session)
+          return
+        }
         let batch = try JSONDecoder().decode(Receipt.self, from: data)
         folder = URL(fileURLWithPath: batch.Directory)
         let triggered = await ResolveMenu.invoke()
@@ -300,8 +308,13 @@ struct Filter: Encodable {
     Task {
       defer { sending = false }
       do {
+        let session = lightroom && !prepare ? try await lightroomSession() : nil
         let data = try await request(
           (prepare || affinity) ? "prepare" : "send", JSONEncoder().encode(selected.map(\.id)))
+        if let session {
+          try await importLightroom(data, name: "选片", session: session)
+          return
+        }
         if affinity && !prepare {
           affinityFiles = try JSONDecoder().decode([String].self, from: data).map { URL(fileURLWithPath: $0) }
           folder = affinityFiles.first?.deletingLastPathComponent()
@@ -477,17 +490,19 @@ struct PickerWindow: View {
           Label(library.connection.isEmpty ? "检查 NAS" : library.connection, systemImage: "externaldrive.connected.to.line.below")
             .font(.caption).foregroundStyle(library.connection == "NAS 已连接" ? Color.mint : .orange)
         }.buttonStyle(.plain).help("重新连接只读 NAS")
-        if !AXIsProcessTrusted() {
+        if library.lightroom {
+          Text("打开 Lightroom Classic，在文件 → 增效工具管理器确认 Unimich 已启用。").font(.caption)
+        } else if !AXIsProcessTrusted() {
           Text("首次一键导入，请在辅助功能中允许 UnimichPicker，再返回这里。").font(.caption)
           Button("设置一键导入…") { ResolveMenu.requestAccess() }
         }
-        if NSRunningApplication.runningApplications(withBundleIdentifier: ResolveMenu.bundleID).isEmpty {
+        if !library.lightroom && NSRunningApplication.runningApplications(withBundleIdentifier: ResolveMenu.bundleID).isEmpty {
           Text("请打开 Resolve 工程并选择素材箱").font(.caption).foregroundStyle(.secondary)
         }
       }
-      if library.affinity {
+      if library.affinity || library.lightroom {
         Toggle("自动叠放新版本", isOn: $library.automaticVersions)
-          .help("保存工作副本或导出到同目录后，自动叠放至 Unimich 原图，单张最大 32 MiB")
+          .help(library.lightroom ? "通过 Lightroom 增效工具保存新版本，单张最大 32 MiB" : "保存工作副本或导出到同目录后，自动叠放至 Unimich 原图，单张最大 32 MiB")
       }
       if library.affinity && library.automaticVersions {
         Menu("Affinity 脚本") {
@@ -498,6 +513,8 @@ struct PickerWindow: View {
         Button("从剪贴板保存新版本…") { library.pasteVersion() }
           .disabled(library.sending || library.selected.count != 1)
           .help("在 Affinity 中复制合并的画面，再勾选曾发送的原片。")
+      }
+      if (library.affinity || library.lightroom) && library.automaticVersions {
         Button(library.authorizing ? "等待钥匙串授权…" : "授权自动叠放…") {
           library.authorizeReturns()
         }.disabled(library.authorizing)
@@ -534,7 +551,7 @@ struct PickerWindow: View {
         }
       }.padding(10).background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
       Button("搜索") { library.search() }.controlSize(.large)
-      if !library.affinity {
+      if !library.affinity && !library.lightroom {
         Picker("类型", selection: $library.filter.Type) {
           Text("全部").tag("")
           Text("照片").tag("IMAGE")
@@ -581,7 +598,8 @@ struct PickerWindow: View {
           Picker("发送目标", selection: Binding(get: { library.target }, set: { library.choose($0) })) {
             Text("Resolve").tag("resolve")
             Text("Affinity").tag("affinity")
-          }.labelsHidden().pickerStyle(.segmented).frame(width: 176).disabled(library.sending)
+            Text("Lightroom").tag("lightroom")
+          }.labelsHidden().pickerStyle(.segmented).frame(width: 264).disabled(library.sending)
           Toggle("跟随前台", isOn: $library.automatic).help("通过快捷键呼出时识别当前编辑器")
           Spacer()
 
@@ -594,7 +612,7 @@ struct PickerWindow: View {
         }
         if library.albumMode && library.filter.Album.isEmpty && !library.review && !library.showingSources {
           ContentUnavailableView("从左侧选择相簿", systemImage: "rectangle.stack",
-            description: Text("选择相簿后，可以逐项选片，也可以将整个相簿交给 Resolve。"))
+            description: Text("选择相簿后，可以逐项选片，也可以向 Resolve 导入整簿或向 Lightroom 导入相簿照片。"))
         } else {
           if library.albumMode && !library.review && !library.showingSources && !library.affinity,
             let album = library.albums.first(where: { $0.id == library.filter.Album }) {
@@ -602,7 +620,7 @@ struct PickerWindow: View {
               Label(album.AlbumName + " · " + String(album.AssetCount) + " 项", systemImage: "rectangle.stack")
                 .lineLimit(1).font(.headline)
               Spacer()
-              Text("按最新内容导入当前素材箱，忽略搜索和手选").font(.caption).foregroundStyle(.secondary)
+              Text(library.lightroom ? "当前全部照片，忽略搜索和手选" : "按最新内容导入当前素材箱，忽略搜索和手选").font(.caption).foregroundStyle(.secondary)
               Button(library.albumAction) { library.importAlbum() }
                 .buttonStyle(.borderedProminent).disabled(library.sending)
             }.padding(10).background(.mint.opacity(0.09), in: RoundedRectangle(cornerRadius: 9))
@@ -621,7 +639,13 @@ struct PickerWindow: View {
             Text("含视频，请取消视频或切回 Resolve").foregroundStyle(.orange)
           } else if library.sending {
             ProgressView().controlSize(.small)
-            Text(library.versionStatus.hasPrefix("正在叠放") ? library.versionStatus : (library.affinity ? "正在下载并核对原片…" : "正在读取素材并核对 NAS 原片…"))
+            if library.versionStatus.hasPrefix("正在叠放") {
+              Text(library.versionStatus)
+            } else if library.lightroom && !library.message.isEmpty {
+              Text(library.message)
+            } else {
+              Text(library.affinity ? "正在下载并核对原片…" : "正在读取素材并核对 NAS 原片…")
+            }
           } else if !library.message.isEmpty {
             Text(library.message).font(.callout).lineLimit(2).textSelection(.enabled)
             if library.affinity && !library.affinityFiles.isEmpty && library.folder != nil {
@@ -647,11 +671,11 @@ struct PickerWindow: View {
           Button("预览") { library.preview = library.selected.last }.keyboardShortcut(
             .space, modifiers: []
           ).disabled(library.selected.isEmpty)
-          if library.files.isEmpty {
+          if library.files.isEmpty && !library.lightroom {
             Button("准备拖放") { library.send(prepare: true) }.disabled(
               library.incompatible || library.selected.isEmpty || library.sending || library.loading
             )
-          } else {
+          } else if !library.lightroom {
             Label("拖出 " + String(library.files.count) + " 项", systemImage: "hand.draw.fill")
               .foregroundStyle(.mint).padding(9).background(
                 .mint.opacity(0.16), in: RoundedRectangle(cornerRadius: 8)
@@ -662,7 +686,7 @@ struct PickerWindow: View {
               Image(systemName: "folder")
             }.help("在访达中显示")
           }
-          Button(library.affinity ? "发送到 Affinity" : (AXIsProcessTrusted() ? "导入 Resolve 当前素材箱" : "准备并切到 Resolve")) { library.send() }
+          Button(library.lightroom ? "导入 Lightroom" : library.affinity ? "发送到 Affinity" : (AXIsProcessTrusted() ? "导入 Resolve 当前素材箱" : "准备并切到 Resolve")) { library.send() }
             .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(
               .return, modifiers: .command
             )

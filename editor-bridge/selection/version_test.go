@@ -24,7 +24,11 @@ func TestDraftVersion(t *testing.T) {
 		}
 		defer file.Close()
 		content, _ := io.ReadAll(file)
-		if string(content) != "image" || r.FormValue("editor") != "other" || r.FormValue("note") != "Affinity" {
+		note := "Affinity"
+		if h.Filename == "lr.jpg" {
+			note = "Lightroom Classic"
+		}
+		if string(content) != "image" || r.FormValue("editor") != "other" || r.FormValue("note") != note {
 			t.Error("bad content")
 		}
 		id := source
@@ -36,9 +40,9 @@ func TestDraftVersion(t *testing.T) {
 	}))
 	defer server.Close()
 	client := Client{server.URL, "test"}
-	for _, name := range []string{"v2.png", "wrong.png", "../outside.png", "project.af", "invalid\n.png"} {
-		id, err := client.DraftVersion(context.Background(), source, name, strings.NewReader("image"))
-		if (err == nil) != (name == "v2.png") || err == nil && id != version {
+	for _, name := range []string{"lr.jpg", "v2.png", "wrong.png", "../outside.png", "project.af", "invalid\n.png"} {
+		id, err := client.DraftVersion(context.Background(), source, name, strings.NewReader("image"), name == "lr.jpg")
+		if (err == nil) != (name == "v2.png" || name == "lr.jpg") || err == nil && id != version {
 			t.Fatal(name, id, err)
 		}
 	}

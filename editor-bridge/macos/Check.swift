@@ -7,6 +7,15 @@ import Foundation
     let batch = root.appendingPathComponent("2026-12-16/sample")
     let id = UUID().uuidString
     let other = UUID().uuidString
+    let photo = root.appendingPathComponent(id + ".jpg")
+    let leaves = try LightroomBridge.leaves([photo.path], root: root)
+    precondition(leaves == [photo.lastPathComponent])
+    precondition((try? LightroomBridge.leaves([photo.path, photo.path], root: root)) == nil)
+    precondition((try? LightroomBridge.leaves([photo.path], root: batch)) == nil)
+    let lrExport = root.appendingPathComponent("site_" + id + "_" + other + ".jpg")
+    precondition(LightroomBridge.source(lrExport, site: "site", registered: [id]) == id)
+    precondition(LightroomBridge.source(lrExport, site: "other", registered: [id]) == nil)
+    precondition(LightroomBridge.source(lrExport, site: "site", registered: [other]) == nil)
     let edits = batch.appendingPathComponent("Edits/" + id)
     let exports = batch.appendingPathComponent("Exports")
     for dir in [edits, exports] {

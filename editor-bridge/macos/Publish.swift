@@ -26,6 +26,11 @@ struct Output: Identifiable {
       return String(parts[0])
     }
   }
+  init(lightroom file: URL, source: String) {
+    self.file = file
+    sources = [source]
+    video = false
+  }
   init?(_ url: URL, selected: [Asset]) {
     let videos = ["mp4", "mov", "m4v"]
     let ext = url.pathExtension.lowercased()
@@ -260,7 +265,7 @@ enum Publisher {
       row.id == version, row.assetId == source, row.committedAt != nil else { throw PublishError.failed }
   }
 
-  @MainActor static func stack(_ choice: Output, library: Library, key: String? = nil) async throws {
+  @MainActor static func stack(_ choice: Output, library: Library, key: String? = nil, fromLightroom: Bool = false) async throws {
     guard !choice.video, choice.sources.count == 1, let source = choice.sources.first,
       let size = try choice.file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
       size > 0, size <= 32 << 20 else { throw PublishError.tooLarge }
@@ -279,7 +284,7 @@ enum Publisher {
       if String(decoding: status, as: UTF8.self) == "true" { return }
     } else {
       let path = "draft/" + source + "/" + choice.file.lastPathComponent
-      version = String(decoding: try await library.request(path, data), as: UTF8.self)
+      version = String(decoding: try await library.request(path, data, fromLightroom: fromLightroom), as: UTF8.self)
       guard UUID(uuidString: version) != nil else { throw PublishError.failed }
       UserDefaults.standard.set(version, forKey: cache)
     }

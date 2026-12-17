@@ -74,7 +74,7 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 			return
 		}
 		target := r.Header.Get("X-Unimich-Target")
-		if target == "affinity" || (target == "" && app == "affinity") {
+		if target == "lightroom" || target == "affinity" || (target == "" && app == "affinity") {
 			filter.Type = "IMAGE"
 		}
 		results, err := client.Search(r.Context(), filter)
@@ -137,7 +137,7 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 	stage := func(w http.ResponseWriter, r *http.Request) {
 		target := app
 		if value := r.Header.Get("X-Unimich-Target"); value != "" {
-			if value != "affinity" && value != "resolve" {
+			if value != "affinity" && value != "resolve" && !(value == "lightroom" && runtime.GOOS == "darwin") {
 				http.Error(w, "invalid target", 400)
 				return
 			}
@@ -152,11 +152,14 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 		var ids []string
 		if r.URL.Path == "/send-album" {
 			var input struct{ Album, Type string }
-			if target != "resolve" || runtime.GOOS != "darwin" || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&input) != nil {
-				http.Error(w, "请选择 Resolve 相簿", 400)
+			if (target != "resolve" && target != "lightroom") || runtime.GOOS != "darwin" || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&input) != nil {
+				http.Error(w, "请选择相簿", 400)
 				return
 			}
 			var err error
+			if target == "lightroom" {
+				input.Type = "IMAGE"
+			}
 			ids, err = client.AlbumSnapshot(r.Context(), input.Album, input.Type)
 			if err != nil {
 				http.Error(w, err.Error(), 409)
@@ -170,14 +173,14 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 				return
 			}
 			for _, id := range ids {
-				if kind, ok := seen.Load(id); !ok || (target == "affinity" && kind != "IMAGE") {
+				if kind, ok := seen.Load(id); !ok || (target != "resolve" && kind != "IMAGE") {
 					http.Error(w, "请重新检索素材", 400)
 					return
 				}
 			}
 		}
-		if runtime.GOOS == "windows" {
-			if target != "resolve" || r.URL.Path != "/prepare" {
+		if runtime.GOOS == "windows" || target == "lightroom" {
+			if runtime.GOOS == "windows" && (target != "resolve" || r.URL.Path != "/prepare") {
 				http.Error(w, "Use Windows drag and drop", 400)
 				return
 			}
@@ -271,7 +274,7 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 			return
 		}
 		defer active.Unlock()
-		id, err := client.DraftVersion(r.Context(), r.PathValue("source"), r.PathValue("filename"), r.Body)
+		id, err := client.DraftVersion(r.Context(), r.PathValue("source"), r.PathValue("filename"), r.Body, r.Header.Get("X-Unimich-Editor") == "lightroom")
 		if err != nil {
 			http.Error(w, "未确认版本草稿，请检查原片归属和工作台。", 502)
 			return

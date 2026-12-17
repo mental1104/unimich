@@ -87,11 +87,13 @@ struct ReturnQueue: Codable {
     if let archive {
       for path in returns.files { try? returns.mark(URL(fileURLWithPath: path), root: archive) }
     }
+    try? configureLightroom()
     returnTask = Task { [weak self] in
       while !Task.isCancelled {
         try? await Task.sleep(for: .seconds(4))
         guard let self else { return }
         self.receiveAffinityAction()
+        await self.scanLightroom()
         await self.scanReturns()
       }
     }

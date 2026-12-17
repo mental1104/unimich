@@ -41,6 +41,8 @@ import SwiftUI
       self, selector: #selector(showHub), name: Notification.Name("hubShortcut"), object: nil)
     NotificationCenter.default.addObserver(
       self, selector: #selector(showAffinity), name: Notification.Name("affinityPicker"), object: nil)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(reopenHub(_:)), name: Notification.Name("lightroomPicker"), object: nil)
     DistributedNotificationCenter.default().addObserver(
       self, selector: #selector(reopenHub(_:)), name: Notification.Name("local.unimich.show"),
       object: nil)
@@ -70,7 +72,7 @@ import SwiftUI
   }
   @objc func quitHub() { NSApp.terminate(nil) }
   @objc func reopenHub(_ note: Notification) {
-    if let target = note.object as? String, ["resolve", "affinity"].contains(target) {
+    if let target = note.object as? String, ["resolve", "affinity", "lightroom"].contains(target) {
       model?.choose(target)
       present()
     } else {
@@ -79,6 +81,7 @@ import SwiftUI
   }
   @objc func showHub() {
     if model?.automatic == true, let name = NSWorkspace.shared.frontmostApplication?.localizedName {
+      if name.contains("Lightroom") { model?.choose("lightroom") }
       if name.hasPrefix("Affinity") { model?.choose("affinity") }
       if name.contains("DaVinci Resolve") { model?.choose("resolve") }
     }

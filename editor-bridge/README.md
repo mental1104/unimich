@@ -10,6 +10,7 @@
 | [picker.go](picker.go) 和 [picker/](picker/) | 本机选片窗口、搜索、预览和交接 |
 | [resolve/](resolve/) | Resolve 菜单脚本生成、安装、导入和重连 |
 | [affinity/](affinity/) | Affinity 照片交接和应用启动 |
+| [lightroom/](lightroom/) 和 [macos/Lightroom.swift](macos/Lightroom.swift) | Lightroom Classic 增效工具、收藏夹交接、JPEG 回传 |
 
 各目录的 Go 测试与实现放在一起。Resolve 运行的脚本由 [Unimich.lua](resolve/Unimich.lua) 模板生成。修改模板后重新构建并交接一次选片，避免直接编辑已安装的脚本。
 
@@ -19,7 +20,17 @@
 
 从已有素材中心启动器读取助手位置并原位保留助手。不要移动或删除原安装目录。新装使用 ~/Library/Application Support/Unimich/Bridge，首次引导填写图库站点、NAS 局域网地址和钥匙串密钥。NAS 需已有下文的 UUID 服务和 SMB 权限。首次启用自动导入要在系统辅助功能内允许 UnimichPicker。新机器、证书更换或系统重置权限后可能需重新确认。安装时为新环境预置 Resolve 菜单，实际发送时更新脚本。异常时退出素材中心，从安装目录的 .previous-bridge 恢复上版 editor-bridge 和 Unimich Picker.app，保留助手、配置和批次。
 
+## Lightroom Classic（Mac，实机验收中）
+
+在标准位置安装 Lightroom Classic 后运行 `./unimich editor-bridge install`。插件随素材中心复制到用户的 Adobe Lightroom Modules 目录。重启 Lightroom，在「文件 → 增效工具管理器」核对 Unimich 已启用。保持素材中心运行，首次导入请允许 Lightroom 访问网络卷。
+
+- 前台按素材中心快捷键或用 Lightroom 的「从 Unimich 选片或导入相簿」。选择 Lightroom，勾选后点下方导入，或点上方「导入相簿全部照片」读取当前完整快照。使用与 Resolve 相同的只读 NAS UUID 挂载。手选进入「Unimich / 选片」，整簿进入相簿名带 ID 前缀的收藏夹，重复发送按路径复用，不删除旧成员。
+- 目录写入逐项执行。若中途失败，已加入目录的照片可能保留，排除故障后重试。只在插件核对收藏夹成员并回执后登记可回传的原片。超时后即使照片已出现，也请从素材中心重新发送一次。
+- 勾选「自动叠放新版本」，调色后在 Lightroom 的文件菜单使用「保存所选照片为 Unimich 新版本」。插件检查图库和照片路径，导出原尺寸 sRGB JPEG 至交接目录。素材中心复用既有工作台草稿和独立上传密钥，单张上限 32 MiB，提交成功后清理本次渲染。失败可授权后重试。关闭自动叠放会暂停处理待回传的文件。普通 Lightroom 调整、保存目录或导出到其他位置不会触发回传。
+- 运行 `./unimich editor-bridge check`。另在 editor-bridge 目录用 Lua 5.1 运行 `lua lightroom/test.lua` 做模拟验证。实机还要验证网络卷授权、重复导入、混合相簿、调色及网页叠放。
+
 ## Resolve 相簿交接
+
 
 打开目标工程并选中素材箱。素材中心运行时按 ⌥ 空格，进入「照片时间线」手选，或点「相簿」选择一个相簿。选「全部」「照片」「视频」后点击相簿标题旁对应的导入按钮。⌘ Return 只发送底部手选列表。相簿导入独立于搜索框、已选列表和已加载页数，不受手选 500 项限制。
 
