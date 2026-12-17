@@ -5,6 +5,10 @@ import type { App } from '#test/medium/app.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 import { SharedLinkType } from '@immich/sdk';
 
+test.beforeEach(async ({ context, api }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await context.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
+});
 const setup = (data: MockData) => {
   const asset = factory.asset();
   const link = factory.sharedLink({
@@ -81,8 +85,9 @@ test.describe('asset viewer navbar for the owner', () => {
     await app.viewer.waitForAsset(asset);
 
     await expect(app.viewer.backButton).toBeVisible();
-    await expect(app.viewer.deleteButton).toBeVisible();
-    await expect(app.viewer.permanentlyDeleteButton).toHaveCount(0);
+    await app.viewer.moreButton.click();
+    await expect(page.getByRole('menuitem', { name: 'delete', exact: true })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'permanently_delete', exact: true })).toHaveCount(0);
   });
 
   test('shows permanently delete for a trashed asset opened from /trash', async ({ page, data, app }) => {
@@ -93,7 +98,8 @@ test.describe('asset viewer navbar for the owner', () => {
     await app.timeline.thumbnail(asset).click();
     await app.viewer.waitForAsset(asset);
 
-    await expect(app.viewer.permanentlyDeleteButton).toBeVisible();
-    await expect(app.viewer.deleteButton).toHaveCount(0);
+    await app.viewer.moreButton.click();
+    await expect(page.getByRole('menuitem', { name: 'permanently_delete', exact: true })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'delete', exact: true })).toHaveCount(0);
   });
 });

@@ -70,6 +70,7 @@ test('camera coordinates, preview sampling and pinned exposure follow the displa
   await page.goto(Route.viewAsset({ id: portrait.id }));
   await app.viewer.waitForAsset(portrait);
   await app.viewer.openDetailPanel();
+  await page.getByTestId('capture-tab').click();
   const panel = page.getByTestId('photo-review');
   const region = page.getByTestId('review-region');
   await expect(panel).toContainText('photo_review.missed');
@@ -177,6 +178,7 @@ test('focus boxes are visible without details and the toggle lasts until closing
   await page.setViewportSize(viewport);
 
   await app.viewer.infoButton.click();
+  await page.getByTestId('capture-tab').click();
   await expect(focus).toHaveAttribute('aria-checked', 'true');
   await page.getByTestId('review-band-5').click();
   await expect(mask).toBeVisible();
@@ -250,6 +252,7 @@ test('Canon 7D II single-point AF and a standalone subject distance use separate
   await expect(app.viewer.detailPanel).toHaveCount(0);
   await expect(region).toBeVisible();
   await app.viewer.openDetailPanel();
+  await page.getByTestId('capture-tab').click();
   await expect(panel).toContainText('ONE-SHOT · photo_review.single · photo_review.distance 4.5 m');
   await expect(panel).toContainText('photo_review.captured');
   await app.viewer.nextButton.click();
@@ -307,6 +310,7 @@ test('Canon focus boxes rotate together and zoom to the entire group with detail
   await toggle.click();
   await expect(boxes).toHaveCount(0);
   await app.viewer.openDetailPanel();
+  await page.getByTestId('capture-tab').click();
   await expect(panel).toContainText('ONE-SHOT · photo_review.face_tracking');
   await expect(panel).toContainText('photo_review.boxes');
   await expect(panel).not.toContainText('photo_review.mismatch');
@@ -379,6 +383,7 @@ test('Canon shows dense focus boxes and clears them for edited or hidden metadat
   await expect(boxes.first()).toHaveCSS('border-top-width', '1px');
   await expect(boxes.last()).toBeVisible();
   await app.viewer.openDetailPanel();
+  await page.getByTestId('capture-tab').click();
   await expect(panel).toContainText('AI-FOCUS · photo_review.auto');
   await expect(panel).not.toContainText('photo_review.mismatch');
   await expect(page.getByTestId('review-zoom')).toHaveCount(0);
@@ -424,6 +429,7 @@ test('Sony eye tracking shows the AF box without inferring focus confirmation', 
   await expect(page.getByTestId('review-point')).toHaveCount(0);
 
   await app.viewer.openDetailPanel();
+  await page.getByTestId('capture-tab').click();
   const panel = page.getByTestId('photo-review');
   await expect(panel).toContainText('AF-C · photo_review.animal_eye_tracking');
   await expect(panel).not.toContainText('photo_review.captured');
@@ -499,6 +505,7 @@ test('Nikon 0301 projects FX points directly, keeps real boxes separate and with
   await expect(points.first()).toHaveAttribute('style', /top: 85\.44/);
   await expect(region).toHaveCount(0);
   await app.viewer.openDetailPanel();
+  await page.getByTestId('capture-tab').click();
   await expect(panel).toContainText('photo_review.point_hint');
   await expect(page.getByTestId('review-zoom')).toHaveCount(0);
   await app.viewer.nextButton.click();
@@ -574,6 +581,7 @@ test('Nikon Z5 II point IDs follow portrait rotation, zoom and the current photo
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expectFocusPosition();
   await app.viewer.openDetailPanel();
+  await page.getByTestId('capture-tab').click();
   await expect(points).toBeVisible();
   await expect(page.getByTestId('review-region')).toHaveCount(0);
   await expect(panel.getByText('G11')).toBeVisible();
@@ -619,6 +627,7 @@ test('a version fetch distinguishes a phone subject from a camera AF box', async
   await page.goto(Route.viewAsset({ id: first.id }));
   await app.viewer.waitForAsset(first);
   await app.viewer.openDetailPanel();
+  await page.getByTestId('capture-tab').click();
   const region = page.getByTestId('review-region');
   await expect(region).toBeVisible();
   await expect(page.getByText('scene_ui.version_title', { exact: false })).toBeVisible();
@@ -647,6 +656,7 @@ test('closing details clears the review session and focus zoom, preserving manua
   await page.goto(Route.viewAsset({ id: photo.id }));
   await app.viewer.waitForAsset(photo);
   await app.viewer.openDetailPanel();
+  await page.getByTestId('capture-tab').click();
   const panel = page.getByTestId('photo-review');
   const focus = page.getByTestId('review-focus');
   const zoom = page.getByTestId('review-zoom');

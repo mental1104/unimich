@@ -7,8 +7,10 @@
   import SetVisibilityAction from '#lib/components/asset-viewer/actions/SetVisibilityAction.svelte';
   import type { OnAction, PreAction } from '#lib/components/asset-viewer/actions/action.ts';
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
+  import MenuOption from '#lib/components/shared-components/context-menu/MenuOption.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import { languageManager } from '#lib/managers/language-manager.svelte.ts';
   import { getAlbumAssetActions } from '#lib/services/album.service.ts';
   import { getGlobalActions } from '#lib/services/app.service.ts';
@@ -32,6 +34,8 @@
     mdiArrowRight,
     mdiCrosshairs,
     mdiCrosshairsGps,
+    mdiDeleteForeverOutline,
+    mdiDeleteOutline,
     mdiDotsVertical,
     mdiGrid,
     mdiRobotOutline,
@@ -73,6 +77,8 @@
     onTogglePhotoAi,
   }: Props = $props();
 
+  let deletion = $state<ReturnType<typeof DeleteAction>>();
+  const permanent = $derived(asset.isTrashed || !featureFlagsManager.value.trash);
   const isOwner = $derived(authManager.authenticated && asset.ownerId === authManager.user.id);
   const isLocked = $derived(asset.visibility === AssetVisibility.Locked);
 
@@ -121,7 +127,7 @@
   class="relative isolate flex h-16 place-items-center justify-between px-3 drop-shadow-[0_0_1px_rgba(0,0,0,0.4)] transition-transform duration-200"
 >
   <div class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-24 bg-black/40 mask-smoothstep-to-bottom"></div>
-  <div class="dark flex shrink-0 items-center gap-2 pe-2">
+  <div class="dark flex max-w-[55%] shrink-0 items-center gap-1 overflow-x-auto pe-2 *:shrink-0">
     <ActionButton action={Close} />
     {#if canReview && !asset.isEdited && !asset.exifInfo?.projectionType}
       <button
@@ -133,33 +139,9 @@
         onclick={() => (review.showThirds = !review.showThirds)}
       >
         <Icon icon={mdiRulerSquare} size="18" />
-        {$t('photoStudy.compositionInfo')}
+        <span class="max-sm:sr-only">{$t('photoStudy.compositionInfo')}</span>
       </button>
     {/if}
-  </div>
-
-  <div
-    class="dark -m-1 flex items-center gap-2 overflow-x-auto p-1 *:shrink-0"
-    data-testid="asset-viewer-navbar-actions"
-  >
-    {#if assetViewerManager.isImageLoading}
-      <Tooltip text={$t('loading')}>
-        {#snippet child({ props })}
-          <div {...props} role="status" aria-label={$t('loading')}>
-            <LoadingDots class="me-1" />
-          </div>
-        {/snippet}
-      </Tooltip>
-    {/if}
-    <ActionButton action={Cast} />
-    <ActionButton action={Actions.Share} />
-    <ActionButton action={Actions.Offline} />
-    <ActionButton action={Actions.ZoomIn} />
-    <ActionButton action={Actions.ZoomOut} />
-    <ActionButton action={Actions.PlayMotionPhoto} />
-    <ActionButton action={Actions.StopMotionPhoto} />
-    <ActionButton action={Actions.Copy} />
-    <ActionButton action={Actions.SharedLinkDownload} />
     {#if !review.focus.subject && (review.focus.boxes.length > 0 || review.focus.points.length > 0)}
       <IconButton
         data-testid="viewer-focus-toggle"
@@ -184,20 +166,47 @@
         onclick={() => (reviewId = asset.id)}
       />
     {/if}
-    <ActionButton action={Actions.Info} />
-    {#if onTogglePhotoAi}
+  </div>
+
+  <div
+    class="dark -m-1 flex items-center gap-2 overflow-x-auto p-1 *:shrink-0"
+    data-testid="asset-viewer-navbar-actions"
+  >
+    {#if assetViewerManager.isImageLoading}
+      <Tooltip text={$t('loading')}>
+        {#snippet child({ props })}
+          <div {...props} role="status" aria-label={$t('loading')}>
+            <LoadingDots class="me-1" />
+          </div>
+        {/snippet}
+      </Tooltip>
+    {/if}
+    {#if sharedLink}<ActionButton action={Cast} />{/if}
+    {#if sharedLink}<ActionButton action={Actions.Share} />{/if}
+    <ActionButton action={Actions.Offline} />
+    <ActionButton action={Actions.ZoomIn} />
+    <ActionButton action={Actions.ZoomOut} />
+    <ActionButton action={Actions.PlayMotionPhoto} />
+    <ActionButton action={Actions.StopMotionPhoto} />
+    {#if sharedLink}<ActionButton action={Actions.Copy} />{/if}
+    <ActionButton action={Actions.SharedLinkDownload} />
+
+    {#if onTogglePhotoAi && !asset.hasMetadata}
       <ActionButton action={{ title: $t('photo_ai'), icon: mdiRobotOutline, onAction: onTogglePhotoAi }} />
     {/if}
     <ActionButton action={Actions.Favorite} />
     <ActionButton action={Actions.Unfavorite} />
     <ActionButton action={Actions.Edit} />
+    {#if !sharedLink}<ActionButton action={Actions.Share} />{/if}
+    <ActionButton action={Actions.Info} />
 
     {#if isOwner}
-      <DeleteAction {asset} {onAction} {preAction} {onUndoDelete} />
+      <DeleteAction bind:this={deletion} shortcutOnly={!sharedLink} {asset} {onAction} {preAction} {onUndoDelete} />
     {/if}
 
     {#if !sharedLink}
       <ButtonContextMenu direction="left" align="top-right" color="secondary" title={$t('more')} icon={mdiDotsVertical}>
+        <ActionMenuItem action={Actions.Copy} /><ActionMenuItem action={Cast} />
         <ActionMenuItem action={Actions.PlaySlideshow} />
 
         <ActionMenuItem action={Actions.Download} />
@@ -245,6 +254,13 @@
           <ActionMenuItem action={Actions.RefreshMetadataJob} />
           <ActionMenuItem action={Actions.RegenerateThumbnailJob} />
           <ActionMenuItem action={Actions.TranscodeVideoJob} />
+          <hr />
+          <MenuOption
+            text={$t(permanent ? 'permanently_delete' : 'delete')}
+            icon={permanent ? mdiDeleteForeverOutline : mdiDeleteOutline}
+            textColor="text-red-700"
+            onClick={() => void deletion?.trashOrDelete()}
+          />
         {/if}
       </ButtonContextMenu>
     {/if}

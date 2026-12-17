@@ -60,6 +60,7 @@
   import PhotoViewer from './PhotoViewer.svelte';
   import SlideshowBar from './SlideshowBar.svelte';
   import SlideshowMetadataOverlay from './SlideshowMetadataOverlay.svelte';
+  import VersionPicker from './VersionPicker.svelte';
   import VideoViewer from './VideoWrapperViewer.svelte';
   import EditorPanel from './editor/EditorPanel.svelte';
   import CropArea from './editor/transform-tool/CropArea.svelte';
@@ -223,6 +224,21 @@
   let fullscreenElement = $state<Element>();
 
   let isPlayingOriginalVideo = $state($alwaysLoadOriginalVideo);
+  let detailTab = $state<'info' | 'shoot' | 'versions'>('info');
+  const canPick = $derived(
+    !!stack &&
+      !authManager.isSharedLink &&
+      authManager.authenticated &&
+      visibleStackAssets.length > 1 &&
+      visibleStackAssets.every(
+        (item) => item.ownerId === authManager.user.id && item.type === AssetTypeEnum.Image && !item.isTrashed,
+      ),
+  );
+  function openVersions() {
+    detailTab = 'versions';
+    isPhotoAiOpen = false;
+    if (!assetViewerManager.isShowDetailPanel) assetViewerManager.toggleDetailPanel();
+  }
   let isPhotoAiOpen = $state(false);
   let reviewDraft = $state<{ assetId: string; quote: string }>();
   let slideshowStartAssetId = $state<string>();
@@ -647,6 +663,10 @@
       !showActivityPanel,
   );
 
+  $effect(() => {
+    if (showDetailPanel) isPhotoAiOpen = false;
+  });
+
   // 从审阅台显式进入时打开聊天并预填评语，用户仍可修改和决定是否发送。
   $effect(() => {
     const id = asset.id;
@@ -847,12 +867,36 @@
       data-testid="detail-panel"
       class={[
         'row-span-4 row-start-1 overflow-y-auto bg-light transition-all dark:border-l dark:border-s-immich-dark-gray',
-        showDetailPanel ? 'w-90' : 'w-100',
+        showDetailPanel ? 'w-[min(100vw,clamp(360px,26vw,400px))]' : 'w-100',
       ]}
       translate="yes"
     >
       {#if showDetailPanel}
-        <DetailPanel {asset} currentAlbum={album} {review} {photoExif} />
+        <DetailPanel
+          {asset}
+          currentAlbum={album}
+          {review}
+          {photoExif}
+          bind:tab={detailTab}
+          hasVersions={canPick}
+          onAi={canOpenPhotoAi ? togglePhotoAi : undefined}
+        >
+          {#snippet versionsPanel()}
+            {#if stack && canPick}
+              {#key stack.id}
+                <VersionPicker
+                  {stack}
+                  assets={visibleStackAssets}
+                  current={currentId}
+                  select={(item) => {
+                    previewStackedAsset = undefined;
+                    cursor.current = item;
+                  }}
+                />
+              {/key}
+            {/if}
+          {/snippet}
+        </DetailPanel>
       {:else if assetViewerManager.isShowEditor}
         <EditorPanel {asset} onClose={closeEditor} />
       {/if}
@@ -870,6 +914,12 @@
         <span class="shrink-0 font-semibold"
           >{$t(versions.matched ? 'scene_ui.version_title' : 'scene_ui.group_title')} · {stackedAssets.length}</span
         >
+        {#if canPick && canReadMetadata}<button
+            type="button"
+            data-testid="open-versions"
+            class="shrink-0 rounded-full bg-white/15 px-3 py-1 font-medium hover:bg-white/30"
+            onclick={openVersions}>{$t('version_picker.versions')} · {$t('version_picker.picker')} ↗</button
+          >{/if}
         <span class="truncate text-white/80" title={asset.originalFileName}>{asset.originalFileName}</span>
       </div>
       <div class="no-wrap horizontal-scrollbar relative flex flex-row overflow-x-auto overflow-y-hidden">

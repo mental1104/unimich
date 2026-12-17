@@ -50,9 +50,11 @@ test.describe('search gallery viewer', () => {
     await page.goto(searchAssetUrl(assets[0]));
     await app.viewer.waitForAsset(assets[0]);
 
-    await app.viewer.deleteButton.click();
+    await app.viewer.moreButton.click();
+    await page.getByRole('menuitem', { name: 'delete', exact: true }).click();
     await app.viewer.waitForAsset(assets[1]);
-    await app.viewer.deleteButton.click();
+    await app.viewer.moreButton.click();
+    await page.getByRole('menuitem', { name: 'delete', exact: true }).click();
     await app.viewer.waitForAsset(assets[2]);
 
     expect(api.deleteAssets).toHaveBeenCalledWith({ body: { ids: [assets[0].id], force: false } });
@@ -69,7 +71,8 @@ test.describe('search gallery viewer', () => {
     await app.viewer.waitForAsset(assets[0]);
     await app.viewer.nextButton.click();
     await app.viewer.waitForAsset(assets[1]);
-    await app.viewer.deleteButton.click();
+    await app.viewer.moreButton.click();
+    await page.getByRole('menuitem', { name: 'delete', exact: true }).click();
     await app.viewer.waitForAsset(assets[2]);
 
     await app.viewer.nextButton.click();
@@ -78,7 +81,8 @@ test.describe('search gallery viewer', () => {
     await app.viewer.waitForAsset(assets[4]);
     await expect(app.viewer.nextButton).toHaveCount(0);
 
-    await app.viewer.deleteButton.click();
+    await app.viewer.moreButton.click();
+    await page.getByRole('menuitem', { name: 'delete', exact: true }).click();
     await app.viewer.waitForAsset(assets[3]);
     await expect(app.viewer.previousButton).toBeVisible();
 

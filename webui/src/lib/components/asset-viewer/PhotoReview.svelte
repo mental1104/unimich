@@ -128,11 +128,14 @@
 {#snippet fields(items: [string, string][], previous?: [string, string][], label?: string)}
   {const rows = $derived(comparisonRows(items, previous))}
   {#if rows.length}
-    <dl class="grid auto-cols-fr grid-flow-col divide-x divide-gray-200 py-2.5 dark:divide-gray-700" aria-label={label}>
+    <dl class="grid auto-cols-fr grid-flow-col py-3" aria-label={label}>
       {#each rows as { name, value, old } (name)}
-        <div class="px-1 wrap-anywhere">
+        <div class="flex flex-col px-1 wrap-anywhere">
           <dt class="text-xs text-gray-600 dark:text-gray-400">{name}</dt>
-          <dd class="mt-1 font-medium tabular-nums" class:text-primary={!!old && !!value && old !== value}>
+          <dd
+            class={['-order-1 mb-1 font-semibold tabular-nums', label ? 'text-sm' : 'text-base tracking-tight']}
+            class:text-primary={!!old && !!value && old !== value}
+          >
             {value ?? $t('photo_review.missing')}
           </dd>
           {#if previous}
@@ -172,11 +175,34 @@
             </button>
           </div>
         {/if}
-        <div class="divide-y divide-gray-200 rounded-xl bg-gray-100 text-center dark:divide-gray-700 dark:bg-gray-800">
+        <div class="rounded-xl bg-slate-100 text-center dark:bg-gray-800">
           {@render fields(settings.exposure, comparing?.exposure)}
-          {@render fields(settings.whiteBalance, comparing?.whiteBalance, $t('white_balance'))}
+          {#if settings.whiteBalance.length || comparing?.whiteBalance.length}
+            <div class="mx-2 border-t border-black/10 dark:border-white/10">
+              {@render fields(settings.whiteBalance, comparing?.whiteBalance, $t('white_balance'))}
+              {const temperature = $derived(capture?.temperatureK ?? exif.whiteBalance?.temperature)}
+              {#if temperature}<div
+                  class="relative mx-2 mb-3 h-1 rounded-full bg-linear-to-r from-blue-400 via-stone-200 to-amber-400"
+                >
+                  <span
+                    class="absolute -top-1 size-3 -translate-x-1/2 rounded-full border-2 border-white bg-gray-700 shadow-sm"
+                    style:left={Math.min(100, Math.max(0, (temperature - 2000) / 80)) + '%'}
+                  ></span>
+                </div>{/if}
+            </div>{/if}
         </div>
       </div>
+    {/if}
+    {#if histogram}
+      <ReviewHistogram
+        {histogram}
+        {asset}
+        {frame}
+        {review}
+        onMask={(image, label) => {
+          review.mask = image && frame ? { key: frame.key, image, label } : undefined;
+        }}
+      />
     {/if}
     {#if asset.isEdited && (hasTarget || codes.length || histogram)}
       <p class="py-2 text-xs text-gray-600 dark:text-gray-400">{$t('photo_review.edited')}</p>
@@ -217,7 +243,12 @@
           <p>{[focus, distance && $t('photo_review.distance') + ' ' + distance].filter(Boolean).join(' · ')}</p>
         {/if}
         <div class="flex flex-wrap items-center justify-between gap-1">
-          {#if status}<span class="text-xs text-gray-600 dark:text-gray-400">{status}</span>{/if}
+          {#if status}<span class="text-xs text-gray-600 dark:text-gray-400"
+              >{#if capture?.focusAcquired !== undefined}<span
+                  class={capture.focusAcquired ? 'text-emerald-500' : 'text-amber-500'}
+                  >●
+                </span>{/if}{status}</span
+            >{/if}
           {#if zoomTarget}
             <button
               type="button"
@@ -267,17 +298,6 @@
         </h3>
         <span class="tabular-nums">{distance}</span>
       </section>
-    {/if}
-    {#if histogram}
-      <ReviewHistogram
-        {histogram}
-        {asset}
-        {frame}
-        {review}
-        onMask={(image, label) => {
-          review.mask = image && frame ? { key: frame.key, image, label } : undefined;
-        }}
-      />
     {/if}
     {#if extras.length}
       <details bind:open={review.expanded} class="py-2">

@@ -339,7 +339,8 @@ const createViewer = (page: Page) => {
     unarchive: () => moreMenuItem('unarchive'),
 
     permanentlyDelete: async () => {
-      await page.getByLabel('permanently_delete', { exact: true }).click();
+      await page.getByLabel('more', { exact: true }).click();
+      await page.getByRole('menuitem', { name: 'permanently_delete', exact: true }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'delete', exact: true }).click();
     },
 

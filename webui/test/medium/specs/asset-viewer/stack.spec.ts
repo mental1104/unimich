@@ -28,3 +28,101 @@ test('stack strip lists the stack and the detail panel follows the selected asse
   await app.viewer.stackThumbnail(second).click();
   await expect(app.viewer.tags.first()).toHaveText('test/2');
 });
+
+test('compares siblings and branch tips without attaching unrecorded files', async ({ page, data, app, api }) => {
+  const [root, warm, cold, retouch, unknown] = ['root', 'warm', 'cold', 'retouch', 'unknown'].map((originalFileName) =>
+    factory.asset({ originalFileName }),
+  );
+  const stack = factory.stack({ assets: [root, warm, cold, retouch, unknown] });
+  data.addStacks(stack);
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await page.route('**/api/fork/scene-stacks/query', (r) => r.fulfill({ json: { groups: [] } }));
+  await page.route('**/api/fork/photo-versions/query', (r) => r.fulfill({ json: [stack.id] }));
+  await page.route('**/api/fork/photo-edit-advice', (r) =>
+    r.fulfill({ json: { enabled: true, projects: [{ assetId: root.id }] } }),
+  );
+  await page.route('**/api/fork/photo-edit-advice/assets/' + root.id, (r) =>
+    r.fulfill({
+      json: {
+        assetId: root.id,
+        versions: [warm, cold, retouch].map((a) => ({
+          id: a.id,
+          createdAt: '2026-01-01',
+          committedAt: '2026-01-02',
+          note: a.originalFileName,
+          parentId: a === retouch ? warm.id : null,
+        })),
+      },
+    }),
+  );
+  await page.route('**/api/stacks/' + stack.id, (r) =>
+    r.request().method() === 'PUT'
+      ? r.fulfill({ json: { ...stack, primaryAssetId: r.request().postDataJSON().primaryAssetId } })
+      : r.fallback(),
+  );
+  await page.goto(Route.viewAsset({ id: root.id }));
+  await app.viewer.waitForAsset(root);
+  await page.getByTestId('open-versions').click();
+  const panel = app.viewer.detailPanel;
+  await expect(panel.getByText('version_picker.unlinked')).toHaveCount(1);
+  await panel.getByTestId('branch-compare').first().click();
+  const dialog = page.getByRole('dialog', { name: 'version_picker.picker' });
+  await expect(dialog.getByRole('img')).toHaveCount(2);
+  await expect(dialog.getByAltText('warm')).toBeVisible();
+  await dialog.getByText('version_picker.tips').click();
+  await expect(dialog.getByAltText('retouch')).toBeVisible();
+  await expect(dialog.getByAltText('warm')).toHaveCount(0);
+  await dialog.getByText('version_picker.slide').click();
+  await expect(dialog.getByLabel('version_picker.split')).toBeVisible();
+  await dialog.getByText('version_picker.grid', { exact: false }).click();
+  await dialog.getByText('version_picker.reference').click();
+  await expect(dialog.getByRole('img')).toHaveCount(3);
+  await dialog.getByText('version_picker.set', { exact: true }).first().click();
+  await expect(dialog.getByText('★ version_picker.primary')).toHaveCount(1);
+  await dialog.getByRole('button', { name: 'close', exact: true }).click();
+  await panel.getByRole('button', { name: /warm/ }).first().click();
+  await expect(panel.getByRole('link', { name: /version_picker.edit/ })).toHaveAttribute(
+    'href',
+    '/photo-edit-advice?assetId=' + root.id + '&fromVersion=' + warm.id,
+  );
+});
+
+test('can reach the fifth branch and compare a single parent edge', async ({ page, data, app, api }) => {
+  const root = factory.asset({ originalFileName: 'root' });
+  const children = Array.from({ length: 5 }, (_, i) => factory.asset({ originalFileName: 'child-' + i }));
+  const stack = factory.stack({ assets: [root, ...children] });
+  data.addStacks(stack);
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await page.route('**/api/fork/scene-stacks/query', (r) => r.fulfill({ json: { groups: [] } }));
+  await page.route('**/api/fork/photo-versions/query', (r) => r.fulfill({ json: [stack.id] }));
+  await page.route('**/api/fork/photo-edit-advice', (r) =>
+    r.fulfill({ json: { enabled: true, projects: [{ assetId: root.id }] } }),
+  );
+  await page.route('**/api/fork/photo-edit-advice/assets/' + root.id, (r) =>
+    r.fulfill({
+      json: {
+        assetId: root.id,
+        versions: children.map((a) => ({
+          id: a.id,
+          createdAt: '2026-01-01',
+          committedAt: '2026-01-02',
+          note: a.originalFileName,
+          parentId: null,
+        })),
+      },
+    }),
+  );
+  await page.goto(Route.viewAsset({ id: root.id }));
+  await app.viewer.waitForAsset(root);
+  await page.getByTestId('open-versions').click();
+  await page.getByTestId('branch-compare').click();
+  const dialog = page.getByRole('dialog', { name: 'version_picker.picker' });
+  await expect(dialog.getByRole('img')).toHaveCount(4);
+  await dialog.getByRole('button', { name: 'next', exact: true }).click();
+  await expect(dialog.getByAltText('child-4')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await app.viewer.detailPanel.getByRole('button', { name: 'version_picker.path' }).first().click();
+  await expect(dialog.getByAltText('root')).toBeVisible();
+  await expect(dialog.getByAltText('child-0')).toBeVisible();
+});

@@ -1,3 +1,7 @@
+2026-12-17 | Web 照片详情与分支版本选片
+- 基于 dev 245da4789，沿用官方 v3.4.2，未同步上游。AssetViewer、AssetViewerNavBar、DeleteAction、DetailPanel、PhotoReview 区分信息、摄影、版本与 AI 入口；整理画面辅助、曝光和白平衡，保留共享页和快捷键，常规删除移入更多。VersionPicker、version-tree 只用本人当前可见堆叠内已提交的工作台来源建单父树，不从时间或封面推断。点线比父子，分叉比起点或末端，最多四张分页、双图滑动、联动缩放平移。复用 stack.service 切换主版本，搁置留在本浏览器；photo-edit-advice 页面按指定节点预选上传父版本。新增三语文案。未改 HTTP、数据库、原生客户端或编辑器桥接，工作室保持本机范围。
+- Mac mini Web 构建、ESLint、tsc、Svelte 检查通过，复用构建目录并清理三份过渡包约 99 MiB。初轮查看器全套遇到部分旧接口模拟缺失和归档导航超时，中止后针对本轮调整详情、工具栏、导航、搜索、分支测试与 app.ts，按照片路由过滤混合时间线样本。Chrome for Testing 156 模拟接口 41 项和中文界面检查通过。NAS 静态入口 7b8f038f、备份、健康、匿名鉴权通过，线上页面模拟接口 13 项通过。全套未重跑，真实图库回传、Safari 与原生端未验证。异常用 web-version-tree-20261217/previous.tar.gz 恢复入口并重启 API；主版本需在堆叠中重新指定。
+
 2026-12-17 | 原生移动端普通云视频 HLS 按网速切换高清档
 - 基于 dev b7d2efce0，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。Go application/hls.go、httpapi/hls.go 为 Fork 复用会话主清单增加可选 profile=mobile-hd，见 openapi/README.md。普通登录会话按源片短边提供 720p、1080p，优先 HEVC；源片短边不足 720、共享链接、API Key 和未指定偏好的请求沿用原配置。无数据库、官方 SDK、分片路径或访问权限变更。旧 Nest verify.mjs 缺 server/dist/controllers/index.js 无法运行，核对两份 JSON 后确认仅完整 Fork 文档含此路径。
 - iOS VideoPlaybackSession 与 ForkHLSPlayback 仅在原生手机、平板普通视频使用复用 HLS 时请求高清，撤销这一路径起播前八秒的 1.5 Mbps 限制，由 AVPlayer 自适应。设备类型在客户端判断，参数不作设备认证。保留 Wi-Fi 无隧道原片、旧接口、全景与预览策略。VideoCohortAcceptance 记录显示尺寸与清单码率。

@@ -37,6 +37,7 @@ test.describe('detail panel', () => {
     await page.goto(Route.viewAsset({ id: full.id }));
     await app.viewer.waitForAsset(full);
     await app.viewer.openDetailPanel();
+    await page.getByTestId('capture-tab').click();
     const settings = app.viewer.detailPanel.getByLabel('white_balance', { exact: true });
     await expect(settings.locator('dt')).toHaveText([
       'white_balance',
@@ -45,14 +46,18 @@ test.describe('detail panel', () => {
     ]);
     await expect(settings.locator('dd')).toHaveText(['white_balance_auto 1', '5580 K', '+1 / -2']);
     api.emit('on_asset_update', { ...full, exifInfo: { ...full.exifInfo, description: 'updated' } });
+    await app.viewer.detailPanel.getByRole('button', { name: 'info', exact: true }).click();
     await expect(app.viewer.description).toHaveValue('updated');
+    await page.getByTestId('capture-tab').click();
     await expect(settings.locator('dd')).toHaveText(['white_balance_auto 1', '5580 K', '+1 / -2']);
     api.emit('on_asset_update', {
       ...full,
       checksum: 'changed-source',
       exifInfo: { ...full.exifInfo, description: 'new source' },
     });
+    await app.viewer.detailPanel.getByRole('button', { name: 'info', exact: true }).click();
     await expect(app.viewer.description).toHaveValue('new source');
+    await page.getByTestId('capture-tab').click();
     await expect(settings).toHaveCount(0);
     await app.viewer.nextButton.click();
     await app.viewer.waitForAsset(partial);
@@ -232,6 +237,7 @@ test.describe('detail panel', () => {
     await page.goto(Route.viewAsset({ id: asset.id }));
     await app.viewer.waitForAsset(asset);
     await app.viewer.openDetailPanel();
+    await page.getByTestId('capture-tab').click();
     const panel = app.viewer.detailPanel;
     await expect(panel.getByRole('link', { name: 'Example 35mm' })).toBeVisible();
     await expect(panel.locator('dl dd')).toHaveText(['ƒ/2.8', '35 mm']);
@@ -246,6 +252,7 @@ test.describe('detail panel', () => {
     await page.goto(Route.viewAsset({ id: canon.id }));
     await app.viewer.waitForAsset(canon);
     await app.viewer.openDetailPanel();
+    await page.getByTestId('capture-tab').click();
     await expect(app.viewer.detailPanel.getByText('Canon EOS R5')).toBeVisible();
 
     await app.viewer.nextButton.click();

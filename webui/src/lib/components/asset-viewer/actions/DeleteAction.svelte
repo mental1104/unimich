@@ -14,17 +14,18 @@
   import type { OnAction, PreAction } from './action';
 
   interface Props {
+    shortcutOnly?: boolean;
     asset: AssetResponseDto;
     onAction: OnAction;
     preAction: PreAction;
     onUndoDelete?: OnUndoDelete;
   }
 
-  let { asset, onAction, preAction, onUndoDelete = undefined }: Props = $props();
+  let { shortcutOnly = false, asset, onAction, preAction, onUndoDelete = undefined }: Props = $props();
 
   const forceDefault = $derived(asset.isTrashed || !featureFlagsManager.value.trash);
 
-  const trashOrDelete = async (forceRequest?: boolean) => {
+  export async function trashOrDelete(forceRequest?: boolean) {
     const timelineAsset = toTimelineAsset(asset);
     const force = forceDefault || forceRequest;
 
@@ -55,7 +56,7 @@
       [timelineAsset],
       onUndoDelete,
     );
-  };
+  }
 </script>
 
 <svelte:document
@@ -65,11 +66,12 @@
   ]}
 />
 
-<IconButton
-  color="secondary"
-  shape="round"
-  variant="ghost"
-  icon={forceDefault ? mdiDeleteForeverOutline : mdiDeleteOutline}
-  aria-label={forceDefault ? $t('permanently_delete') : $t('delete')}
-  onclick={() => trashOrDelete()}
-/>
+{#if !shortcutOnly}<IconButton
+    color="secondary"
+    shape="round"
+    variant="ghost"
+    icon={forceDefault ? mdiDeleteForeverOutline : mdiDeleteOutline}
+    aria-label={forceDefault ? $t('permanently_delete') : $t('delete')}
+    onclick={() => trashOrDelete()}
+  />
+{/if}

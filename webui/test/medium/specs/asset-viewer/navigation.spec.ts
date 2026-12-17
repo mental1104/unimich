@@ -1,10 +1,15 @@
 import { Route } from '#lib/route.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
+import { AssetTypeEnum } from '@immich/sdk';
 
+test.beforeEach(async ({ context, api }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await context.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
+});
 test.describe('asset viewer navigation', () => {
   test.describe('/photos/:id', () => {
     test('moves between assets with buttons and arrow keys', async ({ page, data, app }) => {
-      const assets = data.addTimeline({ years: 1 });
+      const assets = data.addTimeline({ years: 1 }).filter((asset) => asset.type === AssetTypeEnum.Image);
       await page.goto(Route.viewAsset({ id: assets[40].id }));
       await app.viewer.waitForAsset(assets[40]);
 
@@ -31,7 +36,7 @@ test.describe('asset viewer navigation', () => {
     });
 
     test('hides the navigation button at either end', async ({ page, data, app }) => {
-      const assets = data.addTimeline({ years: 1 });
+      const assets = data.addTimeline({ years: 1 }).filter((asset) => asset.type === AssetTypeEnum.Image);
 
       await page.goto(Route.viewAsset({ id: assets[0].id }));
       await app.viewer.waitForAsset(assets[0]);
@@ -45,13 +50,15 @@ test.describe('asset viewer navigation', () => {
     });
 
     test('delete advances to the next asset', async ({ page, data, api, app }) => {
-      const assets = data.addTimeline({ years: 1 });
+      const assets = data.addTimeline({ years: 1 }).filter((asset) => asset.type === AssetTypeEnum.Image);
       await page.goto(Route.viewAsset({ id: assets[40].id }));
       await app.viewer.waitForAsset(assets[40]);
 
-      await app.viewer.deleteButton.click();
+      await app.viewer.moreButton.click();
+      await page.getByRole('menuitem', { name: 'delete', exact: true }).click();
       await app.viewer.waitForAsset(assets[41]);
-      await app.viewer.deleteButton.click();
+      await app.viewer.moreButton.click();
+      await page.getByRole('menuitem', { name: 'delete', exact: true }).click();
       await app.viewer.waitForAsset(assets[42]);
 
       expect(api.deleteAssets).toHaveBeenCalledWith({ body: { ids: [assets[40].id], force: false } });
@@ -59,13 +66,15 @@ test.describe('asset viewer navigation', () => {
     });
 
     test('delete at the end goes back to the previous asset', async ({ page, data, api, app }) => {
-      const assets = data.addTimeline({ years: 1 });
+      const assets = data.addTimeline({ years: 1 }).filter((asset) => asset.type === AssetTypeEnum.Image);
       await page.goto(Route.viewAsset({ id: assets.at(-1)!.id }));
       await app.viewer.waitForAsset(assets.at(-1)!);
 
-      await app.viewer.deleteButton.click();
+      await app.viewer.moreButton.click();
+      await page.getByRole('menuitem', { name: 'delete', exact: true }).click();
       await app.viewer.waitForAsset(assets.at(-2)!);
-      await app.viewer.deleteButton.click();
+      await app.viewer.moreButton.click();
+      await page.getByRole('menuitem', { name: 'delete', exact: true }).click();
       await app.viewer.waitForAsset(assets.at(-3)!);
 
       expect(api.deleteAssets).toHaveBeenCalledWith({ body: { ids: [assets.at(-1)!.id], force: false } });

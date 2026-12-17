@@ -153,7 +153,7 @@ const handleRemoveFromStack = async (stack: StackResponseDto, asset: AssetRespon
   }
 };
 
-const handleSetPrimaryAsset = async (stack: StackResponseDto, asset: AssetResponseDto) => {
+export const handleSetPrimaryAsset = async (stack: StackResponseDto, asset: AssetResponseDto) => {
   const $t = await getFormatter();
 
   try {

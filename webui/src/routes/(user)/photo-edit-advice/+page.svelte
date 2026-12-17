@@ -91,7 +91,12 @@
         if (signal.aborted) return;
         originalRevision = revision?.revision ?? null;
         originalSourceVersion = revision?.sourceVersion ?? null;
-        selectedId = history.versions.at(-1)?.id ?? null;
+        const requested = page.url.searchParams.get('fromVersion');
+        showUpload = requested !== null;
+        selectedId =
+          requested === null
+            ? (history.versions.at(-1)?.id ?? null)
+            : (history.versions.find((v) => v.id === requested)?.id ?? null);
       }
     } catch (error_) {
       if (!signal.aborted) error = error_ instanceof Error ? error_.message : $t('photo_edit_failed');
@@ -594,7 +599,7 @@
                 <p class="font-medium">{report.plan.style}</p>
                 <div class="flex flex-wrap gap-2" role="group" aria-label={$t('photo_edit_software')}>
                   {#each Object.keys(software) as key (key)}
-                    {@const app = key as keyof typeof software}
+                    {const app = $derived(key as keyof typeof software)}
                     <button class={control} type="button" aria-pressed={tab === app} onclick={() => (tab = app)}
                       >{software[app]}</button
                     >
