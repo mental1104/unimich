@@ -96,6 +96,7 @@ struct AppShellView: View {
     }
 
     @State private var panel: Panel?
+    @State private var showsStudio = false
     @State private var showsSync = false
     @State private var peoplePath = NavigationPath()
     @State private var mapPath = NavigationPath()
@@ -448,7 +449,7 @@ struct AppShellView: View {
                             ExploreOverview(source: source, media: media, assetDetails: assetDetails, opening: libraryOpening,
                                             active: tabSelectionState.selection == .search, placesMapSource: placesMapSource,
                                             context: rootCollectionNavigation, showAccount: showAccount,
-                                            search: { panel = .search })
+                                            studio: { showsStudio = true }, search: { panel = .search })
                         } else {
                             ContentUnavailableView("Explore", systemImage: "safari",
                                                    description: Text("Connect to your library to explore photos."))
@@ -540,6 +541,17 @@ struct AppShellView: View {
         }
         .gallerySyncPresentation(isPresented: $showsSync) {
             GallerySyncPanel(media: media).environment(libraryIndex)
+        }
+        .fullScreenCover(isPresented: $showsStudio) {
+            NavigationStack {
+                if let source = browsingRepository {
+                    StudioView(source: source, media: media)
+                        .id(media.management.generation)
+                } else {
+                    ContentUnavailableView("Library", systemImage: "photo")
+                        .toolbar { Button("Done") { showsStudio = false } }
+                }
+            }
         }
         .sheet(item: $panel) { value in
             panelView(value)
@@ -792,6 +804,7 @@ struct AppShellView: View {
                 guard restoreFilterFor != scope else { return }
                 restoreFilterFor = scope
                 panel = nil
+                showsStudio = false
                 showsSync = false
                 #if DEBUG
                     if previewRepository != nil {
@@ -936,6 +949,7 @@ struct AppShellView: View {
         case .memories: panel = .memories
         case .sharedLinks: panel = .sharedLinks
         case .tags: panel = .tags
+        case .studio: showsStudio = true
         case .sync: showsSync.toggle()
         case .account: showAccount()
         case .albums:
@@ -1385,6 +1399,7 @@ private struct ExploreOverview: View {
     let placesMapSource: LibraryPlacesMapSource?
     let context: LibraryCollectionNavigation
     let showAccount: () -> Void
+    let studio: () -> Void
     let search: () -> Void
 
     var body: some View {
@@ -1443,6 +1458,11 @@ private struct ExploreOverview: View {
         }
         .navigationTitle("Explore")
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(action: studio) {
+                    Label("Studio", systemImage: "rectangle.on.rectangle.angled").labelStyle(.titleAndIcon)
+                }.accessibilityIdentifier("open-studio")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Search", systemImage: "magnifyingglass", action: search)
             }

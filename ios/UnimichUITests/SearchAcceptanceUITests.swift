@@ -2,6 +2,52 @@ import XCTest
 
 /// 在独立DEBUG宿主验证真实搜索视图；全部账号、结果和像素为本地合成资料。
 final class SearchAcceptanceUITests: XCTestCase {
+    @MainActor func testStudio() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing-profile", "-ui-testing-signed-in", "-ui-testing-studio"]
+        app.launchEnvironment["REMMICH_UI_TEST_PREFERENCES_SUITE"] = "studio-" + UUID().uuidString
+        app.launchEnvironment["REMMICH_UI_TEST_LANGUAGE"] = "zh-Hans"
+        app.launch()
+        XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 15))
+        func tap(_ id: String) {
+            let button = app.buttons[id].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 8))
+            button.tap()
+        }
+        if app.buttons["sidebar-account"].exists {
+            tap("sidebar-rectangle.on.rectangle.angled")
+        } else {
+            primaryTab("探索", in: app).tap()
+            tap("open-studio")
+        }
+        XCTAssertTrue(app.buttons["studio-pick"].firstMatch.waitForExistence(timeout: 8))
+        capture("studio-home", app: app)
+        tap("studio-pick")
+        tap("studio-next")
+        tap("studio-page")
+        tap("studio-candidate")
+        capture("studio-choice", app: app)
+        tap("studio-save")
+        let next = app.buttons["studio-next"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 6))
+        XCTAssertEqual(next.label, "完成工作")
+        next.tap()
+        XCTAssertEqual(next.label, "重新打开")
+        capture("studio-done", app: app)
+        next.tap()
+        XCTAssertEqual(next.label, "完成工作")
+        app.segmentedControls.buttons["逐张复盘"].firstMatch.tap()
+        tap("studio-next")
+        tap("studio-inspect")
+        tap("studio-inspect-close")
+        tap("studio-save")
+        tap("studio-skip")
+        tap("studio-back")
+        XCTAssertTrue(next.waitForExistence(timeout: 6))
+        capture("studio-review", app: app)
+    }
+
     @MainActor func testExploreStories() {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing-profile", "-ui-testing-signed-in", "-ui-testing-stories"]

@@ -2041,3 +2041,40 @@ extension LibraryMutationClient {
         return try await send("POST", ["fork", "search", "explore"], body: body, expectedStatus: 200)
     }
 }
+
+nonisolated struct StudioFrame: Decodable, Sendable {
+    struct Point: Decodable, Sendable {
+        let x: Double
+        let y: Double
+        let kind: String?
+        let confidence: Double?
+
+        var valid: Bool {
+            (0 ... 1).contains(x) && (0 ... 1).contains(y) && (0 ... 1).contains(confidence ?? 1)
+        }
+    }
+
+    struct Analysis: Decodable, Sendable {
+        let width: Double
+        let height: Double
+        let points: [Point]
+
+        func matches(width w: Int, height h: Int) -> Bool {
+            width > 0 && height > 0 && w > 0 && h > 0 && abs(width * Double(h) / (height * Double(w)) - 1) < 0.01
+        }
+    }
+
+    let id: String
+    let analysis: Analysis?
+    let manual: Point?
+}
+
+extension LibraryMutationClient {
+    func studioFrame(id: String) async throws -> StudioFrame {
+        guard UUID(uuidString: id) != nil else { throw LibraryWriteError.invalidID }
+        let data = try await send("GET", ["fork", "framing", id], expectedStatus: 200)
+        let frame = try JSONDecoder().decode(StudioFrame.self, from: data)
+        guard frame.id == id else { throw LibraryWriteError.malformedResponse }
+        return frame
+    }
+}

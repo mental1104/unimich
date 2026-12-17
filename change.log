@@ -1,3 +1,9 @@
+2026-12-17 | 原生工作室与构图复盘
+- 来源 dev d69a7d904，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。AppShellView、LibraryNavigationSidebar 在手机图库菜单、探索页与平板侧栏提供工作室入口。StudioView 按相册搜索、切换逐张复盘和同组选片，可比较每页最多四张、重选、放大、查看参数与构图参考线。沿用服务端的完整相似组和已有构图结果，保留原生时间线逻辑，不推理或改写照片。
+- StudioWork 以服务器、用户、相册、目标隔离本机进度和笔记，处理状态与显式完成分开，支持重开和内容变化提示。选片仅记录选择。ImmichTimelineRepository、LibraryMutationClient 复用相册、时间桶、scene-stacks 与 framing 读接口，无数据库、Web、官方 API、OpenAPI 或 SDK 契约变更。Web 浏览器本地记录不与 App 互通。
+- Unimich 0.7.1 (5)，Xcode 27.2。StudioWorkTests 和 LocalMediaMetadataHTTPTests 共 21 项通过。iPhone 17e 与 iPad Pro 13 英寸 M5 模拟器合成资料完成选片翻页、保存、完成与重开、复盘、构图开关和跳过。最后一轮取消只读照片按钮的变暗效果、构图面板改全屏后，以 iPhone 18 Pro 模拟器登录现有账号只读核对相册、复盘、构图和同组展示。另从手机图库菜单进入真实相册，核对拍摄参数、黄金分割参考线与服务端标记显示。真实相册不写入选择，不更改照片。
+- arm64 Debug 签名包来自隔离工作区，源码摘要 1e0d6f22f1fe，验签通过且补丁与暂存代码一致。保留内置盘约 142 MiB 安装包与测试证据，清理被替换的包和约 2.2 GiB 临时签名构建目录。iPhone 15 Pro、iPad Pro 11 英寸第四代安装前检查均返回 CoreDevice 4016，未更新真机。未验证超大相册、并发多窗口写入、跨端同步或官方客户端。独立摄影专题、编辑建议与人工修正未纳入本轮。若出现错图、权限或进度异常，回退该提交并原位重装旧版，保留沙盒内 Studio 记录。
+
 2026-12-17 | 移动端对齐 Web 探索、侧栏和标签浏览
 - 来源 dev b26d22a52，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。AppShellView、LibraryNavigationSidebar 接入共享链接、回忆及标签目录，按服务端用户侧栏偏好显示。旧偏好缓存允许缺字段。保留手机底栏、平板侧栏、本地图库与备份。模块范围见 ios/docs/web-mobile-parity.md。
 - ExploreTopicsView、ExploreStoriesView、LibraryMutationClient 和 ImmichAPI 复用已鉴权的 fork/search/explore。展示服务端专题与封面，支持换批、展开、游标续页、按原顺序进入查看器和漫游日期定位。缺少专题接口时保留关键词入口。CLIP 计算和选片留在服务端，客户端只做展示轮换、分页合并和校验。不改服务端、Web、官方协议、OpenAPI、数据库或索引。

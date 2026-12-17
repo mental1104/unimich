@@ -1117,6 +1117,32 @@ actor ImmichTimelineRepository: TimelineReading, VideoReading, AssetDetailReadin
         }
     }
 
+    /// 相册的原始照片顺序，不使用时间线折叠后的主图，也不把部分分组当作完整选片。
+    func studioItems(albumID: String, picking: Bool) async throws -> [StudioItem] {
+        let (_, owner) = try requestContext()
+        let client = try managementClient(owner: owner)
+        let query = Self.map(TimelineQuery(albumID: albumID, visibility: nil, includesStacks: false, includesPartners: false))
+        var seen = Set<String>()
+        var photos = [TimelineAssetSummary]()
+        let buckets = try await client.timelineBuckets(query: query)
+        for bucket in buckets {
+            try requireStackOwner(owner)
+            let entries = try await client.timelineAssets(in: bucket.id, query: query)
+            for entry in entries where !entry.isTrashed && seen.insert(entry.id).inserted {
+                let photo = Self.map(entry)
+                if photo.mediaKind == .image { photos.append(photo) }
+            }
+        }
+        try requireStackOwner(owner)
+        guard picking else { return photos.map { StudioItem(ids: [$0.id]) } }
+        let eligible = photos.filter { $0.ownerID == session?.userID && $0.visibility == .timeline }
+        guard eligible.count > 1 else { return [] }
+        guard case let .available(groups) = try await sceneStackGroups(for: eligible, owner: owner) else {
+            throw LibraryWriteError.unavailable
+        }
+        return StudioItem.completeGroups(groups.map(\.memberIDs), allowed: Set(eligible.map(\.id)))
+    }
+
     /// 写入后的相簿列表必须绕过已完成索引GET；每次响应前后仍核对原仓库账号/端点代际。
     func foregroundAlbums() async throws -> [AlbumSummary] {
         let (_, owner) = try requestContext()

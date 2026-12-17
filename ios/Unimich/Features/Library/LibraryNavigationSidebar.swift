@@ -4,7 +4,7 @@ import UIKit
 
 /// Sidebar choices select existing destinations; none starts a sync or media write.
 nonisolated enum LibrarySidebarAction: Sendable {
-    case photos, videos, albums, collections, people, map, explore, pending, memories, sharedLinks, tags, sync, account, favorites, archive, trash, savedSearches
+    case photos, videos, albums, collections, people, map, explore, studio, pending, memories, sharedLinks, tags, sync, account, favorites, archive, trash, savedSearches
     case savedSearch(NativeSearchQuery)
 
     var collection: LibraryAssetCollection? {
@@ -61,6 +61,7 @@ struct LibraryNavigationSidebar: View {
                     route("Photos", symbol: "photo", action: .photos, id: "photos", selected: destination == .photos)
                     route("Videos", symbol: "video", action: .videos, id: "videos", selected: destination == .videos)
                     route("Explore", symbol: "safari", action: .explore, id: "explore")
+                    route("Studio", symbol: "rectangle.on.rectangle.angled", action: .studio, id: "studio")
                     route("Albums", symbol: "rectangle.stack", action: .albums, id: "albums")
                     route("Collections", symbol: "square.grid.2x2", action: .collections, id: "collections")
                     if preferences?.showsPeople != false {
@@ -214,6 +215,7 @@ struct PermanentLibrarySidebar: View {
                     route("Photos", "photo", .photos, .photos)
                     route("Videos", "video", .videos, .videos)
                     route("Explore", "safari", .explore, .search)
+                    route("Studio", "rectangle.on.rectangle.angled", .studio)
                     Divider().padding(.vertical, 7)
                     route("Albums", "rectangle.stack", .albums, .albums)
                     route("Collections", "square.grid.2x2", .collections, .library)
