@@ -691,7 +691,7 @@ struct AssetViewerView: View {
                 guard !Task.isCancelled, self.videoPlaybackSession === videoPlaybackSession,
                       videoConnectionContext == expectedContext, playbackOwnerSession == expectedContext.login,
                       session.selectedAssetID == videoPlaybackSession.assetID else { return }
-                videoPlaybackSession.configurePanorama(kind, originalBitrate: Self.originalVideoBitrate(asset: selected, detail: detail))
+                videoPlaybackSession.configurePanorama(kind, originalBitrate: Self.originalVideoBitrate(asset: selected, detail: detail), longEdge: max(detail.width ?? 0, detail.height ?? 0))
                 // INSV/全景重建后保持暂停，必须重新显式播放，不能因地址恢复自动POST生成窗口。
                 await videoPlaybackSession.prepare(using: media, autoplay: !videoPlaybackSession.isPanorama && videoPreparationAutoplay)
             }
@@ -3355,7 +3355,7 @@ struct AssetViewerView: View {
                                 guard !Task.isCancelled, videoPlaybackSession === session, !session.isClosed,
                                       videoConnectionContext == expectedContext, playbackOwnerSession == expectedContext.login,
                                       self.session.selectedAssetID == session.assetID else { return }
-                                session.configurePanorama(kind, originalBitrate: Self.originalVideoBitrate(asset: selected, detail: detail))
+                                session.configurePanorama(kind, originalBitrate: Self.originalVideoBitrate(asset: selected, detail: detail), longEdge: max(detail.width ?? 0, detail.height ?? 0))
                                 await session.retry(using: media)
                             }
                         }

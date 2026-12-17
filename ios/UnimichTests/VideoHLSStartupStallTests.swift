@@ -16,3 +16,21 @@ nonisolated struct VideoHLSStartupStallTests {
         #expect(!VideoPlaybackSession.canRecoverHLSStartupStall(position: position, hasFrame: false))
     }
 }
+
+extension VideoHLSStartupStallTests {
+    @Test func originalStagingRequiresHighBitrateAndResolution() {
+        #expect(VideoPlaybackSession.shouldStageOriginal(longEdge: 3840, bitrate: 25_000_000))
+        #expect(!VideoPlaybackSession.shouldStageOriginal(longEdge: 1920, bitrate: 60_000_000))
+        for rate: Double? in [nil, 24_999_999, .infinity, .nan] {
+            #expect(!VideoPlaybackSession.shouldStageOriginal(longEdge: 4096, bitrate: rate))
+        }
+    }
+
+    @Test func originalHandoffRequiresStableHeadroom() {
+        #expect(VideoPlaybackSession.canHandoff(position: 5, stable: 3, ahead: 8, rateRatio: 1.5))
+        #expect(!VideoPlaybackSession.canHandoff(position: 4, stable: 3, ahead: 8, rateRatio: 2))
+        #expect(!VideoPlaybackSession.canHandoff(position: 5, stable: 2, ahead: 8, rateRatio: 2))
+        #expect(!VideoPlaybackSession.canHandoff(position: 5, stable: 3, ahead: 7, rateRatio: 2))
+        #expect(!VideoPlaybackSession.canHandoff(position: 5, stable: 3, ahead: 8, rateRatio: 1.4))
+    }
+}

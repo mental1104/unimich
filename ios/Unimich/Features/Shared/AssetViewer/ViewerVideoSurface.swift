@@ -54,6 +54,7 @@ struct ViewerVideoSurface: View {
                     readyForDisplayChanged: readyForDisplayChanged,
                     scenePhase: scenePhase
                 )
+                .id(ObjectIdentifier(session.player))
             }
         }
         .onAppear {
