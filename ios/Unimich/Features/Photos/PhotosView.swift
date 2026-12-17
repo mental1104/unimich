@@ -1474,7 +1474,12 @@ struct PhotosView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 4)
                 }
-                if case let .failed(message) = store.refreshState {
+                if media.secureRouteFailed, tabDestination == .videos || tabDestination == .photos {
+                    TimelineRefreshError(message: "Cannot securely connect to Immich. Some thumbnails are unavailable.") {
+                        Task { await media.retryThumbnailRoute?() }
+                    }
+                    .background(.bar)
+                } else if case let .failed(message) = store.refreshState {
                     TimelineRefreshError(message: message) {
                         Task { await store.refreshFromGrid() }
                     }

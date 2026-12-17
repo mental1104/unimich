@@ -885,6 +885,7 @@
 "Resume download" = "Resume download";
 "Retry" = "Retry";
 "Retry Album Details" = "Retry Album Details";
+"Cannot securely connect to Immich. Some thumbnails are unavailable." = "Cannot securely connect to Immich. Some thumbnails are unavailable.";
 "Retry image" = "Retry image";
 "Retry loading original" = "Retry loading original";
 "Retry loading timeline" = "Retry loading timeline";

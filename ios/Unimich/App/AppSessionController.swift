@@ -177,6 +177,15 @@ final class AppSessionController {
         self.endpointNormalizer = endpointNormalizer
         self.networkMonitoringEnabled = networkMonitoringEnabled
         self.pathChangeDebounce = pathChangeDebounce
+        media.retryThumbnailRoute = { [weak self] in
+            guard let self, isAppInForeground, routeStatus != .checking, media.secureRouteFailed else { return }
+            await reevaluateRoute(trigger: .recovery)
+        }
+        media.thumbnailRouteNeeded = { [weak self] in
+            guard let self, isAppInForeground, !isRestoringSession, routeStatus != .checking else { return }
+            startNetworkMonitoring()
+            scheduleRouteRecovery()
+        }
         photos.olderWindowRequested = { [weak self] in await self?.extendWindow(.photos) }
         videos.olderWindowRequested = { [weak self] in await self?.extendWindow(.videos) }
         photos.openingHistoryRequested = { [weak self] in
@@ -298,6 +307,13 @@ final class AppSessionController {
             await persistentAssetDetails.configure(session: session)
             locations.configure(scope: MediaAccountScope(session: session))
             media.configure(session: session, activeEndpoint: session.apiURL)
+            #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-ui-testing-tls-failure") {
+                    media.updateRoute(nil)
+                    media.secureRouteFailed = true
+                    media.retryThumbnailRoute = { [weak self] in self?.media.updateRoute(session.apiURL) }
+                }
+            #endif
             if await configureTimelines(session: session, endpoint: session.apiURL) {
                 photos.routeDidChange(isReachable: true)
                 videos.routeDidChange(isReachable: true)
@@ -377,7 +393,7 @@ final class AppSessionController {
                     )
                 }
                 // Validation may use the network while local data is restored.
-                // Outcome application waits on this existing owned task below.
+                // 媒体验证后即可回源，索引同步仍须等待本地首屏。
                 foregroundPreparationTask = bootstrap
                 defer {
                     bootstrap.cancel()
@@ -734,18 +750,23 @@ final class AppSessionController {
                 media.photoBackups.networkRouteValidated(using: media.management, scope: media.scope, eventID: backupEvent)
             }
         }
-        if routeStatus == .connected {
+        if hasReadyMediaRoute {
             cancelRouteRecovery()
         } else {
             scheduleRouteRecovery()
         }
     }
 
+    private var hasReadyMediaRoute: Bool {
+        guard routeStatus == .connected, let activeRoute else { return false }
+        return media.activeAPIURL == activeRoute.endpoint
+    }
+
     /// 网络已恢复但服务稍后才可达时，前台串行退避重检；不扫描或修改备份任务。
     private func scheduleRouteRecovery() {
         guard networkMonitoringEnabled, routeRecoveryTask == nil, isAppInForeground, automaticSyncAllowed,
               !isPreparingAccountSelection, lastNetworkPathSignature?.status == "satisfied",
-              routeStatus != .connected, case let .signedIn(session) = state else { return }
+              !hasReadyMediaRoute, case let .signedIn(session) = state else { return }
         let owner = preparationGeneration, id = UUID()
         routeRecoveryID = id
         routeRecoveryTask = Task { [weak self] in
@@ -761,11 +782,11 @@ final class AppSessionController {
                 guard routeRecoveryID == id, preparationGeneration == owner, isAppInForeground, automaticSyncAllowed,
                       !isPreparingAccountSelection, lastNetworkPathSignature?.status == "satisfied",
                       case let .signedIn(current) = state, current == session else { return }
-                if routeStatus == .connected {
+                if hasReadyMediaRoute {
                     return
                 }
                 await reevaluateRoute(trigger: .recovery)
-                if routeStatus == .connected {
+                if hasReadyMediaRoute {
                     return
                 }
                 delay = min(delay * 2, 30)
@@ -784,6 +805,9 @@ final class AppSessionController {
         routeGeneration += 1
         let evaluation = routeGeneration
         routeStatus = .checking
+        #if DEBUG
+            media.recordRouteEvent("check." + trigger.rawValue)
+        #endif
         Self.routeLogger.info(
             "Evaluating saved connection routes trigger=\(trigger.rawValue, privacy: .public)"
         )
@@ -793,16 +817,22 @@ final class AppSessionController {
             session: session,
             service: service
         )
-        guard evaluation == routeGeneration, !Task.isCancelled else { return }
-        if let foregroundPreparationTask {
-            if !foregroundResourcesReady {
-                Self.startupLogger.debug("Route validation finished; waiting for local bootstrap before activation")
+        #if DEBUG
+            for result in outcome.validationResults {
+                switch result {
+                case .reachable: media.recordRouteEvent("reachable")
+                case let .failed(_, kind):
+                    media.recordRouteEvent("failure." + String(describing: kind))
+                }
             }
-            await foregroundPreparationTask.value
-        }
+        #endif
         guard evaluation == routeGeneration, !Task.isCancelled, automaticSyncAllowed,
               case let .signedIn(current) = state, current == session else { return }
         guard let route = outcome.route else {
+            media.secureRouteFailed = outcome.validationResults.contains { result in
+                guard case let .failed(_, kind) = result else { return false }
+                return kind == .tlsFailure || kind == .certificateFailure
+            }
             presence.stop()
             guard evaluation == routeGeneration else { return }
             if !outcome.validationResults.isEmpty,
@@ -822,7 +852,12 @@ final class AppSessionController {
             return
         }
         guard evaluation == routeGeneration else { return }
-        if activeRoute == route {
+        // 上次激活可能被切后台打断。相同地址也要核对实际读取方，不能只看连接标记。
+        if activeRoute == route, timelineEndpoint == route.endpoint {
+            media.secureRouteFailed = false
+            if media.activeAPIURL != route.endpoint {
+                media.updateRoute(route.endpoint)
+            }
             connectPresence(session, endpoint: route.endpoint)
             routeStatus = .connected
             locations.configureMap(session: session, endpoint: route.endpoint)
@@ -833,14 +868,24 @@ final class AppSessionController {
             return
         }
         do {
-            try await service.activateRoute(endpoint: route.endpoint, session: session)
-            guard evaluation == routeGeneration else { return }
+            if activeRoute != route {
+                try await service.activateRoute(endpoint: route.endpoint, session: session)
+            }
+            guard evaluation == routeGeneration, !Task.isCancelled, automaticSyncAllowed,
+                  case let .signedIn(current) = state, current == session else { return }
+            // 在同一个 MainActor 回合交付已验证地址，避免 SQLite 等待期间留下只读缓存的媒体管线。
+            media.updateRoute(route.endpoint)
             activeRoute = route
             connectPresence(session, endpoint: route.endpoint)
             routeStatus = .connected
+            // 本地相册与索引恢复可能仍在等首图，不能让已认证的缩略图反过来等待它们。
+            if let foregroundPreparationTask {
+                await foregroundPreparationTask.value
+                guard evaluation == routeGeneration, !Task.isCancelled, automaticSyncAllowed,
+                      case let .signedIn(current) = state, current == session else { return }
+            }
             try? await libraryIndexStore.recordVerifiedEndpoint(route.endpoint, session: session)
-            guard evaluation == routeGeneration else { return }
-            media.updateRoute(route.endpoint)
+            guard evaluation == routeGeneration, !Task.isCancelled else { return }
             if await updateTimelineRoutes(route.endpoint, session: session) {
                 photos.routeDidChange(isReachable: true)
                 videos.routeDidChange(isReachable: true)
@@ -882,6 +927,9 @@ final class AppSessionController {
         guard lastNetworkPathSignature != signature else { return }
         cancelRouteRecovery()
         lastNetworkPathSignature = signature
+        #if DEBUG
+            media.recordRouteEvent(signature.status == "satisfied" ? "pathReady" : "pathUnavailable")
+        #endif
         hasReceivedNetworkPath = true
         media.exports.networkAvailabilityChanged(available: signature.status == "satisfied")
         media.photoBackups.uploadNetworkChanged(wifiAvailable: signature.status == "satisfied" && signature.usesWiFi)
@@ -892,7 +940,7 @@ final class AppSessionController {
         // just connected a moment earlier (e.g., right after a fresh login). Saved-session
         // restoration also performs its own evaluation, so the initial path snapshot must not
         // restart it. Outside those cases, an unresolved route still needs this first nudge.
-        if isFirstCallback, isRestoringSession || routeStatus == .connected {
+        if isFirstCallback, isRestoringSession || hasReadyMediaRoute {
             if routeStatus == .connected {
                 validatedNetworkPathSignature = signature
             }
@@ -918,7 +966,7 @@ final class AppSessionController {
         let task = Task { [weak self, pathChangeDebounce] in
             try? await Task.sleep(for: pathChangeDebounce)
             guard !Task.isCancelled, let self else { return }
-            if isFirstCallback, isRestoringSession || routeStatus == .connected {
+            if isFirstCallback, isRestoringSession || hasReadyMediaRoute {
                 return
             }
             await reevaluateRoute(trigger: .networkPath)

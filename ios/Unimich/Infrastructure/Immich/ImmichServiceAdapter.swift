@@ -90,15 +90,22 @@ actor ImmichServiceAdapter: ServerReading, SessionManaging, RouteValidating {
             case .cancelled:
                 return .cancelled
             case .invalidServerURL, .unsupportedScheme, .discoveryFailed, .invalidResponse,
-                 .notFound, .httpStatus,
-                 .certificateUntrusted, .secureConnectionFailed, .readOnlyPolicyViolation:
+                 .notFound, .httpStatus, .readOnlyPolicyViolation:
                 return .endpointRejected
+            case .certificateUntrusted:
+                return .certificateFailure
+            case .secureConnectionFailed:
+                return .tlsFailure
             }
         }
         if let error = error as? URLError {
             switch error.code {
             case .cancelled:
                 return .cancelled
+            case .secureConnectionFailed:
+                return .tlsFailure
+            case .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateNotYetValid, .clientCertificateRejected:
+                return .certificateFailure
             case .notConnectedToInternet, .cannotConnectToHost, .cannotFindHost,
                  .dnsLookupFailed, .networkConnectionLost, .timedOut:
                 return .transient

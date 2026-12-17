@@ -2053,7 +2053,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                                                     #endif
                                                 }, didFail: { error in
                                                     media.recordThumbnailUICompletion(.failure(error), descriptor: descriptor)
-                                                }, engine: media.thumbnailEngine, thumbhash: asset.thumbhash)
+                                                }, engine: media.thumbnailEngine, thumbhash: asset.thumbhash, recovery: (media, descriptor))
         let group = resolvedScenes?.covers[assetIndex]
         let syncState = media.gallerySyncState(for: asset)
         photo.configure(image: configuration, asset: asset,

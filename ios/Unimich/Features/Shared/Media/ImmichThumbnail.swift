@@ -47,7 +47,7 @@ struct ImmichThumbnail: View {
                                 }, didFail: { error in
                                     media.recordThumbnailUICompletion(.failure(error), descriptor: descriptor)
                                     didFail()
-                                }, engine: media.thumbnailEngine)
+                                }, engine: media.thumbnailEngine, recovery: (media, descriptor))
         } else {
             lazyBody
         }
@@ -177,7 +177,7 @@ struct ImmichThumbnail: View {
 /// This view keeps the same authenticated, source-validated Nuke request and cancellation.
 struct NativeGridThumbnail: UIViewRepresentable {
     let assetID: String
-    let request: ImageRequest?
+    var request: ImageRequest?
     let pipeline: ImagePipeline
     let contentMode: ContentMode
     let cornerRadius: CGFloat
@@ -187,6 +187,7 @@ struct NativeGridThumbnail: UIViewRepresentable {
     let didFail: (any Error) -> Void
     var engine: ThumbnailEngine?
     var thumbhash: String?
+    var recovery: (media: MediaLibraryController, descriptor: MediaRequestDescriptor)?
 
     func makeUIView(context _: Context) -> NativeGridThumbnailView {
         NativeGridThumbnailView()
@@ -334,6 +335,10 @@ nonisolated enum TimelineThumbhashPreview {
         retryButton.isHidden = true
         retryButton.addAction(UIAction { [weak self] _ in
             guard let self else { return }
+            if let media = configuration?.recovery?.media, media.secureRouteFailed {
+                Task { await media.retryThumbnailRoute?() }
+                return
+            }
             retries = 0; finished = false; start()
         }, for: .touchUpInside)
         addSubview(retryButton)
@@ -455,6 +460,24 @@ nonisolated enum TimelineThumbhashPreview {
         return false
     }
 
+    /// 缓存未命中时才订阅。地址若在旧请求执行期间就已就绪，立即用当前策略重建请求。
+    private func recoverCacheMiss(owner: UUID) {
+        guard generation == owner, canLoad, finished, lastResponse == nil,
+              var value = configuration, let (media, descriptor) = value.recovery,
+              media.pipeline === value.pipeline else { return }
+        let endpoint = withObservationTracking {
+            // 有可用预览时保留画面，由列表统一说明 TLS 失败。
+            retryButton.isHidden = media.secureRouteFailed && (layer.contents != nil || imageView.image != nil)
+            return media.activeAPIURL
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.recoverCacheMiss(owner: owner) }
+        }
+        guard endpoint != nil, let request = media.imageRequest(for: descriptor, priority: value.request?.priority ?? .high),
+              !request.options.contains(.returnCacheDataDontLoad) else { return }
+        value.request = request
+        configure(value)
+    }
+
     private func start() {
         guard canLoad, task == nil, !finished, let value = configuration, let request = value.request else { return }
         #if DEBUG
@@ -564,6 +587,9 @@ nonisolated enum TimelineThumbhashPreview {
                     retryButton.setImage(UIImage(systemName: offline ? "icloud.slash" : "arrow.clockwise"), for: .normal)
                     retryButton.isHidden = false
                     value.didFail(error)
+                    if offline {
+                        recoverCacheMiss(owner: owner)
+                    }
                 }
             }
         }

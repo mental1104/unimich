@@ -809,6 +809,41 @@ struct UnimichTests {
         #expect(controller.routeStatus == .connected)
     }
 
+    @Test @MainActor func secureRouteFailureKeepsSessionAndRetriesIdentityBeforeMedia() async {
+        let failure = RouteValidationResult.failed(message: "TLS", kind: .tlsFailure)
+        let service = SequencedRouteService(validationResults: [failure, .reachable])
+        let controller = AppSessionController(
+            transfers: nil, service: service, sessionStore: MemorySessionStore(session: AccountSession.fixture),
+            profileStore: ConnectionProfileStore(suiteName: "RemmichTests-\(UUID().uuidString)"),
+            networkMonitoringEnabled: false
+        )
+        await controller.start()
+        #expect(controller.media.secureRouteFailed)
+        #expect(controller.media.activeAPIURL == nil)
+        await controller.media.retryThumbnailRoute?()
+        #expect(!controller.media.secureRouteFailed)
+        #expect(controller.media.activeAPIURL == AccountSession.fixture.apiURL)
+        #expect(await service.validateCallCount == 2)
+    }
+
+    @Test @MainActor func retainedRouteRepairsCacheOnlyMediaAfterInterruption() async throws {
+        let session = AccountSession.fixture
+        let controller = AppSessionController(
+            transfers: nil, service: RestoreService(), sessionStore: MemorySessionStore(session: session),
+            profileStore: ConnectionProfileStore(suiteName: "RemmichTests-\(UUID().uuidString)"),
+            networkMonitoringEnabled: false
+        )
+        await controller.start()
+        let route = try #require(controller.activeRoute)
+        controller.handleBackgroundTransition()
+        controller.media.updateRoute(nil)
+        #expect(controller.media.activeAPIURL == nil)
+        await controller.handleForegroundTransition()
+        #expect(controller.activeRoute == route)
+        #expect(controller.media.activeAPIURL == route.endpoint)
+        #expect(controller.media.management.client?.apiURL == route.endpoint)
+    }
+
     @Test @MainActor func restoredSessionServesCacheOnlyThumbnailsWhileValidatingRoute() async {
         let service = SuspendedValidationService()
         let controller = AppSessionController(

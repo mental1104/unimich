@@ -49,6 +49,9 @@ final class MediaLibraryController {
 
     private(set) var scope: MediaAccountScope?
     private(set) var activeAPIURL: URL?
+    var secureRouteFailed = false
+    @ObservationIgnored var retryThumbnailRoute: (() async -> Void)?
+    @ObservationIgnored var thumbnailRouteNeeded: (() -> Void)?
     /// 登录会话代际不随同账号的地址重检变化；账号、凭证或登出会退休旧查看器。
     private(set) var playbackSessionGeneration = UUID()
     @ObservationIgnored let thumbnailEngine = ThumbnailEngine()
@@ -115,6 +118,12 @@ final class MediaLibraryController {
         private func recordActualPhotosReaderCall(for descriptor: MediaRequestDescriptor, isOriginal: Bool) {
             let key = isOriginal ? "original" : descriptor.derivative == .original ? "currentForOriginalDescriptor" : descriptor.derivative.rawValue
             actualPhotosReaderCalls[key, default: 0] += 1
+            scheduleThumbnailRouteSave()
+        }
+
+        /// 只保留阶段与结果分类，不记录地址、身份或响应正文。
+        func recordRouteEvent(_ stage: String) {
+            thumbnailRouteCounts["route." + stage, default: 0] += 1
             scheduleThumbnailRouteSave()
         }
 
@@ -216,6 +225,9 @@ final class MediaLibraryController {
                 }
             } else {
                 error is CancellationError || (error as NSError).code == NSURLErrorCancelled ? "cancelled" : "other"
+            }
+            if category == "cacheMiss", activeAPIURL == nil {
+                thumbnailRouteNeeded?()
             }
             recordThumbnailRoute("ui.failure." + category, descriptor: descriptor)
             if category != "cancelled" {
@@ -404,6 +416,7 @@ final class MediaLibraryController {
             )
         }
         self.session = session
+        secureRouteFailed = false
         activeAPIURL = activeEndpoint
         management.configure(session: session, endpoint: activeEndpoint)
         if !ProcessInfo.processInfo.arguments.contains("-ui-testing-signed-in") || ProcessInfo.processInfo.arguments.contains("-ui-testing-device-gallery") {
@@ -441,7 +454,11 @@ final class MediaLibraryController {
     }
 
     func updateRoute(_ endpoint: URL?) {
+        secureRouteFailed = false
         activeAPIURL = endpoint
+        #if DEBUG
+            recordRouteEvent(endpoint == nil ? "detached" : "activated")
+        #endif
         management.configure(session: session, endpoint: endpoint)
         localSearch.configure(scope: scope, client: management.client, owner: management.generation)
         photoBackups.automaticConditionsChanged(using: management, scope: scope)
@@ -2533,6 +2550,7 @@ final class MediaLibraryController {
         playbackSessionGeneration = UUID()
         session = nil
         scope = nil
+        secureRouteFailed = false
         activeAPIURL = nil
         lastTimelinePlan = .empty
         lastTimelineMovement = -.infinity

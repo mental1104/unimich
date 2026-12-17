@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import Nuke
+import SwiftUI
 import Testing
 import UIKit
 @testable import Unimich
@@ -204,6 +205,44 @@ struct MediaOfflineThumbnailTests {
         #expect(await media.exportCachedTiers(for: asset) == [.thumbnail])
         #expect(await media.exportCachedTiers(for: summary(id: "another-asset", revision: descriptor.updatedAt)).isEmpty)
         #expect(loader.loadCount == 0)
+    }
+
+    @Test(arguments: [true, false])
+    func visibleGridRecoversWithoutScrollingWhenRouteArrives(reused: Bool) async throws {
+        let session = makeSession(), descriptor = thumbnail()
+        let loader = OfflineThumbnailLoader(data: jpeg())
+        let media = serverCacheClient(loader: loader)
+        media.configure(session: session, activeEndpoint: nil)
+        let pipeline = try #require(media.pipeline)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 320))
+        let root = UIViewController()
+        window.rootViewController = root; window.isHidden = false
+        let view = NativeGridThumbnailView(); view.frame = window.bounds
+        root.view.addSubview(view)
+        defer { view.cancel(); window.isHidden = true; media.clearAll() }
+        var delivered = 0, misses = 0
+        media.thumbnailRouteNeeded = { misses += 1 }
+        view.configure(.init(assetID: descriptor.assetID, request: media.imageRequest(for: descriptor),
+                             pipeline: pipeline, contentMode: .fill, cornerRadius: 0, imageScale: 1, placeholder: nil,
+                             didLoad: { _, _ in delivered += 1 },
+                             didFail: { media.recordThumbnailUICompletion(.failure($0), descriptor: descriptor) },
+                             engine: media.thumbnailEngine, recovery: (media, descriptor)))
+        for _ in 0 ..< 150 where misses == 0 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(misses == 1)
+        #expect(loader.loadCount == 0)
+        if reused {
+            view.cancelGridThumbnailTask(clearImage: true)
+        }
+        media.updateRoute(session.apiURL)
+        for _ in 0 ..< 150 where !reused && delivered == 0 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        await Task.yield()
+        #expect(delivered == (reused ? 0 : 1))
+        #expect(loader.loadCount == (reused ? 0 : 1))
+        #expect(!view.diagnosticShowsRetry)
     }
 
     @Test func cacheMissWaitsForRouteAndThenAllowsTheSameImageToLoad() async throws {

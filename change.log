@@ -1,3 +1,8 @@
+2026-12-17 | iOS 恢复验证后的媒体路由与缩略图重试
+- 基于 dev 4d1ce0b21，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。AppSessionController 在认证后交付地址并修复同地址失联，离线未命中合并退避。ImmichNetworkSession、ImmichServiceAdapter、ConnectionModels 区分 TLS 与证书错误。MediaLibraryController、ImmichThumbnail、TimelineSemanticCollectionView 按当前视图身份恢复缺图，PhotosView 和中英文本提供安全连接重试。保留 Fork 本地优先、认证和账号隔离，未改 API、数据库或服务端。
+- Xcode 27.2，Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 17e 模拟器 32 组 448 项通过，含 UnimichTests 与 MediaOfflineThumbnailTests。SwiftFormat lint 和 git diff --check 通过。iPhone 18 Pro 模拟器首次滚动探针超时，重跑 24 次翻页从 350 条到 6110 条，移动及停稳 30075 个可见位置重试数为零。iPad Pro 13 M5 合成列表显示，未观察到预期安全提示，提示交互未验证。
+- iPhone 15 Pro 前次诊断构建确认 TLS 失败，路径变化后同进程回源恢复。最终签名构建原位安装到 iPhone 15 Pro 并启动，iPad Pro 11 第四代安装成功，锁屏未启动。未验证所有隧道与弱网条件。若出现错误重试或错图，回退本提交重装上版，无需清库。
+
 2026-12-17 | Mac Affinity 导出自动回传原图版本
 - 来源 dev 4d1ce0b21，沿用官方 v3.4.2，未同步上游。Fork editor-bridge/macos 的 Picker、Publish、Returns 使用原生打开和前台反馈、按站点登记工作副本并检测稳定成图。picker.go 和 selection/version.go 复用已有照片工作台创建、查询和提交接口，按来源校验回执，保留普通成片上传与 Resolve 交接。服务端、数据库结构、SDK 及其他客户端未改。
 - Mac mini macOS 27.2.1，Affinity 3.3.3。内置盘复用缓存，保留上一版约 13 MiB。editor-bridge check 和 install 通过，Go 测试覆盖草稿校验与提交回执，Swift 检查覆盖文件稳定、目录约束、重启和重复处理。兼容旧钥匙串的非交互调用有弃用告警。

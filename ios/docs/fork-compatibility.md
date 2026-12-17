@@ -1,3 +1,8 @@
+## 2026-12-17 iOS 恢复验证后的媒体路由与缩略图重试
+- 基于 dev 4d1ce0b21，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。AppSessionController 在认证后交付地址并修复同地址失联，离线未命中合并退避。ImmichNetworkSession、ImmichServiceAdapter、ConnectionModels 区分 TLS 与证书错误。MediaLibraryController、ImmichThumbnail、TimelineSemanticCollectionView 按当前视图身份恢复缺图，PhotosView 和中英文本提供安全连接重试。保留 Fork 本地优先、认证和账号隔离，未改 API、数据库或服务端。
+- Xcode 27.2，Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 17e 模拟器 32 组 448 项通过，含 UnimichTests 与 MediaOfflineThumbnailTests。SwiftFormat lint 和 git diff --check 通过。iPhone 18 Pro 模拟器首次滚动探针超时，重跑 24 次翻页从 350 条到 6110 条，移动及停稳 30075 个可见位置重试数为零。iPad Pro 13 M5 合成列表显示，未观察到预期安全提示，提示交互未验证。
+- iPhone 15 Pro 前次诊断构建确认 TLS 失败，路径变化后同进程回源恢复。最终签名构建原位安装到 iPhone 15 Pro 并启动，iPad Pro 11 第四代安装成功，锁屏未启动。未验证所有隧道与弱网条件。若出现错误重试或错图，回退本提交重装上版，无需清库。
+
 ## 2026-12-16 iOS 本机相册先发布时继续加载云端视频并保留历史分页
 - 基于 dev b07c30c9e，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。AppSessionController 与 PhotosTimelineStore 根据远端快照是否已接收决定是否读取视频索引，允许本机内容先显示，保留空远端目录语义。设备更新与权限撤销沿用待发布快照的窗口状态，重置时清除，避免合并后中断旧页。保留 Fork 设备合并、账号隔离与 240 条本地续页，未改 API、数据库、播放、备份或服务端。
 - Xcode 27.2，Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 17e 模拟器 29 组 338 项通过。VideoTimelineReaderTests 覆盖本机先到、远端补入、合并期间本机再次更新、撤权后翻页、重置与远端空快照。SwiftFormat lint 和 git diff --check 通过。

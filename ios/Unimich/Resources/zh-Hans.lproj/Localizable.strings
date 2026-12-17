@@ -885,6 +885,7 @@
 "Resume download" = "继续下载";
 "Retry" = "重试";
 "Retry Album Details" = "重试读取相簿详情";
+"Cannot securely connect to Immich. Some thumbnails are unavailable." = "无法与 Immich 建立安全连接，部分缩略图暂时无法加载。";
 "Retry image" = "重试载入图像";
 "Retry loading original" = "重试载入原片";
 "Retry loading timeline" = "重试载入时间线";

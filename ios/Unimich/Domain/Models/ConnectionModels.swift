@@ -106,6 +106,8 @@ nonisolated enum RouteValidationFailureKind: Equatable, Sendable {
     case transient
     case sessionRejected
     case endpointRejected
+    case tlsFailure
+    case certificateFailure
     /// The check was aborted (usually because a newer evaluation superseded it) before it could
     /// answer at all. This says nothing about the endpoint itself and must not be treated as a
     /// rejection of it.
