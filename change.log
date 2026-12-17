@@ -2,6 +2,10 @@
 - 基于 dev 111a73870，官方基线沿用 Immich v3.4.2，未同步上游。pending_directory_linux.go 对视频解除 64 MiB 文件大小上限，继续流式计算双摘要并保留原子移动、跨挂载回执、旁车、硬链接、目标冲突和调用超时保护；其他类型维持 64 MiB 限制。API 结构、数据库和客户端不变。
 - Mac mini 交叉编译 Linux amd64 测试程序；隔离 PostgreSQL 17 中大于 64 MiB 视频的预览、迁移与索引校验通过，文件层大视频与错误摘要测试及现有旁车、硬链接、跨挂载和竞态测试通过。NAS 以 video-correction-1217-r2 复现线上二进制并仅叠加本次文件层变更，部署 API video-large-1217-r1，核对镜像配置、运行二进制、健康、匿名鉴权和 Web 入口。3 个 64 MiB 以上视频迁移后均复核 SHA-256 和内容索引，归入现有智能相簿。未验证超长视频及并发负载；单次任务仍受 20 秒超时约束。回退代码和 API 镜像不能撤销已执行的文件移动，应通过恢复记录单独处理。
 
+2026-12-17 Web 详情版本入口
+- dev 111a73870，未同步上游。官方 v3.4.2 查看器上保留 Fork 版本树和审阅台显式跳转，AssetViewer、AssetViewerNavBar、DetailPanel 移除常规 AI 入口，自有可读照片顶部和详情均展示版本，单图提示与可用的裁切入口。未改 API、数据库、SDK 和原生端。
+- Mac mini 复用无工作室 Web 目录，删除失败轮次约 33 MiB 临时包。修正窄屏按钮遮挡后 Vite、ESLint、tsc、Svelte 通过，Chrome for Testing 156 模拟接口 42 项通过。NAS Web 22c96349b946 健康、匿名 401 及线上资源模拟接口 7 项通过。真实图库、Safari 和原生未验证。查看器异常时恢复 web-version-entry-20261217/previous.tar.gz 并重启 API。
+
 2026-12-17 Web 构图复盘精简
 - dev f8cf90514，未同步上游，官方 v3.4.2 无此 Fork 复盘页。CompositionReview、PortraitReadout、FramingDialog 按选点、偏移和裁切排序，说明按需展开，保留手动标注与工作室只读保护。API、SDK、数据库及原生端无改动。
 - Mac mini 复用 Web 构建目录与线上无工作室版本，保留部署包和回退包。Vite、ESLint、tsc、Svelte 检查通过，Chrome for Testing 156 模拟接口 16 项通过，中文模拟图 1280×720、390×844 检查。NAS Web a5e4038b77fc，健康与匿名 401 核验，线上资源模拟接口 6 项通过。真实图库、Safari 和原生端未验证。布局或裁切回归时恢复 web-framing-clean-20261217/previous.tar.gz 并重启 API。

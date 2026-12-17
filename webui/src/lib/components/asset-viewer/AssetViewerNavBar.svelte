@@ -38,8 +38,8 @@
     mdiDeleteOutline,
     mdiDotsVertical,
     mdiGrid,
-    mdiRobotOutline,
     mdiRulerSquare,
+    mdiSourceBranch,
     mdiVideoOutline,
   } from '@mdi/js';
   import { t } from 'svelte-i18n';
@@ -58,8 +58,9 @@
     onClose?: () => void;
     isPlayingOriginalVideo: boolean;
     setPlayOriginalVideo: (value: boolean) => void;
-    /** 当前照片支持 AI 时，切换右侧的统一入口。 */
-    onTogglePhotoAi?: () => void;
+    onVersions?: () => void;
+    canReview: boolean;
+    reviewId: string;
   }
 
   let {
@@ -74,7 +75,9 @@
     onClose,
     isPlayingOriginalVideo = false,
     setPlayOriginalVideo,
-    onTogglePhotoAi,
+    onVersions,
+    canReview,
+    reviewId = $bindable(),
   }: Props = $props();
 
   let deletion = $state<ReturnType<typeof DeleteAction>>();
@@ -102,16 +105,6 @@
   const Actions = $derived(getAssetActions($t, { ...asset, stackPrimaryAssetId: stack?.primaryAssetId }, album));
   const StackActions = $derived(getStackActions($t, stack, asset));
   const sharedLink = getSharedLink();
-  let reviewId = $state('');
-  const canReview = $derived(
-    isOwner &&
-      !sharedLink &&
-      !authManager.isSharedLink &&
-      !asset.isTrashed &&
-      asset.type === AssetTypeEnum.Image &&
-      asset.visibility === AssetVisibility.Timeline &&
-      review.hasCaptureExposure,
-  );
   $effect(() => {
     if (!canReview || asset.id !== reviewId) reviewId = '';
   });
@@ -129,6 +122,16 @@
   <div class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-24 bg-black/40 mask-smoothstep-to-bottom"></div>
   <div class="dark flex max-w-[55%] shrink-0 items-center gap-1 overflow-x-auto pe-2 *:shrink-0">
     <ActionButton action={Close} />
+    {#if onVersions}
+      <button
+        type="button"
+        data-testid="viewer-versions"
+        onclick={onVersions}
+        class="flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-black/50 px-3 text-sm font-medium text-white hover:bg-black/70"
+      >
+        <Icon icon={mdiSourceBranch} size="18" /><span class="max-sm:sr-only">{$t('version_picker.versions')}</span>
+      </button>
+    {/if}
     {#if canReview && !asset.isEdited && !asset.exifInfo?.projectionType}
       <button
         type="button"
@@ -191,9 +194,6 @@
     {#if sharedLink}<ActionButton action={Actions.Copy} />{/if}
     <ActionButton action={Actions.SharedLinkDownload} />
 
-    {#if onTogglePhotoAi && !asset.hasMetadata}
-      <ActionButton action={{ title: $t('photo_ai'), icon: mdiRobotOutline, onAction: onTogglePhotoAi }} />
-    {/if}
     <ActionButton action={Actions.Favorite} />
     <ActionButton action={Actions.Unfavorite} />
     <ActionButton action={Actions.Edit} />

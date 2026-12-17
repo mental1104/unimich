@@ -815,6 +815,7 @@
     "outside": "裁切框外"
   },
   "version_picker": {
+    "single": "目前沒有可比較的版本。在時間軸選取多張照片並堆疊，就能在這裡開啟選片器。",
     "shoot": "攝影",
     "versions": "版本",
     "picker": "選片器",

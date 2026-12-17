@@ -225,10 +225,21 @@
 
   let isPlayingOriginalVideo = $state($alwaysLoadOriginalVideo);
   let detailTab = $state<'info' | 'shoot' | 'versions'>('info');
-  const canPick = $derived(
-    !!stack &&
+  let reviewId = $state('');
+  const ownPhoto = $derived(
+    authManager.authenticated &&
       !authManager.isSharedLink &&
-      authManager.authenticated &&
+      !sharedLink &&
+      asset.ownerId === authManager.user.id &&
+      asset.type === AssetTypeEnum.Image &&
+      !asset.isTrashed,
+  );
+  const canReview = $derived(ownPhoto && asset.visibility === AssetVisibility.Timeline && review.hasCaptureExposure);
+  const showVersions = $derived(ownPhoto && canReadMetadata);
+  const canPick = $derived(
+    showVersions &&
+      !!stack &&
+      visibleStackAssets.some((item) => item.id === currentId) &&
       visibleStackAssets.length > 1 &&
       visibleStackAssets.every(
         (item) => item.ownerId === authManager.user.id && item.type === AssetTypeEnum.Image && !item.isTrashed,
@@ -677,17 +688,6 @@
     isPhotoAiOpen = true;
   });
 
-  /** AI 入口与信息、活动使用同一侧，打开 AI 时先让出该位置。 */
-  function togglePhotoAi() {
-    if (showPhotoAiPanel) {
-      isPhotoAiOpen = false;
-      return;
-    }
-    assetViewerManager.closeDetailPanel();
-    assetViewerManager.closeActivityPanel();
-    isPhotoAiOpen = true;
-  }
-
   const onSwipe = (event: SwipeCustomEvent) => {
     if (assetViewerManager.zoom > 1) {
       return;
@@ -744,7 +744,9 @@
         onClose={onClose ? () => onClose(stack?.primaryAssetId ?? asset.id) : undefined}
         {isPlayingOriginalVideo}
         {setPlayOriginalVideo}
-        onTogglePhotoAi={canOpenPhotoAi ? togglePhotoAi : undefined}
+        bind:reviewId
+        {canReview}
+        onVersions={showVersions ? openVersions : undefined}
       />
     </div>
   {/if}
@@ -872,15 +874,7 @@
       translate="yes"
     >
       {#if showDetailPanel}
-        <DetailPanel
-          {asset}
-          currentAlbum={album}
-          {review}
-          {photoExif}
-          bind:tab={detailTab}
-          hasVersions={canPick}
-          onAi={canOpenPhotoAi ? togglePhotoAi : undefined}
-        >
+        <DetailPanel {asset} currentAlbum={album} {review} {photoExif} bind:tab={detailTab} hasVersions={showVersions}>
           {#snippet versionsPanel()}
             {#if stack && canPick}
               {#key stack.id}
@@ -894,6 +888,19 @@
                   }}
                 />
               {/key}
+            {:else}
+              <section class="space-y-3 p-5 text-sm dark:text-immich-dark-fg" data-testid="version-current">
+                <h3 class="font-semibold break-all">{asset.originalFileName}</h3>
+                <p class="text-pretty opacity-75">{$t('version_picker.single')}</p>
+                {#if canReview && !asset.isEdited && !asset.livePhotoVideoId && photoExif?.exifImageWidth && photoExif.exifImageHeight}
+                  <button
+                    type="button"
+                    class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-white"
+                    onclick={() => (reviewId = asset.id)}
+                    >{$t('composition_review.title')} · {$t('crop_as_version')} ↗</button
+                  >
+                {/if}
+              </section>
             {/if}
           {/snippet}
         </DetailPanel>
