@@ -1,7 +1,13 @@
 import Foundation
 
-/// Original preference requires a measured private peer, unmetered Wi-Fi and enough recent headroom.
-/// Wi-Fi or a user-named primary route alone never proves a fast local connection.
+/// 只在原生客户端选择普通云端视频的播放方式。路径未知、混用蜂窝或经过隧道时保留 HLS。
+nonisolated enum OriginalVideoNetworkPolicy {
+    static func prefersOriginal(mobile: Bool, connected: Bool, wifi: Bool, cellular: Bool, tunnel: Bool) -> Bool {
+        mobile && connected && wifi && !cellular && !tunnel
+    }
+}
+
+/// 全景视频仍用近期吞吐量选择 HLS 档位，普通视频不依赖缩略图请求的测速结果。
 nonisolated struct VideoNetworkSample: Sendable {
     let endpoint: URL
     let privatePeer: Bool

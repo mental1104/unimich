@@ -273,12 +273,12 @@ final class VideoPlaybackSession {
         }
         playbackOpenID = UUID()
         attemptedAdaptiveRecovery = false
-        var originalTransport = media.shouldPreferOriginalVideo(originalBitrate: originalBitrate)
+        var originalTransport = media.prefersOriginalVideo && panoramaKind != .insta360
         #if DEBUG
             networkSelectionAtOpen = media.videoNetworkDiagnostics(originalBitrate: originalBitrate)
         #endif
         #if DEBUG
-            // The UUID-bound acceptance override is separate from measured production LAN preference.
+            // The UUID-bound acceptance override is separate from the production path policy.
             if LiveDeviceAcceptanceProbe.current != nil, ProcessInfo.processInfo.arguments.contains("-remmich-video-original") {
                 originalTransport = revision.map { media.prefersOriginalVideoTransport(assetID: assetID, revision: $0) } ?? false
             }
@@ -340,7 +340,7 @@ final class VideoPlaybackSession {
                 try await awaitPanoramaReady(source, generation: preparationGeneration)
                 try Task.checkCancellation()
                 guard accepts(generation: preparationGeneration), intendedPlayback else { throw CancellationError() }
-                let conservePanorama = !media.shouldPreferOriginalVideo(originalBitrate: 5_000_000)
+                let conservePanorama = !media.prefersHigherPanoramaQuality(originalBitrate: 5_000_000)
                 item = try AVPlayerItem(asset: source.asset(conserveBandwidth: conservePanorama))
                 #if DEBUG
                     VideoCohortAcceptance.current?.transport(conservePanorama ? "insta360LowHLS" : "insta360AdaptiveHLS")
@@ -350,12 +350,14 @@ final class VideoPlaybackSession {
                 item = local
             } else {
                 try Task.checkCancellation()
+                // 等待本机照片或下载缓存时网络可能已切换，发起远端请求前再检查一次。
+                let originalTransport = originalTransport && media.prefersOriginalVideo
                 let configuration = try media.videoStreamConfiguration(assetID: assetID, original: originalTransport)
                 let reusable = originalTransport ? nil : try await media.forkHLSPlayback(assetID: assetID, playbackID: playbackOpenID)
                 try Task.checkCancellation()
                 guard accepts(generation: preparationGeneration), media.scope == preparationScope,
                       media.management.generation == preparationAccountGeneration else { throw CancellationError() }
-                if let revision, !media.localMediaMatches.permitsImmichFallback(assetID: assetID, revision: revision) {
+                if let revision, !media.localMediaMatches.permitsRemoteVideo(assetID: assetID, revision: revision) {
                     throw LocalPhotoDisplayEvidencePending.photoSourceNotConfirmed
                 }
                 let hls: AVURLAsset? = if let reusable {
@@ -366,8 +368,9 @@ final class VideoPlaybackSession {
                 forkPlayback = reusable
                 if originalTransport {
                     usingOriginalTransport = true
-                    item = try AVPlayerItem(asset: AuthenticatedVideoStreamSource.nativeOriginalAsset(configuration: configuration))
+                    item = try AVPlayerItem(asset: AuthenticatedVideoStreamSource.nativeOriginalAsset(configuration: configuration, allowsCellular: false))
                     #if DEBUG
+                        playbackDiagnostics?.mark("nativeAuthenticatedOriginal")
                         LiveDeviceAcceptanceProbe.current?.videoTransportSelected("nativeAuthenticatedOriginal")
                     #endif
                 } else if let hls {
@@ -424,7 +427,7 @@ final class VideoPlaybackSession {
             installObservers(for: item, generation: preparationGeneration)
             player.replaceCurrentItem(with: item)
             #if DEBUG
-                playbackDiagnostics?.mark(originalTransport ? "originalItemInstalled" : "itemInstalled", origin: selectedOrigin.rawValue)
+                playbackDiagnostics?.mark(usingOriginalTransport ? "originalItemInstalled" : "itemInstalled", origin: selectedOrigin.rawValue)
             #endif
             installPeriodicTimeObserver(generation: preparationGeneration)
             metadataTask = Task { @MainActor [weak self] in
@@ -609,7 +612,7 @@ final class VideoPlaybackSession {
                             "savedVersionKnown": saved?.localIdentity.modificationDate != nil,
                             "savedKindIsVideo": saved?.localIdentity.mediaKind == .video,
                             "online": media.activeAPIURL != nil,
-                            "immichFallbackAllowed": matching.permitsImmichFallback(assetID: assetID, revision: revision),
+                            "immichFallbackAllowed": matching.permitsRemoteVideo(assetID: assetID, revision: revision),
                         ])
                     }
                 #endif
@@ -1228,7 +1231,7 @@ final class VideoPlaybackSession {
     }
 
     func videoNetworkConditionsChanged(using media: MediaLibraryController) {
-        if media.shouldConserveVideoBandwidth {
+        if !media.prefersOriginalVideo {
             _ = switchOriginalToAdaptive(using: media)
         }
     }

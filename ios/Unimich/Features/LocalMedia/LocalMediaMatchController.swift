@@ -123,6 +123,12 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
             && associations.isEmpty && knownDisplayRemoteIDs.isEmpty && inventory.authorization == permission
     }
 
+    /// 与本机视频查询使用相同的纯云端浏览条件。曾经接入照片库后撤权仍须逐项确认。
+    func permitsRemoteVideo(assetID: String, revision: Date) -> Bool {
+        guard UUID(uuidString: assetID) != nil else { return false }
+        return browsesWithoutPhotoLibrary || permitsImmichFallback(assetID: assetID, revision: revision)
+    }
+
     /// 未确认身份不能被解释为Immich-only。生产共享同步启用严格来源，测试可单独注入旧合同。
     var requiresConfirmedPhotoSource: Bool {
         strictPhotoSourcePolicy && (fullLibraryReconciler != nil || enabled)

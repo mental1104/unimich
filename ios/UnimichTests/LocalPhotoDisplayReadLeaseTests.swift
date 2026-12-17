@@ -12,12 +12,17 @@ import Testing
             f.inventory.authorization = permission
             let fresh = f.makeController(store: f.store)
             fresh.configure(using: f.manager, scope: f.scope)
+            let id = try #require(f.links.first).remoteID.uuidString
             #expect(fresh.browsesWithoutPhotoLibrary)
+            #expect(fresh.permitsRemoteVideo(assetID: id, revision: .distantPast))
+            #expect(!fresh.permitsRemoteVideo(assetID: "photos-local|fixture", revision: .distantPast))
+            #expect(!f.matches.permitsRemoteVideo(assetID: id, revision: .distantPast))
             #expect(!f.matches.browsesWithoutPhotoLibrary)
             for status in [LocalPhotoLibraryAccess.full, .limited, .denied] {
                 f.inventory.authorization = status
                 fresh.configure(using: f.manager, scope: f.scope)
                 #expect(!fresh.browsesWithoutPhotoLibrary)
+                #expect(!fresh.permitsRemoteVideo(assetID: id, revision: .distantPast))
             }
         }
     }

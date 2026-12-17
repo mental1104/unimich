@@ -473,20 +473,18 @@ final class MediaLibraryController {
 
     @ObservationIgnored private var videoNetworkSample: VideoNetworkSample?
     @ObservationIgnored private var videoUnmeteredWiFi = false
+    private(set) var prefersOriginalVideo = false
     private(set) var videoNetworkRevision = 0
 
     /// Called by the existing NWPath monitor, including before its initial route-evaluation fast exit.
-    func videoNetworkPathChanged(unmeteredWiFi: Bool) {
-        videoUnmeteredWiFi = unmeteredWiFi
+    func videoNetworkPathChanged(directWiFi: Bool, metered: Bool) {
+        prefersOriginalVideo = directWiFi
+        videoUnmeteredWiFi = directWiFi && !metered
         videoNetworkSample = nil
         videoNetworkRevision &+= 1
     }
 
-    var shouldConserveVideoBandwidth: Bool {
-        !videoUnmeteredWiFi
-    }
-
-    func shouldPreferOriginalVideo(originalBitrate: Double?) -> Bool {
+    func prefersHigherPanoramaQuality(originalBitrate: Double?) -> Bool {
         guard let activeAPIURL, let sample = videoNetworkSample else { return false }
         return sample.prefersOriginal(endpoint: activeAPIURL, unmeteredWiFi: videoUnmeteredWiFi,
                                       originalBitrate: originalBitrate, now: Date())
@@ -500,7 +498,7 @@ final class MediaLibraryController {
              "privatePeer": videoNetworkSample?.privatePeer ?? false,
              "measuredMbps": (videoNetworkSample?.bitsPerSecond ?? 0) / 1_000_000,
              "sampleAgeSeconds": videoNetworkSample.map { Date().timeIntervalSince($0.recordedAt) } ?? -1,
-             "originalEligible": shouldPreferOriginalVideo(originalBitrate: originalBitrate)]
+             "originalEligible": prefersOriginalVideo]
         }
     #endif
 

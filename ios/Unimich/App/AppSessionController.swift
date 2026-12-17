@@ -2,6 +2,7 @@ import Foundation
 import Network
 import Observation
 import OSLog
+import UIKit
 
 @MainActor
 @Observable
@@ -933,8 +934,21 @@ final class AppSessionController {
         hasReceivedNetworkPath = true
         media.exports.networkAvailabilityChanged(available: signature.status == "satisfied")
         media.photoBackups.uploadNetworkChanged(wifiAvailable: signature.status == "satisfied" && signature.usesWiFi)
-        media.videoNetworkPathChanged(unmeteredWiFi: signature.status == "satisfied" && signature.usesWiFi
-            && !signature.usesOther && !signature.isExpensive && !signature.isConstrained)
+        var videoPath = signature
+        #if DEBUG && targetEnvironment(simulator)
+            // Mac 有线网络下只模拟视频选路输入，真实认证、传输与备份网络状态不变。
+            if LiveDeviceAcceptanceProbe.current?.wantsVideoBatch == true,
+               ProcessInfo.processInfo.arguments.contains("-remmich-simulate-video-wifi")
+            {
+                videoPath = .test(usesWiFi: true, isSatisfied: signature.status == "satisfied")
+            }
+        #endif
+        let directWiFi = OriginalVideoNetworkPolicy.prefersOriginal(
+            mobile: !ProcessInfo.processInfo.isiOSAppOnMac && [.phone, .pad].contains(UIDevice.current.userInterfaceIdiom),
+            connected: videoPath.status == "satisfied", wifi: videoPath.usesWiFi,
+            cellular: videoPath.usesCellular, tunnel: videoPath.usesOther
+        )
+        media.videoNetworkPathChanged(directWiFi: directWiFi, metered: signature.isExpensive || signature.isConstrained)
         // NWPathMonitor always delivers one callback immediately on `.start()`, whether or not
         // anything changed. Discarding that noise avoids redundantly revalidating a route that
         // just connected a moment earlier (e.g., right after a fresh login). Saved-session
@@ -1484,6 +1498,7 @@ private nonisolated struct NetworkPathSignature: Equatable, Sendable {
     let isConstrained: Bool
     let usesWiFi: Bool
     let usesOther: Bool
+    let usesCellular: Bool
     let supportsDNS: Bool
     let supportsIPv4: Bool
     let supportsIPv6: Bool
@@ -1496,6 +1511,7 @@ private nonisolated struct NetworkPathSignature: Equatable, Sendable {
         gateways = path.gateways.map(String.init(describing:)).sorted()
         usesWiFi = path.usesInterfaceType(.wifi)
         usesOther = path.usesInterfaceType(.other)
+        usesCellular = path.usesInterfaceType(.cellular)
         isExpensive = path.isExpensive
         isConstrained = path.isConstrained
         supportsDNS = path.supportsDNS
@@ -1538,6 +1554,7 @@ private nonisolated struct NetworkPathSignature: Equatable, Sendable {
         self.isConstrained = isConstrained
         self.usesWiFi = usesWiFi
         self.usesOther = usesOther
+        usesCellular = !usesWiFi
         self.supportsDNS = supportsDNS
         self.supportsIPv4 = supportsIPv4
         self.supportsIPv6 = supportsIPv6

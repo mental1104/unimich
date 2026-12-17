@@ -3,6 +3,34 @@ import Testing
 @testable import Unimich
 
 struct VideoPlaybackSessionTests {
+    @Test func onlyDirectWiFiPrefersOriginal() {
+        #expect(!OriginalVideoNetworkPolicy.prefersOriginal(mobile: false, connected: true, wifi: true, cellular: false, tunnel: false))
+        for connected in [false, true] {
+            for wifi in [false, true] {
+                for cellular in [false, true] {
+                    for tunnel in [false, true] {
+                        let result = OriginalVideoNetworkPolicy.prefersOriginal(
+                            mobile: true, connected: connected, wifi: wifi, cellular: cellular, tunnel: tunnel
+                        )
+                        #expect(result == ([connected, wifi, cellular, tunnel] == [true, true, false, false]))
+                    }
+                }
+            }
+        }
+    }
+
+    @MainActor @Test func originalSelectionDoesNotRequireRecentThumbnailDownloads() {
+        let media = MediaLibraryController()
+        #expect(!media.prefersOriginalVideo)
+        media.videoNetworkPathChanged(directWiFi: true, metered: true)
+        #expect(media.prefersOriginalVideo)
+        #expect(!media.prefersHigherPanoramaQuality(originalBitrate: 5_000_000))
+        media.videoNetworkPathChanged(directWiFi: false, metered: false)
+        #expect(!media.prefersOriginalVideo)
+        media.videoNetworkPathChanged(directWiFi: true, metered: false)
+        #expect(media.prefersOriginalVideo)
+    }
+
     @Test func hlsRecoveryExcludesAuthorizationNetworkAndPhotosFailures() {
         #expect(VideoPlaybackSession.canRecoverHLSFormatFailure(NSError(domain: "CoreMediaErrorDomain", code: 1_718_449_215)))
         #expect(VideoPlaybackSession.canRecoverHLSFormatFailure(AuthenticatedVideoStreamError.emptyHLSInitialization))

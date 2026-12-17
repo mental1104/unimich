@@ -1,3 +1,9 @@
+2026-12-17 | 原生移动端普通云视频按 Wi-Fi 路径选择原片或 HLS
+- 基于 dev abe9142a3，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。AppSessionController、OriginalVideoNetworkPolicy、MediaLibraryController 限定手机或平板，排除 Mac 运行环境。已连接 Wi-Fi 且未使用蜂窝和其他接口时直接读原片，普通视频取消内网测速门槛。其余优先 Fork HLS，保留旧服务器兼容。NWPath 的 other 是隧道信号，无法保证识别所有分流 VPN。模拟 Wi-Fi 仅在模拟器 Debug 的显式视频批次测试启用。
+- VideoPlaybackSession、AuthenticatedVideoStreamSource 在远端请求前复核路径，禁止播放原片走蜂窝，保留原片失败、超时与路径切换后单次回退。LocalMediaMatchController 让从未接入本机图库的云端视频沿用纯云端浏览条件，保留撤权保护、账号隔离、本地优先和全景专用传输。未改 Web、服务端、协议、鉴权和数据库。
+- Xcode 27.2，Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 17e 模拟器 41 组 530 项通过，含 VideoPlaybackSessionTests 设备与路径组合、LocalPhotoDisplayReadLeaseTests 纯云端及撤权。SwiftFormat lint 和 git diff --check 通过。iPhone 18 Pro 模拟器相同账号、同两条真实云视频顺序串行，未预热、未清缓存。旧版均在来源检查失败，新版模拟 Wi-Fi 实际原片首帧 1.34/0.58 秒，默认路径实际 HLS 5.00/3.25 秒，均播放到目标。原片第二条 AVPlayer 记录 6 次停顿，HLS 各 1 次，样本少且缓存未隔离，未验证全库性能、发热或真机网络切换。iPad Pro 13 M5 模拟器仅验证合成视频列表。
+- 签名包原位安装到 iPad Pro 11 第四代，锁屏未启动。iPhone 15 Pro 在安装时 CoreDevice 4016 不可达，播放版本未安装。若误选原片或播放异常，回退本提交并重装上版，无需清库。
+
 2026-12-17 | iOS 恢复验证后的媒体路由与缩略图重试
 - 基于 dev 4d1ce0b21，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。AppSessionController 在认证后交付地址并修复同地址失联，离线未命中合并退避。ImmichNetworkSession、ImmichServiceAdapter、ConnectionModels 区分 TLS 与证书错误。MediaLibraryController、ImmichThumbnail、TimelineSemanticCollectionView 按当前视图身份恢复缺图，PhotosView 和中英文本提供安全连接重试。保留 Fork 本地优先、认证和账号隔离，未改 API、数据库或服务端。
 - Xcode 27.2，Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 17e 模拟器 32 组 448 项通过，含 UnimichTests 与 MediaOfflineThumbnailTests。SwiftFormat lint 和 git diff --check 通过。iPhone 18 Pro 模拟器首次滚动探针超时，重跑 24 次翻页从 350 条到 6110 条，移动及停稳 30075 个可见位置重试数为零。iPad Pro 13 M5 合成列表显示，未观察到预期安全提示，提示交互未验证。

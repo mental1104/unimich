@@ -370,9 +370,10 @@ final nonisolated class AuthenticatedVideoStreamSource: NSObject, @unchecked Sen
 
     /// Native progressive playback owns its own range scheduling/connection reuse. This
     /// remains streaming after a detail open, with no export receipt or permanent movie cache.
-    static func nativeOriginalAsset(configuration: AuthenticatedVideoStreamConfiguration) throws -> AVURLAsset {
+    static func nativeOriginalAsset(configuration: AuthenticatedVideoStreamConfiguration, allowsCellular: Bool = true) throws -> AVURLAsset {
         let cookie = try playbackCookie(configuration: configuration, path: configuration.url.deletingLastPathComponent().path + "/")
         var options: [String: Any] = [AVURLAssetHTTPCookiesKey: [cookie]]
+        options[AVURLAssetAllowsCellularAccessKey] = allowsCellular
         if #available(iOS 26.0, *) {
             options[AVURLAssetShouldParseExternalSphericalTagsKey] = true
         }
