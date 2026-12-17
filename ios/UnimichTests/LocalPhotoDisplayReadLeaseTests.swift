@@ -197,14 +197,23 @@ import Testing
         #expect(MediaLibraryController.sourceWarmupAssets(in: .empty).isEmpty)
         let priorityPlan = TimelineResidencyPlan(newestAssets: Array(assets.suffix(80)), viewportAssets: Array(assets.prefix(20)),
                                                  prefetchAssets: Array(assets.dropFirst(20)))
-        let scheduled = MediaLibraryController.preloadAssets(in: priorityPlan).map(\.id)
+        let normal = LibraryCacheResourceConditions(lowPowerMode: false, thermalState: .nominal)
+        let scheduled = MediaLibraryController.preloadAssets(in: priorityPlan, conditions: normal).map(\.id)
+        for state in [LibraryCacheResourceConditions(lowPowerMode: false, thermalState: .fair),
+                      LibraryCacheResourceConditions(lowPowerMode: true, thermalState: .nominal)]
+        {
+            #expect(MediaLibraryController.preloadAssets(in: priorityPlan, conditions: state).map(\.id) == Array(scheduled.prefix(48)))
+        }
+        for state in [ProcessInfo.ThermalState.serious, .critical] {
+            #expect(MediaLibraryController.preloadAssets(in: priorityPlan, conditions: .init(lowPowerMode: false, thermalState: state)).isEmpty)
+        }
         #expect(Array(scheduled.prefix(48)) == (20 ..< 68).map(String.init))
         #expect(Array(scheduled.dropFirst(48).prefix(20)) == (0 ..< 20).map(String.init))
         #expect(Array(scheduled.dropFirst(68).prefix(48)) == (120 ..< 168).map(String.init))
         #expect(scheduled.count == 144 && Set(scheduled).count == scheduled.count)
         let tablet = TimelineResidencyPlan(newestAssets: [], viewportAssets: Array(assets.prefix(150)),
                                            prefetchAssets: Array(assets.suffix(50)))
-        let wide = MediaLibraryController.preloadAssets(in: tablet).map(\.id)
+        let wide = MediaLibraryController.preloadAssets(in: tablet, conditions: normal).map(\.id)
         #expect(wide.count == 144)
         #expect(Array(wide.prefix(48)) == (150 ..< 198).map(String.init))
     }

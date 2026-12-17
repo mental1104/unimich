@@ -212,7 +212,11 @@ final class LibraryIndexController {
         verifiesPartnerTimelinePolicy = source is any PartnerTimelinePolicyReading
         albumIndex = AlbumIndexController(source: source as? any AlbumReading & TimelineReading,
                                           store: store, transfers: transfers, preferences: preferences)
-        collections = LibraryCollectionIndexController(source: collectionSource, store: store, defaults: preferences)
+        collections = LibraryCollectionIndexController(source: collectionSource, store: store, defaults: preferences) { [weak media] in
+            guard let media, media.galleryIsActive else { return false }
+            return Self.shouldYieldToBrowsing(thermal: resourceConditions().thermalState, visibleDemand: media.thumbnailEngine.visibleDemand,
+                                              idleSeconds: CACurrentMediaTime() - media.lastTimelineMovement)
+        }
         synchronizer = LibraryIndexSynchronizer(source: source, store: store, failureReporter: failureReporter)
         thumbnailCache = LibraryThumbnailCache(store: store, rootURL: cacheRootURL, assetDetails: assetDetails, transfers: transfers)
         thumbnailWarmingStatus = if thumbnailWarmingEnabled {
@@ -1842,12 +1846,16 @@ final class LibraryIndexController {
         }
     }
 
+    nonisolated static func shouldYieldToBrowsing(thermal: ProcessInfo.ThermalState, visibleDemand: Int, idleSeconds: TimeInterval) -> Bool {
+        visibleDemand > 0 || idleSeconds < (thermal == .nominal ? 2 : 6)
+    }
+
     /// 每批最多四项。未知电源按电池处理，轻微升温时即使接电也降速。
     nonisolated static func automaticCacheDelay(externalPower: Bool, thermal: ProcessInfo.ThermalState,
                                                 visibleDemand: Int, idleSeconds: TimeInterval, afterBatch: Bool,
                                                 foregroundSeconds: TimeInterval = 0) -> Duration
     {
-        if visibleDemand > 0 || idleSeconds < 2 {
+        if shouldYieldToBrowsing(thermal: thermal, visibleDemand: visibleDemand, idleSeconds: idleSeconds) {
             return .seconds(2)
         }
         guard afterBatch else { return .zero }

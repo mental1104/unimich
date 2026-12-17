@@ -90,9 +90,15 @@ struct RootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
             controller.libraryIndex.resourceConditionsChanged(isAppActive: scenePhase == .active)
+            if scenePhase == .active {
+                controller.media.refreshTimelinePreloadBudget()
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
             controller.libraryIndex.resourceConditionsChanged(isAppActive: scenePhase == .active)
+            if scenePhase == .active {
+                controller.media.refreshTimelinePreloadBudget()
+            }
         }
     }
 

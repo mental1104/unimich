@@ -26,13 +26,17 @@ final class LibraryCollectionIndexController {
     private let source: ImmichTimelineRepository?
     private let store: SQLiteLibraryIndexStore
     private let defaults: UserDefaults
+    private let shouldYieldToBrowsing: @MainActor () -> Bool
     private var scope: MediaAccountScope?
     @ObservationIgnored private var pass: Pass?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var runID = UUID()
     @ObservationIgnored private var lastAttempt: Date?
 
-    init(source: ImmichTimelineRepository?, store: SQLiteLibraryIndexStore, defaults: UserDefaults) {
+    init(source: ImmichTimelineRepository?, store: SQLiteLibraryIndexStore, defaults: UserDefaults,
+         shouldYieldToBrowsing: @escaping @MainActor () -> Bool)
+    {
+        self.shouldYieldToBrowsing = shouldYieldToBrowsing
         self.source = source
         self.store = store
         self.defaults = defaults
@@ -89,7 +93,7 @@ final class LibraryCollectionIndexController {
         currentCard = nil
         monthsToCheck = nil
         cardCount = nil
-        task = Task(priority: .utility) { await run(source: source, scope: scope, request: request) }
+        task = Task(priority: .utility) { await run(source: source, scope: scope, request: request, automatic: automatic) }
     }
 
     func pause() {
@@ -148,7 +152,7 @@ final class LibraryCollectionIndexController {
         }
     }
 
-    private func run(source: ImmichTimelineRepository, scope: MediaAccountScope, request: UUID) async {
+    private func run(source: ImmichTimelineRepository, scope: MediaAccountScope, request: UUID, automatic: Bool) async {
         defer {
             if runID == request {
                 task = nil
@@ -170,13 +174,13 @@ final class LibraryCollectionIndexController {
             let rebuild = pass?.rebuild == true
             indexedCardCount = pass?.completed.count ?? 0
             for card in cards where card != .places && pass?.completed.contains(card) != true {
-                try check(request)
+                try await waitForBrowsing(request, automatic: automatic)
                 currentCard = card
                 checkedMonths = 0
                 monthsToCheck = nil
                 do {
                     if let query = card.timelineQuery {
-                        try await syncTimeline(card, query: query, source: source, scope: scope, rebuild: rebuild, request: request)
+                        try await syncTimeline(card, query: query, source: source, scope: scope, rebuild: rebuild, request: request, automatic: automatic)
                     } else {
                         try await syncDirectory(card, source: source, scope: scope, request: request)
                     }
@@ -224,8 +228,17 @@ final class LibraryCollectionIndexController {
         }
     }
 
+    /// 只在自动同步的卡片和月份边界让出资源。等待期间不持有数据库事务，不中断已发出的读取。
+    private func waitForBrowsing(_ request: UUID, automatic: Bool) async throws {
+        try check(request)
+        while automatic, shouldYieldToBrowsing() {
+            try await Task.sleep(for: .seconds(1))
+            try check(request)
+        }
+    }
+
     private func syncTimeline(_ card: LibraryIndexCard, query: TimelineQuery, source: ImmichTimelineRepository,
-                              scope: MediaAccountScope, rebuild: Bool, request: UUID) async throws
+                              scope: MediaAccountScope, rebuild: Bool, request: UUID, automatic: Bool) async throws
     {
         let key = card.timelineKey
         let saved = try await store.collectionTimeline(key, scope: scope)
@@ -242,6 +255,7 @@ final class LibraryCollectionIndexController {
         try await store.refreshCollectionTimeline(.init(summaries: summaries, olderCursor: delta.cursor), key: key,
                                                   scope: scope, reviewing: delta.buckets, removing: removed)
         { [self] bucket in
+            try await waitForBrowsing(request, automatic: automatic)
             let assets = try await reader.assets(in: bucket.id, query: query)
             try await MainActor.run {
                 try check(request)

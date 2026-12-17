@@ -1895,12 +1895,19 @@ final class MediaLibraryController {
         }
     }
 
+    func refreshTimelinePreloadBudget() {
+        guard galleryIsActive, viewerSessionIDs.isEmpty, let target = lastTimelineTargetPixels else { return }
+        updateThumbnailPreloading(lastTimelinePlan, targetPixels: target)
+    }
+
     private func updateThumbnailPreloading(_ plan: TimelineResidencyPlan, targetPixels: MediaPixelSize) {
         let scopeGeneration = residencyScopeGeneration
         let residency = timelineResidency
         guard let pipeline, let scope else { cancelThumbnailPreloading(); return }
         var seen = Set<MediaRequestDescriptor>()
-        let keys = (Self.preloadAssets(in: plan).map { Self.thumbnailDescriptor(for: $0, targetPixels: targetPixels) } + transitionWarmDescriptors)
+        let conditions = LibraryCacheResourceConditions.current
+        let transitions = conditions.thermalState == .nominal && !conditions.lowPowerMode ? transitionWarmDescriptors : []
+        let keys = (Self.preloadAssets(in: plan, conditions: conditions).map { Self.thumbnailDescriptor(for: $0, targetPixels: targetPixels) } + transitions)
             .filter { seen.insert($0).inserted }.prefix(144).map(\.self)
         thumbnailPreheatDesired = Set(keys)
         thumbnailPreheatPending.formIntersection(thumbnailPreheatDesired)
@@ -2763,8 +2770,10 @@ final class MediaLibraryController {
     }
 
     nonisolated static func preloadAssets(
-        in plan: TimelineResidencyPlan
+        in plan: TimelineResidencyPlan, conditions: LibraryCacheResourceConditions
     ) -> [TimelineAssetSummary] {
+        // 可见请求有独立通道。温热或低电量时仅预取双向邻近行和落点，不为远处、最新或其他缩放等级解码。
+        guard conditions.thermalState != .serious, conditions.thermalState != .critical else { return [] }
         var seen = Set<String>()
         // 大屏可见项可能超过整个推测队列。可见请求另走高优先级通道，给屏外落点保留最多 48 项。
         var result: [TimelineAssetSummary] = []
@@ -2781,6 +2790,9 @@ final class MediaLibraryController {
         let newest = plan.newestAssets.prefix(48)
         // 先准备运动方向和折返一侧的相邻行，避免重复预热已在显示的格子阻塞下一屏。
         appendUnique(plan.prefetchAssets.prefix(48), until: 48)
+        if conditions.lowPowerMode || conditions.thermalState != .nominal {
+            return result
+        }
         appendUnique(visible, until: 144)
         appendUnique(newest, until: 144)
         appendUnique(plan.prefetchAssets.dropFirst(48), until: 144)

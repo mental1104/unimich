@@ -106,6 +106,38 @@ struct AccountStorageArchitectureTests {
         #expect(try await reader.loadMediaExports(scope: scope).albumID == "saved-photos-album")
     }
 
+    @Test func collectionRemovalPrunesOnlyAfterLastMembership() async throws {
+        let root = try directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = SQLiteLibraryIndexStore(databaseURL: root.appending(path: "old.sqlite"))
+        let scope = MediaAccountScope(session: .fixture)
+        try await store.prepare(scope: scope)
+        let source = PreviewAlbumReader()
+        let albums = try await source.albums()
+        let album = try #require(albums.first)
+        let reader = AlbumTimelineReader(source: source, albumID: album.id)
+        _ = try await reader.bucketSummaries(query: .init())
+        let assets = await reader.completeCatalogAssets().values.flatMap(\.self)
+        let first = try #require(assets.first)
+        let other = try #require(assets.first { $0.id != first.id })
+        let bucket = TimelineBucketID(rawValue: "2026-09-01")
+        let files = await store.databaseFiles(scope: scope)
+        let sql = "SELECT COUNT(*) FROM catalog_assets"
+        try await store.saveCollectionMonth([first, other], key: "a", bucket: bucket, scope: scope)
+        try await store.saveCollectionMonth([first], key: "b", bucket: bucket, scope: scope)
+        let catalog = LibraryTimelineCatalog(summaries: [.init(id: bucket, assetCount: 1)], olderCursor: 0)
+        try await store.refreshCollectionTimeline(catalog, key: "a", scope: scope, reviewing: catalog.summaries,
+                                                  removing: [], load: { _ in [other] }, validate: {})
+        #expect(try scalar(files.catalog, sql) == 2)
+        #expect(try await store.collectionAssets("b", bucket: bucket, scope: scope) == [first])
+        try await store.saveCollectionMonth([], key: "b", bucket: bucket, scope: scope)
+        #expect(try scalar(files.catalog, sql) == 1)
+        #expect(try await store.collectionAssets("a", bucket: bucket, scope: scope) == [other])
+        try await store.saveCollectionTimeline(.init(summaries: [], olderCursor: 1), key: "a", scope: scope,
+                                               replacing: [:], removing: [bucket])
+        #expect(try scalar(files.catalog, sql) == 0)
+    }
+
     private func detail(city: String) -> AssetDetail {
         .init(id: "asset", capturedAt: .now, originalFileName: "asset.jpg", originalMimeType: "image/jpeg",
               width: 400, height: 600, description: nil, cameraMake: nil, cameraModel: nil, lensModel: nil,

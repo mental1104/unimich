@@ -829,6 +829,8 @@ struct LibraryIndexSynchronizationTests {
         #expect(delay(power: true, demand: 1, afterBatch: false) > .zero)
         #expect(delay(idle: 1.99, afterBatch: false) > .zero)
         #expect(delay(idle: 2, afterBatch: false) == .zero)
+        #expect(delay(thermal: .fair, idle: 5.99, afterBatch: false) > .zero)
+        #expect(delay(thermal: .fair, idle: 6, afterBatch: false) == .zero)
         #expect(delay(idle: .infinity, foreground: 29) == .seconds(1))
         #expect(delay(idle: 29, foreground: 60) == .seconds(1))
         #expect(delay(idle: 30, foreground: 30) == .seconds(3))

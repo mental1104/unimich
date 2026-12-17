@@ -954,8 +954,8 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
         }
         try await validate()
         guard collectionRefreshes[token] == owner else { throw TimelineReadError.staleGeneration }
-        try publishCollectionTimeline(catalog, key: key, scope: scope, removing: removing) { db in
-            try pending.replay { try applyCollectionWrite($0, key: key, scope: scope, database: db) }
+        try publishCollectionTimeline(catalog, key: key, scope: scope, removing: removing) { db, retired in
+            try pending.replay { try applyCollectionWrite($0, key: key, scope: scope, database: db, retired: &retired) }
         }
     }
 
@@ -1007,16 +1007,16 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     func saveCollectionTimeline(_ catalog: LibraryTimelineCatalog, key: String, scope: MediaAccountScope,
                                 replacing: [TimelineBucketID: [TimelineAssetSummary]], removing: Set<TimelineBucketID>) throws
     {
-        try publishCollectionTimeline(catalog, key: key, scope: scope, removing: removing) { db in
+        try publishCollectionTimeline(catalog, key: key, scope: scope, removing: removing) { db, retired in
             for (bucket, assets) in replacing {
                 try Task.checkCancellation()
-                try replaceCollectionMonth(assets, key: key, bucket: bucket, scope: scope, database: db)
+                try replaceCollectionMonth(assets, key: key, bucket: bucket, scope: scope, database: db, retired: &retired)
             }
         }
     }
 
     private func publishCollectionTimeline(_ catalog: LibraryTimelineCatalog, key: String, scope: MediaAccountScope,
-                                           removing: Set<TimelineBucketID>, write: (SQLiteConnection) throws -> Void) throws
+                                           removing: Set<TimelineBucketID>, write: (SQLiteConnection, inout Set<String>?) throws -> Void) throws
     {
         collectionRefreshes[scope.cacheNamespace + "|" + key] = nil
         try Task.checkCancellation()
@@ -1027,12 +1027,14 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
                 try db.execute("DELETE FROM library_months WHERE scope=? AND catalog_key=? AND bucket=?",
                                catalogArguments + [.text(bucket.rawValue)])
             }
-            try write(db)
+            // 整月级联删除没有逐项记录，此时沿用全量引用检查。空集合表示本次没有移除成员。
+            var retired: Set<String>? = removing.isEmpty ? [] : nil
+            try write(db, &retired)
             try db.execute("""
             INSERT INTO library_timelines(scope,catalog_key,payload) VALUES(?,?,?)
             ON CONFLICT(scope,catalog_key) DO UPDATE SET payload=excluded.payload
             """, catalogArguments + [.text(Self.encode(catalog))])
-            try pruneCanonicalAssets(scope: scope, database: db)
+            try pruneCanonicalAssets(scope: scope, database: db, candidates: retired)
             try Task.checkCancellation()
         }
     }
@@ -1042,16 +1044,18 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
         let db = try preparedDatabase(scope: scope)
         collectionRefreshes[scope.cacheNamespace + "|" + key] = nil
         try db.transaction {
-            try replaceCollectionMonth(assets, key: key, bucket: bucket, scope: scope, database: db)
+            var retired: Set<String>? = []
+            try replaceCollectionMonth(assets, key: key, bucket: bucket, scope: scope, database: db, retired: &retired)
+            try pruneCanonicalAssets(scope: scope, database: db, candidates: retired)
             try Task.checkCancellation()
         }
     }
 
     private func replaceCollectionMonth(_ assets: [TimelineAssetSummary], key: String, bucket: TimelineBucketID,
-                                        scope: MediaAccountScope, database db: SQLiteConnection) throws
+                                        scope: MediaAccountScope, database db: SQLiteConnection, retired: inout Set<String>?) throws
     {
         try planCollectionMonth(assets, key: key, bucket: bucket, scope: scope, database: db) {
-            try applyCollectionWrite($0, key: key, scope: scope, database: db)
+            try applyCollectionWrite($0, key: key, scope: scope, database: db, retired: &retired)
         }
     }
 
@@ -1114,7 +1118,9 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
             ? asset.place?.directoryID : nil
     }
 
-    private func applyCollectionWrite(_ change: CollectionWrite, key: String, scope: MediaAccountScope, database db: SQLiteConnection) throws {
+    private func applyCollectionWrite(_ change: CollectionWrite, key: String, scope: MediaAccountScope, database db: SQLiteConnection,
+                                      retired: inout Set<String>?) throws
+    {
         func arguments(_ bucket: TimelineBucketID) -> [SQLiteValue] {
             [.text(scope.cacheNamespace), .text(key), .text(bucket.rawValue)]
         }
@@ -1124,9 +1130,15 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
             let values = arguments(bucket)
             try db.execute("INSERT OR IGNORE INTO library_months(scope,catalog_key,bucket) VALUES(?,?,?)", values)
             if clear {
+                retired = nil
                 try db.execute("DELETE FROM library_assets WHERE scope=? AND catalog_key=? AND bucket=?", values)
             }
         case let .remove(bucket, id):
+            // 大规模重排不积累无界 ID 或构造巨型 JSON 参数。
+            retired?.insert(id)
+            if let count = retired?.count, count > 4096 {
+                retired = nil
+            }
             try db.execute("DELETE FROM library_assets WHERE scope=? AND catalog_key=? AND bucket=? AND asset_id=?", arguments(bucket) + [.text(id)])
         case let .insert(bucket, position, asset):
             let values = arguments(bucket)
