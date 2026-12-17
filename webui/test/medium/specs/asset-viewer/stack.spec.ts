@@ -147,8 +147,16 @@ test('a single photo opens versions from the toolbar and details without AI acti
   await expect(page.getByTestId('version-current')).toContainText(asset.originalFileName);
   await expect(page.getByRole('button', { name: /photo_ai/ })).toHaveCount(0);
   await app.viewer.detailPanel.getByRole('button', { name: 'info', exact: true }).click();
+  const child = factory.asset({ originalFileName: 'new-crop.jpg' });
+  const freshStack = factory.stack({ assets: [asset, child] });
+  await page.route('**/api/assets/' + asset.id, (r) =>
+    r.fulfill({ json: { ...asset, stack: { id: freshStack.id, primaryAssetId: asset.id, assetCount: 2 } } }),
+  );
+  await page.route('**/api/stacks/' + freshStack.id, (r) => r.fulfill({ json: freshStack }));
+  await page.route('**/api/fork/photo-versions/query', (r) => r.fulfill({ json: [freshStack.id] }));
+  await page.route('**/api/fork/photo-edit-advice', (r) => r.fulfill({ json: { enabled: true, projects: [] } }));
   await page.getByTestId('versions-tab').click();
-  await expect(page.getByTestId('version-current')).toBeVisible();
+  await expect(app.viewer.detailPanel.getByTitle(child.originalFileName, { exact: true })).toBeVisible();
 });
 
 for (const rootRemoval of [true, false]) {

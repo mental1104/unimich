@@ -248,12 +248,14 @@
     canReview && !asset.isEdited && !asset.livePhotoVideoId && photoExif?.exifImageWidth && photoExif.exifImageHeight,
   );
   const showVersions = $derived(ownPhoto && canReadMetadata);
+  // 搜索结果限制底部缩略图。版本页只对自己的已验证版本堆叠展示完整分支。
+  const versionAssets = $derived(versions.matched && stack ? stack.assets : visibleStackAssets);
   const canPick = $derived(
     showVersions &&
       !!stack &&
-      visibleStackAssets.some((item) => item.id === currentId) &&
-      visibleStackAssets.length > 1 &&
-      visibleStackAssets.every(
+      versionAssets.some((item) => item.id === currentId) &&
+      versionAssets.length > 1 &&
+      versionAssets.every(
         (item) => item.ownerId === authManager.user.id && item.type === AssetTypeEnum.Image && !item.isTrashed,
       ),
   );
@@ -271,16 +273,20 @@
     isPlayingOriginalVideo = value;
   };
 
+  let stackRevision = 0;
   const refreshStack = async () => {
     if (authManager.isSharedLink || !withStacked) {
       return;
     }
 
     if (asset.stack) {
-      stack = await getStack({ id: asset.stack.id });
+      const revision = ++stackRevision;
+      const result = await getStack({ id: asset.stack.id });
+      if (revision !== stackRevision || asset.stack?.id !== result.id) return;
+      stack = result;
     }
 
-    if (visibleStackAssets.every(({ id }) => id !== asset.id)) {
+    if (stack?.assets.every(({ id }) => id !== asset.id)) {
       stack = undefined;
     }
   };
@@ -364,17 +370,34 @@
     onClose?.(asset.id);
   };
 
-  async function refreshVersion(id: string) {
-    if (assetViewerManager.isShowEditor || currentId !== id || !withStacked) return;
-    const fresh = await getAssetInfo({ id });
-    if (currentId === id && fresh.stack) {
+  // 入口照片可能早于第一次裁切，不能以缩略图开关或旧游标的 stack 判断是否有版本。
+  async function refreshVersion(id: string, saved = true) {
+    if (assetViewerManager.isShowEditor || currentId !== id || !showVersions) return;
+    const revision = ++stackRevision;
+    const fresh = await getAssetInfo({ id }, { cache: 'no-store' });
+    if (revision !== stackRevision || currentId !== id || fresh.id !== id || !showVersions) return;
+    if (fresh.stack) {
+      const result = await getStack({ id: fresh.stack.id }, { cache: 'no-store' });
+      if (revision !== stackRevision || currentId !== id || result.assets.every((a) => a.id !== id)) return;
+      stack = result;
+    } else {
+      stack = undefined;
+    }
+    if (saved) {
       cursor.current = fresh;
       onAssetChange?.(fresh);
     }
   }
+  $effect(() => {
+    if (!showDetailPanel || detailTab !== 'versions' || !showVersions) return;
+    const id = currentId;
+    untrack(() => handlePromiseError(refreshVersion(id, false)));
+  });
   const closeEditor = async () => {
     if (editManager.hasAppliedEdits) {
-      const refreshedAsset = await getAssetInfo({ id: asset.id });
+      const refreshedAsset = await getAssetInfo({ id: asset.id }, { cache: 'no-store' });
+      if (refreshedAsset.id !== currentId) return;
+      cursor.current = refreshedAsset;
       onAssetChange?.(refreshedAsset);
       assetViewerManager.setAsset(refreshedAsset);
     }
@@ -901,7 +924,7 @@
               {#key stack.id}
                 <VersionPicker
                   {stack}
-                  assets={visibleStackAssets}
+                  assets={versionAssets}
                   crop={canCropVersion ? () => (reviewId = asset.id) : undefined}
                   detached={(updated, next, removed) => {
                     eventManager.emit('AssetUpdate', { ...removed, stack: null });

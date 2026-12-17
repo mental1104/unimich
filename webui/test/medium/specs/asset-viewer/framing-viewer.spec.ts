@@ -66,8 +66,10 @@ test('saves manual corrections in original coordinates, restores them and closes
   const versions: unknown[] = [];
   const child = factory.asset({ id: '12c66551-87f8-4c63-801b-2d09ab94ce4c' });
   const snapshots: unknown[] = [];
+  await page.route('**/api/assets/' + asset.id + '/metadata', (r) => r.fulfill({ json: [] }));
   await page.route('**/api/assets/' + child.id, (r) => r.fulfill({ json: child }));
   await page.route('**/api/assets/' + child.id + '/metadata', (r) => {
+    if (r.request().method() === 'GET') return r.fulfill({ json: [] });
     expect(r.request().method()).toBe('PUT');
     const { items } = r.request().postDataJSON();
     snapshots.push(...items);
@@ -75,6 +77,13 @@ test('saves manual corrections in original coordinates, restores them and closes
   });
   await context.route('**/api/fork/assets/' + asset.id + '/crop-version', async (route) => {
     versions.push(route.request().postDataJSON());
+    const freshStack = factory.stack({ assets: [asset, child] });
+    await page.route('**/api/assets/' + asset.id, (r) =>
+      r.fulfill({ json: { ...asset, stack: { id: freshStack.id, primaryAssetId: asset.id, assetCount: 2 } } }),
+    );
+    await page.route('**/api/stacks/' + freshStack.id, (r) => r.fulfill({ json: freshStack }));
+    await page.route('**/api/fork/photo-versions/query', (r) => r.fulfill({ json: [freshStack.id] }));
+    await page.route('**/api/fork/photo-edit-advice', (r) => r.fulfill({ json: { enabled: true, projects: [] } }));
     await route.fulfill({ json: { id: child.id } });
   });
   expect(versions).toHaveLength(0);
@@ -108,6 +117,8 @@ test('saves manual corrections in original coordinates, restores them and closes
   await page.keyboard.press('Escape');
   await expect(review).toHaveCount(0);
   await app.viewer.waitForAsset(asset);
+  await page.getByTestId('viewer-versions').click();
+  await expect(app.viewer.detailPanel.getByTitle(child.originalFileName, { exact: true })).toBeVisible();
   expect(api.updateAsset).not.toHaveBeenCalled();
 });
 

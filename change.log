@@ -1,3 +1,7 @@
+2026-12-17 | 修复裁剪保存后版本页仍显示单张照片
+- 基于 dev 8fb48cc94 和现网 web-explore-clips-20261217，沿用 Immich v3.4.2，未同步上游。AssetViewer.svelte 打开版本面板时重新读取当前资产与堆叠，保存后同步查看器，忽略过期请求。本人版本页不依赖底部堆叠条开关，已确认的版本组可显示搜索结果以外的本人分支。共享限制与底部搜索范围保持原样。仅 Web，未改 API、SDK、数据库或原生端。
+- Mac mini 在 stack.spec.ts 复现重新打开版本页仍为单张，补充 framing-viewer.spec.ts 保存后查看子节点的断言。ESLint、tsc、svelte-check、Vite、Chromium 模拟接口 47 项及探索页 14 项通过。NAS Web 首页 26158c188241，健康、未授权检查及线上静态页面配模拟接口 22 项重跑通过（首次移出封面用例超时，单独再跑 5 次均通过）。生产仅只读核对堆叠、提交、预览和辅助元数据，未登录用户账号实测，Safari 与原生端未验证。若版本选择异常，恢复 web-crop-refresh-20261217/previous.tar.gz，保留原片和裁切记录。
+
 2026-12-17 | 裁切版本继承对焦位置与构图手动点
 - dev 750b31f49，沿用 Immich v3.4.2，未同步上游。Go reframe.go 为新裁切确定性生成符合资产路由 v4 格式的 ID，重试也查旧操作 ID。Web 通过原有资产元数据保存 fork.crop-geometry-v1 累计变换和校验指纹，详情与构图复盘按原片方向、裁切及旋转镜像顺序投影，移出中间节点不依赖它重放。当前手动点优先，画外点隐藏，外部版本匹配只作估计。保留原地旋转镜像及各资产独立构图分析，未修改队列、数据库、OpenAPI、SDK 或原生客户端。
 - Mac mini 隔离构建，复现 NAS video-present-1217-r1 的 API 二进制后仅叠加 reframe 修改，Go application/httpapi 相关测试通过。Web 以线上版本为底，保留 dev 独有的工作室只读保护，未发布无关功能。ESLint、tsc、svelte-check、Vite、15 项单测和 Chromium 47 项模拟接口测试通过。NAS linux/amd64 focus-map-1217-r1 配置 d147ba68d92b、运行文件 10cb03bcb9ac、Web 首页 49460f39784c 已核对，健康和未授权响应正常，线上静态页面配模拟接口 22 项通过。回收本机镜像和传输包，BuildKit 残留 0，清理约 84 MiB 隔离源码与二进制以及旧 Web 临时包。
