@@ -1,4 +1,5 @@
 {
+  "album_media_failed": "部分相簿暫時無法檢查，已隱藏。",
   "offlineSemantic": {
     "node": "語義標籤富化",
     "hint": "讀取已有圖片向量，依詞表配方產生正式和候選標籤。",

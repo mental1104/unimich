@@ -4130,6 +4130,7 @@
   "search_presets_custom": "My registered conditions",
   "search_presets_builtin": "Built-in registered conditions",
   "search_preset_apply": "Use conditions",
+  "album_media_failed": "Some albums could not be checked and are hidden.",
   "album_management_toolbar": "Album management toolbar",
   "people_page_jump": "Jump to page",
   "people_page_next": "Next page",

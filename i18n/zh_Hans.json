@@ -4106,6 +4106,7 @@
   "search_presets_custom": "我的登记条件",
   "search_presets_builtin": "内置登记条件",
   "search_preset_apply": "使用条件",
+  "album_media_failed": "部分相册暂时无法检查，已隐藏。",
   "album_management_toolbar": "相簿管理工具栏",
   "people_page_jump": "跳转到页",
   "people_page_next": "下一页",

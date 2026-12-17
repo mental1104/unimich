@@ -3,12 +3,13 @@ import { withTimelineVisibility, type SearchTerms } from '#lib/queries/collectio
 import { personExclusionIds } from '#lib/queries/people-preferences.ts';
 import { cancelUnifiedSearch, fetchUnifiedSearch, unifiedTextQuery } from '#lib/queries/unified-search.query.ts';
 import { AlbumSortBy } from '#lib/stores/preferences.store.ts';
+import type { DirectoryAlbum } from '#lib/utils/album-directory.ts';
 import type { SmartAlbum } from '#lib/utils/album-utils.ts';
-import { searchAssetStatistics, searchAssets } from '@immich/sdk';
+import { AssetVisibility, searchAssetStatistics, searchAssets, type AssetTypeEnum } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
 // 排名查询按相关性返回，必须合并全部游标页才能得到数量和日期边界。
-async function rankedValue(query: SearchTerms, sort: string, signal: AbortSignal) {
+async function rankedValue(query: SearchTerms, sort: string, signal: AbortSignal, media?: AssetTypeEnum) {
   let cursor: string | undefined;
   let total = 0,
     first = Infinity,
@@ -21,6 +22,10 @@ async function rankedValue(query: SearchTerms, sort: string, signal: AbortSignal
       cursor = result.assets.nextCursor ?? undefined;
       if (result.semanticStatus === 'failed') throw new Error('Album ranking failed');
       for (const item of result.assets.items) {
+        if (media) {
+          if (item.type === media) return 1;
+          continue;
+        }
         total++;
         const time = Date.parse(item.fileCreatedAt);
         if (!Number.isFinite(time)) {
@@ -43,12 +48,24 @@ async function rankedValue(query: SearchTerms, sort: string, signal: AbortSignal
   }
 }
 
-async function metric(album: SmartAlbum, sort: string, signal: AbortSignal, excludedPeople: string[]) {
+async function metric(
+  album: SmartAlbum,
+  sort: string,
+  signal: AbortSignal,
+  excludedPeople: string[],
+  media?: AssetTypeEnum,
+) {
   const terms: SearchTerms = withTimelineVisibility({
     ...getSearchPresetQuery(album.preset.conditions, excludedPeople),
   });
   const ranked = unifiedTextQuery(terms) ?? (terms.queryAssetId ? terms : undefined);
-  if (ranked) return rankedValue(ranked, sort, signal);
+  if (ranked) return rankedValue(ranked, sort, signal, media);
+  if (media) {
+    const fixed = terms.filter?.type?.eq ?? terms.type;
+    if (fixed && fixed !== media) return 0;
+    if (terms.filter) terms.filter = { ...terms.filter, type: { eq: media } };
+    else terms.type = media;
+  }
   if (sort === AlbumSortBy.ItemCount) {
     const stats = await searchAssetStatistics({ statisticsSearchDto: terms }, { signal });
     return stats.total;
@@ -73,25 +90,71 @@ export function getAlbumSortQuery(albums: SmartAlbum[], sort: string) {
     enabled,
     staleTime: 30_000,
     queryFn: async ({ signal }) => {
-      const values = new Map<string, number>();
-      let index = 0,
-        failed = false;
-      // 限制同时运行的搜索，整组就绪后一次性重排，避免卡片连续跳动。
-      await Promise.all(
-        Array.from({ length: Math.min(albums.length, 4) }, async () => {
-          while (index < albums.length) {
-            signal.throwIfAborted();
-            const album = albums[index++];
-            try {
-              values.set(album.id, await metric(album, sort, signal, excludedPeople));
-            } catch {
-              signal.throwIfAborted();
-              failed = true;
-            }
-          }
-        }),
-      );
-      return { values, failed };
+      return readMetrics(albums, signal, (album) => metric(album, sort, signal, excludedPeople));
     },
+  });
+}
+
+async function readMetrics<T extends DirectoryAlbum>(
+  albums: T[],
+  signal: AbortSignal,
+  read: (album: T) => Promise<number>,
+) {
+  const values = new Map<string, number>();
+  let index = 0,
+    failed = false;
+  // 限制同时运行的搜索，整组就绪后一次性重排，避免卡片连续跳动。
+  await Promise.all(
+    Array.from({ length: Math.min(albums.length, 4) }, async () => {
+      while (index < albums.length) {
+        signal.throwIfAborted();
+        const album = albums[index++];
+        try {
+          values.set(album.id, await read(album));
+        } catch {
+          signal.throwIfAborted();
+          failed = true;
+        }
+      }
+    }),
+  );
+  return { values, failed };
+}
+
+export function getAlbumMediaQuery(albums: DirectoryAlbum[], media?: AssetTypeEnum) {
+  const excludedPeople = personExclusionIds();
+  return queryOptions({
+    queryKey: [
+      'album-media',
+      media,
+      excludedPeople,
+      media
+        ? albums.map((a) =>
+            'preset' in a
+              ? [a.id, a.preset.conditions]
+              : [a.id, a.assetCount, a.updatedAt, a.lastModifiedAssetTimestamp],
+          )
+        : [],
+    ],
+    enabled: Boolean(media && albums.length > 0),
+    queryFn: ({ signal }) =>
+      readMetrics(albums, signal, async (album) => {
+        if (!media) return 0;
+        if ('preset' in album) return metric(album, AlbumSortBy.ItemCount, signal, excludedPeople, media);
+        if (!album.assetCount) return 0;
+        const stats = await searchAssetStatistics(
+          {
+            statisticsSearchDto: {
+              filter: {
+                albumIds: { any: [album.id] },
+                visibility: { in: [AssetVisibility.Timeline, AssetVisibility.Archive] },
+                type: { eq: media },
+              },
+            },
+          },
+          { signal },
+        );
+        return stats.total;
+      }),
   });
 }

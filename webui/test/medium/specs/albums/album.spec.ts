@@ -1,6 +1,7 @@
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
+import { AssetTypeEnum } from '@immich/sdk';
 
 test.beforeEach(async ({ api, context }) => {
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
@@ -181,4 +182,65 @@ test('ordinary album back button stays left of a long title and returns to the s
   await back.click();
   await expect(page).toHaveURL(Route.albums() + scope);
   await expect(page.getByTestId('album-card')).toHaveCount(1);
+});
+
+test('filters regular and smart albums by media and restores empty albums', async ({ page, data, context }) => {
+  const photo = factory.asset();
+  const video = factory.asset({ type: AssetTypeEnum.Video });
+  data.addAssets([photo, video]);
+  const [photos, videos, mixed, empty] = ['Stills', 'Clips', 'Both', 'Empty'].map((albumName) =>
+    factory.album({ albumName }),
+  );
+  data.addAlbums([photos, videos, mixed, empty]);
+  data.addToAlbum(photos.id, [photo]).addToAlbum(videos.id, [video]).addToAlbum(mixed.id, [photo, video]);
+  const smart = { id: crypto.randomUUID(), name: 'Movies', conditions: { mediaType: 'video' }, coverAssetId: video.id };
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({ json: { folders: [], presets: [smart] } }),
+  );
+  let calls = 0;
+  await context.route('**/api/search/statistics', (r) => {
+    calls++;
+    const { type, filter } = r.request().postDataJSON();
+    const id = filter?.albumIds?.any[0];
+    const isVideo = (filter?.type.eq ?? type) === 'VIDEO';
+    return r.fulfill({
+      json: { total: Number(id === mixed.id || id === (isVideo ? videos.id : photos.id) || (!id && isVideo)) },
+    });
+  });
+  await page.goto(Route.albums());
+  const bar = page.getByRole('group', { name: 'media_type', exact: true });
+  const cards = page.locator('[data-group-album-id]');
+  await expect(cards).toHaveCount(5);
+  expect(calls).toBe(0);
+  await bar.getByText('videos', { exact: true }).click();
+  await expect(cards).toHaveCount(3);
+  await expect(cards.filter({ hasText: 'Clips' })).toHaveCount(1);
+  await expect(cards.filter({ hasText: 'Both' })).toHaveCount(1);
+  await expect(cards.filter({ hasText: 'Movies' })).toHaveCount(1);
+  await bar.getByText('photos', { exact: true }).click();
+  await expect(cards).toHaveCount(2);
+  await expect(cards.filter({ hasText: 'Stills' })).toHaveCount(1);
+  await expect(cards.filter({ hasText: 'Both' })).toHaveCount(1);
+  await bar.getByText('all', { exact: true }).click();
+  await expect(cards).toHaveCount(5);
+});
+
+test('distinguishes failed media checks from an empty result and retries', async ({ page, data, context, logger }) => {
+  const photo = factory.asset();
+  const album = factory.album({ albumName: 'Stills' });
+  data.addAssets(photo);
+  data.addAlbums(album).addToAlbum(album.id, [photo]);
+  let failed = true;
+  await context.route('**/api/search/statistics', (r) =>
+    r.fulfill(failed ? { status: 503, json: {} } : { json: { total: 0 } }),
+  );
+  await page.goto(Route.albums());
+  await expect(page.getByTestId('album-card')).toHaveCount(1);
+  await page.getByRole('group', { name: 'media_type', exact: true }).getByText('videos').click();
+  await expect(page.getByText('album_media_failed')).toBeVisible();
+  expect(logger.error).toHaveBeenCalledWith(/503/);
+  failed = false;
+  await page.getByRole('button', { name: 'retry', exact: true }).click();
+  await expect(page.getByText('no_results', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('album-card')).toHaveCount(0);
 });

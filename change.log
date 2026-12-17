@@ -1,3 +1,8 @@
+2026-12-17 | Web 相册总览按照片或视频筛选
+- 来源 dev 9744e1abc，沿用官方 v3.4.2，未同步上游。相册总览 +page.svelte 右上角增加全部、照片、视频，联动侧栏分组与搜索，切换时清空批量勾选。混合相簿可同时命中两类，空相簿仅在全部中保留。筛选仅控制相簿可见性，不改相簿内偏好或内容。
+- album-sort.query.ts 复用现有统计、智能规则和排名游标，限制四路并发，失败可重试。保留 Fork 分区、共享与自定义排序。更新三种语言与 album.spec.ts。未改 Go、数据库、API、SDK 或原生端。相簿较多时需等待当前分区查询，实图库耗时、共享权限组合、语义排名、Safari 和原生客户端未验证。
+- Mac mini 以线上 web-treefix-20261217-r2 源码为底隔离构建，ESLint、tsc、Svelte 检查和 Vite 构建通过。Chromium 模拟接口并行回归有一项标题拖动读到自定义排序，串行重跑 38 项全过。NAS web-album-media-20261217 包 e9577c9eb0bd，入口 8dfd74507956，健康、匿名 401、备份与文件摘要通过，线上静态页面配模拟接口 9 项通过。清理 217 MiB 临时构建，保留 33 MiB 交付包。异常时恢复该部署目录 previous.tar.gz 并重启 immich_server。
+
 2026-12-17 | 照片详情上滑查看人物和地图
 - 来源 dev 4776f6254，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。AssetViewerView 与 AssetViewerInfoView 支持在已打开详情的照片区域再次上滑，滚到拍摄参数下的人物和地点，保留面板内部滚动与地图交互。地点使用已有地名、合法坐标和 MapLibre 地图，未配置地图时保留坐标。人物头像复用 LibraryDirectoryView 的组件，可从已连接的浏览库进入人物照片。
 - ImmichClient、ImmichModels、TimelineModels 和 ImmichTimelineRepository 透传已有 getAssetInfo 的可见人物，LibraryMutationClient 使用当前账号的 people-ignored 排除偏好并去重。偏好读取失败不展示候选，允许重试；不持久化人名到离线详情，不引入本地识别。未改服务端、数据库、Web、OpenAPI 或生成代码。

@@ -13,6 +13,7 @@
   import AlbumHeadingModal from '#lib/modals/AlbumHeadingModal.svelte';
   import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
   import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
+  import { getAlbumMediaQuery } from '#lib/queries/album-sort.query.ts';
   import { getAllAlbumsQuery } from '#lib/queries/album.query.ts';
   import { executeMutation, queryClient } from '#lib/queries/client.ts';
   import {
@@ -37,6 +38,7 @@
   import { createAlbumAndRedirect, findFilterOption } from '#lib/utils/album-utils.ts';
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import { photoOrder } from '#lib/utils/photo-order.svelte.ts';
+  import { AssetTypeEnum } from '@immich/sdk';
   import { Button, IconButton, modalManager } from '@immich/ui';
   import { mdiArrowDown, mdiArrowUp, mdiPlus } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
@@ -127,14 +129,24 @@
       return parent === categoryId;
     }),
   );
+  let media = $state<AssetTypeEnum>();
+  const counts = createQuery(
+    () => getAlbumMediaQuery(categoryAlbums, media),
+    () => queryClient,
+  );
+  const checking = $derived(media && categoryAlbums.length > 0 && counts.isPending);
+  const mediaFailed = $derived(media && (counts.isError || counts.data?.failed));
+  const mediaAlbums = $derived(
+    media ? categoryAlbums.filter((a) => (counts.data?.values.get(a.id) ?? 0) > 0) : categoryAlbums,
+  );
   const match = $derived(albumMatcher(tree.search, directory.data, $t('ungrouped'), $t('album_category_default')));
-  const matchedAlbums = $derived(categoryAlbums.filter((album) => match(album)));
+  const matchedAlbums = $derived(mediaAlbums.filter((album) => match(album)));
   const navigationGroups = $derived(
     directoryGroups(
       matchedAlbums,
       folders.filter((item) => categoryFor(directory.data, item.name) === categoryId),
       $locale,
-      !tree.search.trim() && $albumViewSettings.filter !== AlbumFilter.Shared,
+      !media && !tree.search.trim() && $albumViewSettings.filter !== AlbumFilter.Shared,
     ),
   );
   const sortableGroups = $derived(navigationGroups.filter((group) => group.name));
@@ -354,13 +366,13 @@
   let selectedAlbumIds: string[] = $state([]);
   let selectionMode = $state(false);
   const hasRegular = $derived(
-    categoryAlbums.some(
+    mediaAlbums.some(
       (a) => !('preset' in a) && (groupName === null || (a.customGroupName?.trim() || '') === groupName),
     ),
   );
   const selectedPresets = $derived(smartAlbums.filter((a) => selectedAlbumIds.includes(a.id)).map((a) => a.preset));
   const visibleSmart = $derived(
-    smartAlbums.filter((a) => categoryAlbums.includes(a) && (groupName === null || groupName === a.customGroupName)),
+    smartAlbums.filter((a) => mediaAlbums.includes(a) && (groupName === null || groupName === a.customGroupName)),
   );
   let selectedAlbums = $derived(
     [...new Map([...ownedAlbums, ...sharedAlbums].map((album) => [album.id, album])).values()].filter((album) =>
@@ -455,7 +467,31 @@
           onclick={() => modalManager.show(AlbumCategoryModal, { groupNames })}>{$t('album_categories_manage')}</Button
         >
       {/if}
+      <div
+        role="group"
+        aria-label={$t('media_type')}
+        class="ms-auto flex items-center gap-0.5 rounded-full bg-gray-100 p-1 dark:bg-gray-800"
+      >
+        {#each [{ value: undefined, label: $t('all') }, { value: AssetTypeEnum.Image, label: $t('photos') }, { value: AssetTypeEnum.Video, label: $t('videos') }] as option (option.label)}
+          <button
+            type="button"
+            class="h-8 rounded-full px-3 text-sm font-medium hover:bg-immich-primary/10 aria-pressed:bg-immich-primary aria-pressed:text-white dark:aria-pressed:bg-immich-dark-primary dark:aria-pressed:text-immich-dark-bg"
+            aria-pressed={media === option.value}
+            onclick={() => {
+              if (media !== option.value) {
+                selectedAlbumIds = [];
+                media = option.value;
+              }
+            }}>{option.label}</button
+          >
+        {/each}
+      </div>
     </AlbumCategories>
+    {#if mediaFailed}
+      <div role="alert" class="flex items-center justify-center gap-2 p-2">
+        {$t('album_media_failed')}<Button size="small" onclick={() => counts.refetch()}>{$t('retry')}</Button>
+      </div>
+    {/if}
 
     <div
       role="group"
@@ -623,9 +659,11 @@
         {:else if requestedFolderId && requestedFolderId !== 'ungrouped' && !linkedFolder}
           {#if smartCatalog.data}<p class="p-4">{$t('saved_searches_folder_missing')}</p>
             <Button href={Route.albums()}>{$t('albums')}</Button>{/if}
-        {:else if folder && visibleSmart.length === 0 && !hasRegular}<p class="p-4">
+        {:else if !media && folder && visibleSmart.length === 0 && !hasRegular}<p class="p-4">
             {$t('saved_searches_empty_folder')}
           </p>
+        {:else if checking}
+          <p role="status" class="p-6 text-center">{$t('loading')}</p>
         {:else if queries.ownedAlbums.data || visibleSmart.length}
           <Albums
             square={layout.square}
@@ -637,8 +675,8 @@
             smartAlbums={visibleSmart}
             {folders}
             {groupNames}
-            {ownedAlbums}
-            {sharedAlbums}
+            ownedAlbums={media ? ownedAlbums.filter((a) => (counts.data?.values.get(a.id) ?? 0) > 0) : ownedAlbums}
+            sharedAlbums={media ? sharedAlbums.filter((a) => (counts.data?.values.get(a.id) ?? 0) > 0) : sharedAlbums}
             userSettings={workspaceSettings}
             allowEdit
             {selectionMode}
@@ -655,7 +693,9 @@
             coversOnly={$albumViewSettings.coversOnly ?? true}
           >
             {#snippet empty()}
-              {#if queries.ownedAlbums.data && !smartCatalog.isPending}<EmptyPlaceholder
+              {#if media}
+                {#if !mediaFailed}<p role="status" class="p-6 text-center">{$t('no_results')}</p>{/if}
+              {:else if queries.ownedAlbums.data && !smartCatalog.isPending}<EmptyPlaceholder
                   text={$t('no_albums_message')}
                   onClick={() => createAlbumAndRedirect()}
                   class="mx-auto mt-10"
