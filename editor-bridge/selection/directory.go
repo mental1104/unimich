@@ -9,8 +9,9 @@ import (
 )
 
 type AlbumSection struct {
-	ID, Name string
-	Albums   []Album
+	ID, Name  string
+	Albums    []Album
+	HasGroups bool
 }
 
 type AlbumDirectory struct {
@@ -51,9 +52,11 @@ func (s Client) Directory(ctx context.Context) (AlbumDirectory, error) {
 		names[c.ID] = c.Name
 		order = append(order, c.ID)
 	}
+	hasGroups := map[string]bool{}
 	groups := map[string]string{}
 	for _, g := range state.Groups {
 		if _, ok := names[g.CategoryID]; ok {
+			hasGroups[g.CategoryID] = true
 			groups[g.GroupName] = g.CategoryID
 		}
 	}
@@ -68,9 +71,11 @@ func (s Client) Directory(ctx context.Context) (AlbumDirectory, error) {
 		buckets[id] = append(buckets[id], a)
 	}
 	for _, id := range order {
-		if len(buckets[id]) > 0 {
-			out.Sections = append(out.Sections, AlbumSection{id, names[id], buckets[id]})
+		albums := buckets[id]
+		if albums == nil {
+			albums = []Album{}
 		}
+		out.Sections = append(out.Sections, AlbumSection{ID: id, Name: names[id], Albums: albums, HasGroups: hasGroups[id]})
 	}
 	return out, nil
 }

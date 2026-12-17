@@ -803,6 +803,12 @@ struct PickerWindow: View {
             ProgressView("正在读取分区…").frame(maxWidth:.infinity,maxHeight:.infinity)
           } else if sections.isEmpty {
             ContentUnavailableView(library.albumError ? "暂时无法读取相簿" : finding ? "没有匹配的相簿" : "暂无相簿",systemImage:"rectangle.stack")
+          } else if let empty = finding ? (sections.count == 1 ? sections.first : nil) : sections.first(where: { $0.id == expanded }),
+                    empty.Albums.isEmpty {
+            ContentUnavailableView("「\(empty.Name)」暂无普通相簿", systemImage: "folder",
+              description: Text(empty.HasGroups == true
+                ? "此分区已有分组。智能相簿请在网页查看，选片器只导入普通相簿。"
+                : "在 Unimich 网页中将普通相簿移入该分区，然后刷新。"))
           } else if !finding && expanded == nil {
             ContentUnavailableView("选择分区",systemImage:"folder",
               description:Text("展开左侧分区，或直接搜索相簿。"))

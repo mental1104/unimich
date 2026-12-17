@@ -13,7 +13,7 @@ import (
 
 var peopleID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
-func validPeopleOrder(value string) bool {
+func validUUIDOrder(value string) bool {
 	if value == "" || len(value) > 3700000 {
 		return false
 	}
@@ -34,6 +34,9 @@ func validPeopleHeading(value string) bool {
 }
 
 func validBrowseOption(scope, key, value string) bool {
+	if scope == "albums" {
+		return key == "categoryOrder" && validUUIDOrder(value)
+	}
 	if scope == "people-graph" {
 		if key == "self" {
 			return value == "" || peopleID.MatchString(value)
@@ -42,7 +45,7 @@ func validBrowseOption(scope, key, value string) bool {
 		return ok && a < b && peopleID.MatchString(a) && peopleID.MatchString(b) && (value == "" || value == "confirmed" || value == "rejected")
 	}
 	if scope == "people" {
-		return key == "order" && validPeopleOrder(value)
+		return key == "order" && validUUIDOrder(value)
 	}
 	if scope == "people-headings" {
 		if key != "headingOrder" {
@@ -95,7 +98,7 @@ func (s *Identity) BrowseSnapshot(ctx context.Context, actor domain.Actor, scope
 	if err := s.Authorize(actor, "userPreference.read", false); err != nil {
 		return nil, err
 	}
-	if scope != "people" && scope != "people-timeline" && scope != "people-ignored" && scope != "people-graph" && scope != "people-headings" && !browseScope.MatchString(scope) {
+	if scope != "albums" && scope != "people" && scope != "people-timeline" && scope != "people-ignored" && scope != "people-graph" && scope != "people-headings" && !browseScope.MatchString(scope) {
 		return nil, fault(domain.Invalid, "Invalid scope")
 	}
 	return s.store.BrowseSnapshot(ctx, actor.User.ID, scope)
@@ -105,7 +108,7 @@ func (s *Identity) SaveBrowseSnapshot(ctx context.Context, actor domain.Actor, s
 	if err := s.Authorize(actor, "userPreference.update", false); err != nil {
 		return err
 	}
-	if (scope != "people" && scope != "people-timeline" && scope != "people-ignored" && scope != "people-graph" && scope != "people-headings" && !browseScope.MatchString(scope)) || len(patch) == 0 {
+	if (scope != "albums" && scope != "people" && scope != "people-timeline" && scope != "people-ignored" && scope != "people-graph" && scope != "people-headings" && !browseScope.MatchString(scope)) || len(patch) == 0 {
 		return fault(domain.Invalid, "Invalid snapshot")
 	}
 	for k, v := range patch {

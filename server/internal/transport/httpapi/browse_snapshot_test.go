@@ -41,6 +41,17 @@ func TestBrowseSnapshot(t *testing.T) {
 	if code, err := call("PATCH", scope, id, `{"sort":"random","media":"IMAGE","ratings":"5,0","albumFilter":"favorite"}`); err != nil || code != 204 || store.key != id+scope+"random" {
 		t.Fatal(code, err, store.key)
 	}
+	if code, err := call("PATCH", "albums", id, `{"categoryOrder":"`+id+`"}`); err != nil || code != 204 {
+		t.Fatal(code, err)
+	}
+	if _, err := call("GET", "albums", id, ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, body := range []string{`{"categoryOrder":"x"}`, `{"categoryOrder":"` + id + `,` + id + `"}`, `{"sort":"latest"}`} {
+		if _, err := call("PATCH", "albums", id, body); err == nil {
+			t.Fatal(body)
+		}
+	}
 	store.key = ""
 	for _, tc := range [][3]string{{"person:" + id, id, `{"media":"VIDEO"}`}, {scope, id, `{"ratings":"5,5"}`}, {scope, id, `{"sort":"desc"}`}, {scope, id, `{"seed":"7"}`}, {scope, id, `{}`}, {"album:x", id, `{"sort":"random"}`}, {scope, "other", `{"sort":"latest"}`}} {
 		if _, err := call("PATCH", tc[0], tc[1], tc[2]); err == nil {

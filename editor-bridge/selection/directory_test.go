@@ -39,7 +39,10 @@ func TestAlbumDirectory(t *testing.T) {
 			}
 			continue
 		}
-		if len(s) != 3 || s[0].ID != "" || s[0].Albums[0].ID != "4" || s[1].ID != "b" || s[2].ID != "a" || len(s[2].Albums) != 2 || s[2].Albums[0].CustomGroupName != "Trips" || s[2].Albums[1].ID != "2" {
+		if len(s) != 4 || s[1].ID != "empty" || s[1].Albums == nil || len(s[1].Albums) != 0 || s[1].HasGroups || !s[2].HasGroups {
+			t.Fatal(s)
+		}
+		if s[0].ID != "" || s[0].Albums[0].ID != "4" || s[2].ID != "b" || s[3].ID != "a" || len(s[3].Albums) != 2 || s[3].Albums[0].CustomGroupName != "Trips" || s[3].Albums[1].ID != "2" {
 			t.Fatal(s)
 		}
 	}

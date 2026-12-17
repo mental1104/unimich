@@ -83,6 +83,8 @@ import Foundation
     func sample(_ name:String,_ date:String)->Asset {
       Asset(ID:name,OriginalFileName:name,Type:"IMAGE",FileCreatedAt:date,Width:100,Height:50,IsFavorite:false,Supported:true)
     }
+    let empty = AlbumSection(ID: "edit", Name: "视频剪辑", Albums: [])
+    precondition(empty.matching("剪辑")?.Albums.isEmpty == true && empty.matching("旅行") == nil)
     let section = AlbumSection(ID: "travel", Name: "旅行", Albums: [
       Album(ID: "one", AlbumName: "大理", CustomGroupName: "云南", AssetCount: 2),
       Album(ID: "two", AlbumName: "成都", CustomGroupName: "四川", AssetCount: 6),

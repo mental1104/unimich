@@ -1,3 +1,8 @@
+2026-12-17 | 相簿分区顺序按账号同步，Mac 素材中心保留空分区
+- 源自 dev acd487f3e，沿用 Immich v3.4.2，未同步上游。Web 相册页及 browse-snapshot 只同步 albums.categoryOrder，旧浏览器仅初始化缺失偏好。Go browse_snapshot 校验账号权限和 UUID 序列，album_categories 仅对可见分区排序，未排序项留在末尾。沿用 Fork 偏好表和分区接口，未改官方协议、SDK、表结构或原片。
+- editor-bridge selection/directory、macOS Browse、Picker 及 README 保留 0 本分区，区分已有分组和空目录，默认分区置顶，智能相簿仍不导入。Mac mini 检查、签名安装、实机刷新全部八区及空提示通过。Web build、ESLint、tsc 和 Chromium Vitest 三项通过。HTTP 测试通过，存储依赖 Linux，改用隔离 Linux PostgreSQL 17 运行快照与分区排序两项通过。
+- 从复现的 steady-1217-r1 叠加本次改动，NAS 部署 linux/amd64 category-sync-1217-r1 和 Web 7ef491cc，核对健康、匿名 401、Safari Web App 相册和后续 video-correction-1217-r2 仍包含排序逻辑。未在实际账号改变排序，Windows、原生移动端和整簿发送未验证。回收本机镜像、约 1.16 GB 归档及约 463 MiB 临时构建，构建器残留导出 0。若目录异常，回退本次提交重建三端，保留偏好及其他部署改动，Web 备份见 category-sync-1217-r1/web/previous.tar.gz。
+
 2026-12-17 | 原生详情翻页时移除居中加载标志
 - 来源 dev 70dd42211，参考 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。保留 Fork 原生查看器及品牌组件。AssetViewerView 与 ViewerVideoReadiness 在视频翻页和打开动画期间隐藏提示，静止后仍在准备才延迟 800 ms 在边缘显示小转圈。ImmichThumbnail 仅为详情视频封面关闭独立进度。ZoomableStillImageView 缺图时仅当前页提示，AssetViewerInfoView 复用延迟提示，TimelineAssetPreview 长按预览移除居中标志。保留无障碍标签与错误提示。未改缓存、HLS、API、数据库或官方客户端。
 - Mac mini 内置盘复用会话缓存，Xcode 27.2，Unimich 0.7.1 (5) Debug，SwiftFormat 7 文件通过。iOS 27.2 iPhone 17e 模拟器 7 组 50 项测试通过，含 ViewerVideoReadinessTests 翻页断言。iPhone 18 Pro 模拟器连接实际图库，两段视频各播放两轮，首帧 0.88–1.53 秒，观察首帧前封面无遮挡。

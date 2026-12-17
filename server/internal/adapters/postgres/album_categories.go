@@ -10,6 +10,7 @@ import (
 	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/mental1104/immich/server/internal/ports"
 	"slices"
+	"strings"
 )
 
 // 读写均按当前账号可见的分组存储名检查。改名、移出原组、删除或失去权限后不展示旧标题。
@@ -61,6 +62,7 @@ func (s *MediaStore) AlbumCategoryState(ctx context.Context, userID string) (dom
 			state.Labels[r.StorageKey] = r.Label
 		}
 	}
+	var order string
 	err = s.pool.QueryRow(ctx, albumHeadingValues+`
  SELECT ARRAY(SELECT substr(key,length('fork-timeline:')+1) FROM user_metadata
               WHERE "userId"=$1 AND key LIKE 'fork-timeline:%' ORDER BY key),
@@ -71,7 +73,11 @@ func (s *MediaStore) AlbumCategoryState(ctx context.Context, userID string) (dom
     JOIN user_metadata u ON u."userId"=$1 AND u.key=$2::text||h.grp
     JOIN LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(u.value)='array' THEN u.value END) WITH ORDINALITY p(heading,pos) ON p.heading=h.heading
     GROUP BY h.grp
- ) orders)`, userID, headingOrderPrefix).Scan(&state.TimelineExclusions, &state.Headings, &state.HeadingOrders)
+ ) orders),
+ COALESCE((SELECT value->>'categoryOrder' FROM user_metadata WHERE "userId"=$1 AND key='fork-browse:albums'),'')`, userID, headingOrderPrefix).Scan(&state.TimelineExclusions, &state.Headings, &state.HeadingOrders, &order)
+	if err == nil && order != "" {
+		orderAlbumCategories(state.Categories, order)
+	}
 	return state, err
 }
 
@@ -331,4 +337,14 @@ func (s *MediaStore) editAlbumHeadings(ctx context.Context, user, group string, 
 		}
 	}
 	return true, tx.Commit(ctx)
+}
+
+// 只排序当前账号仍可见的分区，新增分区保留查询顺序并排在末尾。
+func orderAlbumCategories(categories []domain.AlbumCategory, order string) {
+	ids := strings.Split(order, ",")
+	rank := make(map[string]int, len(ids))
+	for i, id := range ids {
+		rank[id] = len(ids) - i
+	}
+	slices.SortStableFunc(categories, func(a, b domain.AlbumCategory) int { return rank[b.ID] - rank[a.ID] })
 }

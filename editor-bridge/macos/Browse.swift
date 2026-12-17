@@ -202,6 +202,7 @@ struct AlbumDirectory: Decodable {
 struct AlbumSection: Decodable, Identifiable {
   let ID, Name: String
   let Albums: [Album]
+  var HasGroups: Bool? = nil
   var id: String { self.ID }
 
   func matching(_ query: String) -> AlbumSection? {

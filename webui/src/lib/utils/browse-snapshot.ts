@@ -3,7 +3,7 @@ import { toastManager } from '@immich/ui';
 import { t } from 'svelte-i18n';
 import { get } from 'svelte/store';
 
-export type BrowseScope = `album:${string}` | `person:${string}`;
+export type BrowseScope = 'albums' | `album:${string}` | `person:${string}`;
 type Snapshot = Record<string, string>;
 type Entry = { loaded?: boolean; values: Snapshot; pending?: Promise<void> | undefined; revision: number };
 const cache = new Map<string, Entry>();
@@ -41,8 +41,12 @@ export function snapshotFor(user: string, scope: string) {
   const entry = cache.get(user + '.' + scope);
   if (!entry) return;
   return {
-    read: (key: string) => entry.values[key] ?? (entry.loaded ? null : undefined),
+    read: (key: string) =>
+      scope === 'albums' && key !== 'categoryOrder'
+        ? undefined
+        : (entry.values[key] ?? (entry.loaded ? null : undefined)),
     save(key: string, value: string) {
+      if (scope === 'albums' && key !== 'categoryOrder') return;
       entry.values[key] = value;
       void enqueue(entry, endpoint(user, scope as BrowseScope), { [key]: value });
     },
@@ -51,7 +55,7 @@ export function snapshotFor(user: string, scope: string) {
 
 // 页面加载时按 ID 读取，不遍历人物或相簿列表。旧浏览器只可补齐尚未创建的快照。
 export async function loadSnapshot(user: string, scope: BrowseScope) {
-  if (!/^(album:(smart:)?|person:)[a-zA-Z0-9_-]+$/.test(scope)) return;
+  if (scope !== 'albums' && !/^(album:(smart:)?|person:)[a-zA-Z0-9_-]+$/.test(scope)) return;
   const key = user + '.' + scope;
   const entry: Entry = cache.get(key) ?? { values: {}, revision: 0 };
   cache.set(key, entry);
@@ -65,7 +69,12 @@ export async function loadSnapshot(user: string, scope: BrowseScope) {
     if (entry.revision !== revision || !values || typeof values !== 'object' || Array.isArray(values)) return;
     const prefix = 'immich.browse.' + key + '.';
     if (Object.keys(values).length === 0) {
-      const fields = scope.startsWith('person:') ? ['sort', 'ratings'] : ['sort', 'ratings', 'media', 'albumFilter'];
+      const fields =
+        scope === 'albums'
+          ? ['categoryOrder']
+          : scope.startsWith('person:')
+            ? ['sort', 'ratings']
+            : ['sort', 'ratings', 'media', 'albumFilter'];
       const legacy: Snapshot = {};
       for (const field of fields) {
         const value = localStorage.getItem(prefix + field);
