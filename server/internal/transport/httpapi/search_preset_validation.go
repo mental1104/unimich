@@ -186,7 +186,7 @@ func presetConditions(raw json.RawMessage) (json.RawMessage, error) {
 				return nil, e
 			}
 		case "mediaCategory":
-			if _, e = presetEnum(value, "phone-video", "screenshot", "iphone-screenshot", "ipad-screenshot", "delta-screenshot", "steam-screenshot", "switch-screenshot", "3ds-screenshot"); e != nil {
+			if _, e = presetEnum(value, "phone-video", "screenshot", "iphone-screenshot", "ipad-screenshot", "lightroom-result", "affinity-result", "delta-screenshot", "steam-screenshot", "switch-screenshot", "3ds-screenshot"); e != nil {
 				return nil, e
 			}
 		case "geo":

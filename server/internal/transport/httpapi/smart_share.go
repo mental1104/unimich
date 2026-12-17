@@ -79,7 +79,7 @@ func compilePresetFilter(raw json.RawMessage, shared bool) (domain.StructuredSea
 		case "pixelSizes":
 			put("forkPixelSize", "in", v)
 		case "mediaCategory":
-			flag := map[string]string{"phone-video": "isPhoneVideo", "screenshot": "isScreenshot", "iphone-screenshot": "forkIphoneScreenshot", "ipad-screenshot": "forkIpadScreenshot", "delta-screenshot": "isDeltaScreenshot", "steam-screenshot": "isSteamScreenshot", "switch-screenshot": "isSwitchScreenshot", "3ds-screenshot": "isNintendo3dsScreenshot"}[v.(string)]
+			flag := map[string]string{"phone-video": "isPhoneVideo", "screenshot": "isScreenshot", "iphone-screenshot": "forkIphoneScreenshot", "ipad-screenshot": "forkIpadScreenshot", "lightroom-result": "forkLightroomResult", "affinity-result": "forkAffinityResult", "delta-screenshot": "isDeltaScreenshot", "steam-screenshot": "isSteamScreenshot", "switch-screenshot": "isSwitchScreenshot", "3ds-screenshot": "isNintendo3dsScreenshot"}[v.(string)]
 			if flag == "" {
 				return empty, invalidBody()
 			}

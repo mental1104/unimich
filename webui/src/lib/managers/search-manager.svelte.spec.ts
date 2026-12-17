@@ -16,6 +16,8 @@ describe('SearchManager', () => {
   });
 
   it.each([
+    ['lightroom-result', 'forkLightroomResult'],
+    ['affinity-result', 'forkAffinityResult'],
     ['iphone-screenshot', 'forkIphoneScreenshot'],
     ['ipad-screenshot', 'forkIpadScreenshot'],
   ] as const)('retains %s when reopening and refining', (mediaCategory, flag) => {

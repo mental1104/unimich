@@ -57,6 +57,20 @@ export const mediaCategories = [
     description: '3ds_screenshots_description',
     type: AssetTypeEnum.Image,
   },
+  {
+    id: 'lightroom-result',
+    flag: 'forkLightroomResult',
+    title: 'lightroom_results',
+    description: 'lightroom_results_description',
+    type: AssetTypeEnum.Image,
+  },
+  {
+    id: 'affinity-result',
+    flag: 'forkAffinityResult',
+    title: 'affinity_results',
+    description: 'affinity_results_description',
+    type: AssetTypeEnum.Image,
+  },
 ] as const;
 
 export type MediaCategory = (typeof mediaCategories)[number]['id'];

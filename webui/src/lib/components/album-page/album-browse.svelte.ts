@@ -30,6 +30,8 @@ export function albumBrowse(id: string, conditions?: SearchPresetConditions, fal
     conditions?.rating !== undefined ||
     conditions?.directory?.path.startsWith('/**/') ||
     Boolean(conditions?.pixelSizes?.length) ||
+    conditions?.mediaCategory === 'lightroom-result' ||
+    conditions?.mediaCategory === 'affinity-result' ||
     conditions?.mediaCategory === 'iphone-screenshot' ||
     conditions?.mediaCategory === 'ipad-screenshot';
   let ratings = $state(allRatings && !preferences.read('ratings') ? [] : preferences.ratings());

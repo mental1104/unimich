@@ -1,3 +1,8 @@
+2026-12-17 | 图片分区按应用自动归集 LrC 与 Affinity 成片
+- 来源 dev dd5ab657f 隔离源码和本次补丁，沿用官方 v3.4.2，未同步上游。Go search_media、search_structured、HTTP 搜索校验、统计和 smart_share 扩展两种 Fork 媒体类别，Web media-categories、SearchManager、SearchResults、album-browse 与三份翻译支持编辑、查询和首次展示全部星级。openapi/README.md 记录规则。沿用已有 API、权限、SDK 与版本结构，无迁移、原片或叠放变动。
+- 图像处理分区新增应用成片分组和两条本人图片规则。按同属主、已提交的上传版本 ID 与 editor-bridge 精确标记筛选。手填相同标记也会命中。Mac mini 复用 Go 与 Web 依赖，HTTP 定向测试、独立 PostgreSQL 17 成员测试、Web 3.4.2 浏览器单测 25 项、tsc、改动文件 ESLint 和生产构建通过。隔离类型检查初次因 $app 路径失败，修正依赖路径后通过。
+- NAS API editor-results-1217-r1 和 Web web-editor-results-1217-r2 已核验摘要、健康、ping、匿名 401 和静态入口。生产只读复核 LrC 5 张、Affinity 2 张。未验证登录后交互、真实新增回传、官方客户端或真机。原生 iOS 本地规则解析尚不支持这两项。隔离产物移入废纸篓，回收本轮镜像和 1.18 GB 传输包，BuildKit 残留 0，未观察到可用空间净增长。若分类异常，移除两条规则及空组，恢复 web-editor-results-1217/previous.tar.gz 和 editor-results-1217-r1/previous.yml 并重建 API。
+
 2026-12-17 | iOS 云端 4K 视频预热第二批 HLS 分片与原片接力
 - 来源 dev 890373024 加本轮 Swift 补丁，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。保留个人客户端的本机优先和云端鉴权。Go、Web、官方客户端、API、Range 协议、SDK 和数据库均不变。
 - VideoPlaybackSession 和 ForkHLSPlayback 在符合原有接力条件的 Wi-Fi 云端普通视频上，优先选移动 720 档，首帧后对同档 seg_8.m4s 发一次带鉴权的 HEAD，提前触发现有 Go 服务的下一批分片。列表不可用沿用原有回退。若服务端分批或命名改变需复核。

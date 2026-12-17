@@ -29,6 +29,11 @@ const QUERY_TYPE_STORAGE_KEY = 'searchQueryType';
 const orientations = { landscape: Orientation.Landscape, portrait: Orientation.Portrait };
 type SearchQuery = MetadataSearchDto | SmartSearchDto;
 
+type MediaFlag = (typeof mediaCategories)[number]['flag'];
+function isForkMediaFlag(flag?: MediaFlag): flag is Extract<MediaFlag, `fork${string}`> {
+  return flag?.startsWith('fork') === true;
+}
+
 /** 管理独立原子条件、登记项复用与URL转换；组合项展开为可单独移除的条件后仍走既有搜索入口。 */
 class SearchManager {
   #filter = $state<SearchFilter>(this.#fromQuery({}));
@@ -343,7 +348,7 @@ class SearchManager {
       exifConditions,
       isPanorama: searchQuery.isPanorama ?? false,
       mediaCategory: mediaCategories.find(({ flag }) => {
-        if (flag === 'forkIphoneScreenshot' || flag === 'forkIpadScreenshot') {
+        if (isForkMediaFlag(flag)) {
           return (structured as Partial<Record<typeof flag, { eq: boolean }>> | undefined)?.[flag]?.eq;
         }
         return searchQuery[flag];
@@ -385,8 +390,7 @@ class SearchManager {
     if (filter.forkPlacement?.length) Object.assign(exifFilter, { forkPlacement: { in: [...filter.forkPlacement] } });
     if (filter.pixelSizes?.length) Object.assign(exifFilter, { forkPixelSize: { in: [...filter.pixelSizes] } });
     const flag = mediaCategories.find(({ id }) => id === filter.mediaCategory)?.flag;
-    if (flag === 'forkIphoneScreenshot' || flag === 'forkIpadScreenshot')
-      Object.assign(exifFilter, { [flag]: { eq: true } });
+    if (isForkMediaFlag(flag)) Object.assign(exifFilter, { [flag]: { eq: true } });
     for (const { field, operator, value } of filter.exifConditions) {
       const numericFilters = exifFilter as unknown as Record<string, Record<string, number>>;
       numericFilters[field] = { ...numericFilters[field], [operator]: value };

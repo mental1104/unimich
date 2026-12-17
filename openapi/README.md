@@ -116,6 +116,10 @@ Web 可在 `POST /api/search/metadata`、`POST /api/search/smart` 和 `POST /api
 
 有排除项时，Web 将相同的月查询参数交给 `POST /api/fork/timeline/buckets` 和 `POST /api/fork/timeline/bucket`。JSON 请求体包含普通相簿 `albumIds`、集合筛选 `rules` 和动态排名命中的 `excludedIds`。随机浏览的平铺请求通过可选字段 `forkExclusions` 传入同一结构。探索页省略该字段。相簿内浏览、原有 GET 接口及官方 SDK 不变。这些 Web 扩展未纳入静态 SDK。排除仅为显示偏好，不能用作访问控制。
 
+### 应用成片智能相簿
+
+已保存搜索的 `conditions.mediaCategory` 可设为 `lightroom-result` 或 `affinity-result`。Web 在结构化 `filter` 中分别发送 `forkLightroomResult` 或 `forkAffinityResult`，值为 `{"eq":true}`。两者沿用现有搜索权限与可见性，仅匹配与成片同属一个用户、已提交的图片上传版本。按编辑器桥接工具的约定，`editor` 为 `other`，`note` 分别精确匹配 `Lightroom Classic` 或 `Affinity`。手工上传时填写相同标记也会命中。应用来源不从 EXIF 或文件名推断。
+
 ### Apple 截图智能相簿
 
 已保存搜索的 `conditions.mediaCategory` 支持 `iphone-screenshot` 和 `ipad-screenshot`。Web 在结构化 `filter` 中分别发送 `forkIphoneScreenshot` 或 `forkIpadScreenshot`，值为 `{"eq":true}`。两者沿用现有搜索的权限与可见性，均为 Fork 扩展，不改变官方 SDK 和原有 `isScreenshot` 条件。

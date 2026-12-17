@@ -5,6 +5,15 @@ import "fmt"
 // mediaSearchPredicate 为 field/value 返回源码中固定的分类条件；尺寸仅来自受控枚举，不能拼接用户文本。
 func mediaSearchPredicate(field, value string) (string, bool) {
 	switch field {
+	case "forkLightroomResult", "forkAffinityResult":
+		// 与 editor-bridge/selection/version.go 的回传标记一致。版本 ID 对应成片，assetId 指向原片。
+		note := "Affinity"
+		if field == "forkLightroomResult" {
+			note = "Lightroom Classic"
+		}
+		return fmt.Sprintf(`(asset.type='IMAGE' AND EXISTS (SELECT 1 FROM fork_photo_edit_version v
+ WHERE v.id=asset.id AND v."ownerId"=asset."ownerId" AND v.kind='upload'
+ AND v.editor='other' AND v.note='%s' AND v."committedAt" IS NOT NULL))`, note), true
 	case "isScreenshot":
 		return `coalesce(asset.type='IMAGE' AND asset.width=1179 AND asset.height=2556,false)`, true
 	case "forkIphoneScreenshot":

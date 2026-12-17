@@ -617,6 +617,8 @@
           return portraitLabels(field, (conditions as unknown as { in: string[] }).in, $t);
         if (field === 'forkPixelSize')
           return $t('pixel_size') + ' · ' + pixelSizeLabel((conditions as unknown as { in: string[] }).in, $t);
+        if (field === 'forkLightroomResult') return $t('lightroom_results');
+        if (field === 'forkAffinityResult') return $t('affinity_results');
         if (field === 'forkIphoneScreenshot') return $t('iphone_screenshots');
         if (field === 'forkIpadScreenshot') return $t('ipad_screenshots');
         return Object.entries(conditions).map(
