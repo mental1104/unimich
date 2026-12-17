@@ -276,3 +276,9 @@ Fork 的 `/api/fork/search-presets` 保存条件可带 `anyOf`。根条件与组
 ### 摄影研究
 
 `/api/fork/photography/{fields,query,scenes/{id},preference}` 是账号隔离的 Fork 扩展，消费当前 PostgreSQL 拍摄信息和已发布摄影索引，不执行同步推理。字段、分桶、交叉统计、照片下钻和独立版本化盲选偏好的协议与边界见 [摄影研究](../server/docs/fork-photography-research.md)。既有官方端点和 SDK 结构不变。
+
+## Go 扩展接口的移动端 HLS 画质
+
+原生 iPhone、iPad 播放普通云视频时，可对 `GET /api/fork/video-playback/{id}/{sessionId}/main.m3u8` 附加 `?profile=mobile-hd`。普通登录会话可请求 720p、1080p 两档，按源片尺寸过滤，优先 HEVC。短边不足 720 像素、共享链接、API Key 及未指定此参数的请求沿用服务端原配置。会话和分片路径不变，客户端仅向主清单附加参数。
+
+该参数表达画质偏好，不能证明设备身份或赋予访问权限。原有鉴权、资产权限和实时转码开关仍然生效。官方 SDK 不包含此 Fork 路由。

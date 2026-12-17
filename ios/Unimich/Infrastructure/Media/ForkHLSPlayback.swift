@@ -43,15 +43,20 @@ nonisolated struct ForkHLSPlayback: Sendable {
         return capability.version == 1 && capability.realtimeTranscoding
     }
 
+    /// 清晰度只作用于主清单；原地址继续用于 Cookie 范围和释放会话。
+    func masterURL(mobileHD: Bool) -> URL {
+        mobileHD ? stream.url.appending(queryItems: [URLQueryItem(name: "profile", value: "mobile-hd")]) : stream.url
+    }
+
     /// 将同一次打开的主列表直接交给 AVFoundation；两个 Cookie 分别限制到 Fork 和官方资产路径。
     /// - Returns: 原生自适应 HLS 资产；不预读主列表、初始化文件或媒体分片。
-    func asset() throws -> AVURLAsset {
+    func asset(mobileHD: Bool) throws -> AVURLAsset {
         let masterCookie = try AuthenticatedVideoStreamSource.playbackCookie(configuration: stream)
         let mediaCookie = try AuthenticatedVideoStreamSource.playbackCookie(configuration: .init(
             assetID: stream.assetID, url: assetRoot.appending(path: "video/playback"), authorization: stream.authorization
         ))
-        return AVURLAsset(url: stream.url, options: [AVURLAssetHTTPCookiesKey: [masterCookie, mediaCookie],
-                                                     AVURLAssetOverrideMIMETypeKey: "application/vnd.apple.mpegurl"])
+        return AVURLAsset(url: masterURL(mobileHD: mobileHD), options: [AVURLAssetHTTPCookiesKey: [masterCookie, mediaCookie],
+                                                                        AVURLAssetOverrideMIMETypeKey: "application/vnd.apple.mpegurl"])
     }
 
     /// 关闭详情后尽力释放本次租约；调用方先验证账号和地址仍有效，失败由服务端租约过期回收。

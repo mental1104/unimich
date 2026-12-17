@@ -1,3 +1,10 @@
+## 2026-12-17 原生移动端普通云视频 HLS 按网速切换高清档
+- 基于 dev b7d2efce0，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。Go application/hls.go、httpapi/hls.go 为 Fork 复用会话主清单增加可选 profile=mobile-hd，见 openapi/README.md。普通登录会话按源片短边提供 720p、1080p，优先 HEVC；源片短边不足 720、共享链接、API Key 和未指定偏好的请求沿用原配置。无数据库、官方 SDK、分片路径或访问权限变更。旧 Nest verify.mjs 缺 server/dist/controllers/index.js 无法运行，核对两份 JSON 后确认仅完整 Fork 文档含此路径。
+- iOS VideoPlaybackSession 与 ForkHLSPlayback 仅在原生手机、平板普通视频使用复用 HLS 时请求高清，撤销这一路径起播前八秒的 1.5 Mbps 限制，由 AVPlayer 自适应。设备类型在客户端判断，参数不作设备认证。保留 Wi-Fi 无隧道原片、旧接口、全景与预览策略。VideoCohortAcceptance 记录显示尺寸与清单码率。
+- Mac mini 内置盘执行 HLS Go 测试、application HLS -race 两轮、隔离生产基线 MobileHLS 测试与 linux/amd64 vet。仅叠加本次 HLS 文件至已核对的 graphrestore-1216-r1 服务端源码，NAS API mobilehd-1217-r1 健康，未登录能力请求 401，Web 入口摘要不变。导出包与本地镜像核验后回收，残留导出 0。
+- Xcode 27.2，Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 17e 模拟器 10 组 75 项通过，含 ForkHLSPlaybackTests；SwiftFormat 4 文件检查通过。iPhone 18 Pro 模拟器接真实图库，单路顺序播放同组 4 条，短片约 5 秒、长片前 12 秒，临时回环代理按每次打开共享限速，仅限制 HLS 响应体。1,000,000 B/s 结束时 1 条 1080p、3 条 720p，首帧 1.00–3.89 秒，共 1 次卡顿；500,000 B/s 均 720p，首帧 1.45–3.97 秒，无卡顿。两轮最终响应字节核对一致，未强制首档，未使用固定测速阈值。缓存未清空，不推断全片、功耗或并发性能。
+- 移除限速代理后直连同一图库复测 HLS，4 条均播放，结束时两条 1080p、两条 720p，同一短片仍卡顿一次。iPad Pro 13 M5 模拟器仅合成视频列表。签名包通过检查，iPhone 和 iPad 均离线，未安装，真机和官方客户端未验证。回退可撤销本次客户端请求参数并恢复 NAS 备份 previous.yml 对应 API，数据无需回滚。
+
 ## 2026-12-17 原生移动端普通云视频按 Wi-Fi 路径选择原片或 HLS
 - 基于 dev abe9142a3，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。AppSessionController、OriginalVideoNetworkPolicy、MediaLibraryController 限定手机或平板，排除 Mac 运行环境。已连接 Wi-Fi 且未使用蜂窝和其他接口时直接读原片，普通视频取消内网测速门槛。其余优先 Fork HLS，保留旧服务器兼容。NWPath 的 other 是隧道信号，无法保证识别所有分流 VPN。模拟 Wi-Fi 仅在模拟器 Debug 的显式视频批次测试启用。
 - VideoPlaybackSession、AuthenticatedVideoStreamSource 在远端请求前复核路径，禁止播放原片走蜂窝，保留原片失败、超时与路径切换后单次回退。LocalMediaMatchController 让从未接入本机图库的云端视频沿用纯云端浏览条件，保留撤权保护、账号隔离、本地优先和全景专用传输。未改 Web、服务端、协议、鉴权和数据库。

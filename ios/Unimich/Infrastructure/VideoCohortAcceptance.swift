@@ -263,6 +263,10 @@
                         row["playerMuted"] = session?.player.isMuted ?? true
                         row["audioCategory"] = playingAudioCategory
                         row["decodedSize"] = decodedSize
+                        if let size = session?.player.currentItem?.presentationSize, size.width > 0, size.height > 0 {
+                            row["presentationSize"] = [Int(size.width), Int(size.height)]
+                        }
+                        row["variantBitrates"] = events.map(\.indicatedBitrate)
                         if let firstFrame {
                             row["openToFirstFrameSeconds"] = firstFrame
                         }

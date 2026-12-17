@@ -25,6 +25,7 @@ type hlsSettings struct {
 	Enabled     bool
 	VideoCodecs []string
 	Resolutions []int
+	mobileHD    bool
 }
 
 // HLS 组合资源权限、只读元数据、原 worker 回执和文件，数据库租约/转码仍由原 worker 写入。
@@ -106,17 +107,37 @@ func newHLSSession() (string, error) {
 
 // Main 在 ctx 下为 actor/id 请求真实 worker 租约后生成主列表；playbackID 非空表示原 Fork 账号内复用入口。
 func (s *HLS) Main(ctx context.Context, actor domain.Actor, id string, preview bool, playbackID string) (string, error) {
-	return s.main(ctx, actor, id, preview, playbackID, "")
+	return s.main(ctx, actor, id, preview, playbackID, "", false)
+}
+
+// MobilePlaylist 仅用于 Fork 播放会话。画质偏好不提供额外权限，仍由原有会话与资产校验决定访问。
+func (s *HLS) MobilePlaylist(ctx context.Context, actor domain.Actor, id, playbackID string) (string, error) {
+	return s.main(ctx, actor, id, false, playbackID, "", actor.Session != nil && actor.Key == nil && actor.SharedLink == nil && playbackID != "")
+}
+
+// 移动端优先使用 HEVC 的两个高清档，保留原片不足 720p 时的原有清单。
+func mobileHLSSettings(settings hlsSettings, asset domain.HLSStream) hlsSettings {
+	if min(asset.Width, asset.Height) < 720 {
+		return settings
+	}
+	if containsHLS(settings.VideoCodecs, "hevc") {
+		settings.VideoCodecs = []string{"hevc"}
+	} else if !containsHLS(settings.VideoCodecs, "h264") {
+		return settings
+	}
+	settings.Resolutions = []int{720, 1080}
+	settings.mobileHD = true
+	return settings
 }
 
 // MainPlayback 保留原 iOS 网络播放 URL：列表相对链接必须从 video/playback 指向 video/stream/。
 // ctx/actor/id 仍经过同一权限、配置、真实 worker 租约检查，不回退原片或伪造就绪。
 func (s *HLS) MainPlayback(ctx context.Context, actor domain.Actor, id string) (string, error) {
-	return s.main(ctx, actor, id, false, "", "stream/")
+	return s.main(ctx, actor, id, false, "", "stream/", false)
 }
 
 // main 复用同一 HLS 主流程；prefix 是可信路由前缀，playbackID 非空时使用原 Fork 的跨路径相对链接。
-func (s *HLS) main(ctx context.Context, actor domain.Actor, id string, preview bool, playbackID, prefix string) (string, error) {
+func (s *HLS) main(ctx context.Context, actor domain.Actor, id string, preview bool, playbackID, prefix string, mobileHD bool) (string, error) {
 	if e := s.requireView(ctx, actor, id); e != nil {
 		return "", e
 	}
@@ -133,6 +154,9 @@ func (s *HLS) main(ctx context.Context, actor domain.Actor, id string, preview b
 	}
 	if e != nil {
 		return "", e
+	}
+	if mobileHD {
+		settings = mobileHLSSettings(settings, asset)
 	}
 	sessionID, e := newHLSSession()
 	if e != nil {
@@ -327,6 +351,9 @@ func (s *HLS) mainPlaylist(sessionID, prefix string, asset domain.HLSStream, set
 		indices[i] = i
 	}
 	sort.SliceStable(indices, func(i, j int) bool {
+		if settings.mobileHD {
+			return s.constants.Variants[indices[i]].Bitrate > s.constants.Variants[indices[j]].Bitrate
+		}
 		return s.constants.Variants[indices[i]].Bitrate < s.constants.Variants[indices[j]].Bitrate
 	})
 	lines := []string{"#EXTM3U", fmt.Sprintf("#EXT-X-VERSION:%d", s.constants.Version), "#EXT-X-INDEPENDENT-SEGMENTS"}

@@ -22,6 +22,15 @@ struct ForkHLSPlaybackTests {
         }
     }
 
+    @Test func mobileHDOnlyChangesTheMasterPlaylist() throws {
+        let root = try #require(URL(string: "https://test.invalid/api/assets/a"))
+        let url = try #require(URL(string: "https://test.invalid/api/fork/video-playback/a/session/main.m3u8"))
+        let playback = ForkHLSPlayback(stream: .init(assetID: "a", url: url, authorization: "Bearer test"), assetRoot: root)
+        #expect(playback.masterURL(mobileHD: true).absoluteString == url.absoluteString + "?profile=mobile-hd")
+        #expect(playback.masterURL(mobileHD: false) == url)
+        #expect(playback.stream.url == url)
+    }
+
     @Test func transientVideoFailuresRemainRetryable() {
         for code in [429, 500, 502, 503, 504, 599] {
             #expect(VideoPlaybackSession.normalizedFailure(for: AuthenticatedVideoStreamError.unavailable(statusCode: code)) == .network(retryable: true))

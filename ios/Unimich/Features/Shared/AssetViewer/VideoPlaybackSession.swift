@@ -334,6 +334,7 @@ final class VideoPlaybackSession {
                 playbackDiagnostics?.mark(originalTransport ? "originalSourceResolved" : "sourceResolved")
             #endif
             let item: AVPlayerItem
+            let mobileHD = !isPanorama && !ProcessInfo.processInfo.isiOSAppOnMac && [.phone, .pad].contains(UIDevice.current.userInterfaceIdiom)
             if panoramaKind == .insta360 {
                 let source = try Insta360HLSPlayback(configuration: media.insta360StreamConfiguration(assetID: assetID))
                 panoramaSource = source
@@ -361,7 +362,7 @@ final class VideoPlaybackSession {
                     throw LocalPhotoDisplayEvidencePending.photoSourceNotConfirmed
                 }
                 let hls: AVURLAsset? = if let reusable {
-                    try reusable.asset()
+                    try reusable.asset(mobileHD: mobileHD)
                 } else {
                     originalTransport ? nil : try await AuthenticatedVideoStreamSource.nativeHLSAssetIfNeeded(configuration: configuration)
                 }
@@ -411,8 +412,9 @@ final class VideoPlaybackSession {
             #endif
             applyNowPlayingMetadata(to: item)
             item.preferredForwardBufferDuration = 10
-            hlsStartupCapReleased = false
-            if selectedNativeHLS {
+            // 高清清单只含源片可用的 720p/1080p 档，由 AVPlayer 根据分片下载速度与缓冲切换。
+            hlsStartupCapReleased = mobileHD && forkPlayback != nil
+            if selectedNativeHLS, !hlsStartupCapReleased {
                 item.preferredPeakBitRate = panoramaKind == .insta360 ? 500_000 : 1_500_000
             }
             if isPanorama {

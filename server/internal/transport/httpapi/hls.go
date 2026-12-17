@@ -99,7 +99,13 @@ func (s *Server) hlsReusableMain(w http.ResponseWriter, r *http.Request, actor d
 	if e := hlsUUIDs(r, "id", "sessionId"); e != nil {
 		return e
 	}
-	body, e := s.hls.Main(r.Context(), actor, id, false, playbackID)
+	var body string
+	var e error
+	if r.URL.Query().Get("profile") == "mobile-hd" {
+		body, e = s.hls.MobilePlaylist(r.Context(), actor, id, playbackID)
+	} else {
+		body, e = s.hls.Main(r.Context(), actor, id, false, playbackID)
+	}
 	if e != nil {
 		return e
 	}
