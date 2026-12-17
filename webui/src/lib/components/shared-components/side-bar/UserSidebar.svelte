@@ -21,7 +21,6 @@
     mdiImageAlbum,
     mdiImageMultiple,
     mdiImageMultipleOutline,
-    mdiInboxArrowDownOutline,
     mdiLink,
     mdiMap,
     mdiMapOutline,
@@ -52,7 +51,7 @@
     href={Route.explore()}
     icon={mdiCompassOutline}
     activeIcon={mdiCompass}
-    active={page.url.pathname.startsWith(Route.explore())}
+    active={page.url.pathname.startsWith(Route.explore()) || page.url.pathname.startsWith(Route.pendingAlbums())}
   />
   <NavbarItem
     title={$t('studio.title')}
@@ -119,8 +118,6 @@
       active={isQueueRoute(page.route.id)}
     />
   {/if}
-
-  <NavbarItem title={$t('pending_albums')} href={Route.pendingAlbums()} icon={mdiInboxArrowDownOutline} />
 
   {#if config.trash.enabled}
     <NavbarItem title={$t('trash')} href={Route.trash()} icon={mdiTrashCanOutline} activeIcon={mdiTrashCan} />

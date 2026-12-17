@@ -1,11 +1,12 @@
 <script lang="ts">
   import RatingFilter, { selectedRatings } from '#lib/components/album-page/RatingFilter.svelte';
-  import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
+  import UserPageLayout, { headerId } from '#lib/components/layouts/UserPageLayout.svelte';
   import PendingSuggestions from '#lib/components/search/PendingSuggestions.svelte';
   import SearchResults from '#lib/components/search/SearchResults.svelte';
+  import { Route } from '#lib/route.ts';
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import { Icon } from '@immich/ui';
-  import { mdiImageMultipleOutline, mdiViewGridPlusOutline } from '@mdi/js';
+  import { mdiArrowLeft, mdiImageMultipleOutline, mdiViewGridPlusOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { snapshot } from '$app/navigation';
   import type { PageData } from './$types';
@@ -25,6 +26,17 @@
 </script>
 
 <UserPageLayout title={data.meta.title} truncateTitle>
+  {#snippet titleContent()}
+    <a
+      href={Route.explore()}
+      aria-label={$t('explore')}
+      title={$t('explore')}
+      class="grid size-10 shrink-0 place-items-center rounded-full hover:bg-subtle"
+    >
+      <Icon icon={mdiArrowLeft} size="20" />
+    </a>
+    <h1 id={headerId} class="truncate">{data.meta.title}</h1>
+  {/snippet}
   {#snippet buttons()}
     <div class="flex items-center gap-1">
       <button

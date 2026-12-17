@@ -7,7 +7,14 @@
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { AssetMediaSize } from '@immich/sdk';
   import { Icon } from '@immich/ui';
-  import { mdiArrowRight, mdiChevronLeft, mdiChevronRight, mdiChevronUp, mdiShuffle } from '@mdi/js';
+  import {
+    mdiArrowRight,
+    mdiChevronLeft,
+    mdiChevronRight,
+    mdiChevronUp,
+    mdiInboxArrowDownOutline,
+    mdiShuffle,
+  } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { shuffle } from 'lodash-es';
   import { t } from 'svelte-i18n';
@@ -55,7 +62,15 @@
 </script>
 
 <div class="mx-auto max-w-[1514px] px-2 pt-2 pb-12 sm:px-5 lg:px-8 lg:pt-4">
-  <h1 class="mb-4 text-2xl font-semibold tracking-tight lg:mb-5 lg:text-[28px]">{$t('explore')}</h1>
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-2 lg:mb-5">
+    <h1 class="text-2xl font-semibold tracking-tight lg:text-[28px]">{$t('explore')}</h1>
+    <a
+      href={Route.pendingAlbums()}
+      class="flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary hover:bg-primary/15"
+    >
+      <Icon icon={mdiInboxArrowDownOutline} size="20" />{$t('pending_albums')}
+    </a>
+  </div>
   <section
     class="relative isolate h-[290px] overflow-hidden rounded-[22px] bg-linear-to-br from-slate-500 to-slate-950 text-white sm:h-[clamp(300px,26vw,414px)]"
   >

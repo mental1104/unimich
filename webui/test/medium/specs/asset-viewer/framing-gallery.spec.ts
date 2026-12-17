@@ -359,3 +359,25 @@ test('explore follows the server story order and walks from a selected photo', a
   await page.keyboard.press('Escape');
   await expect(modal).toBeHidden();
 });
+
+test('explore opens pending albums on demand and returns even with no topics', async ({ page, context }) => {
+  await context.route('**/api/fork/search/explore', (route) => route.fulfill({ json: { themes: {}, stories: [] } }));
+  let requests = 0;
+  await context.route('**/api/fork/search/collection', (route) => {
+    requests++;
+    return route.fulfill({ json: { items: [], total: 0, hasNext: false } });
+  });
+
+  await page.goto(Route.explore());
+  const entry = page.getByRole('link', { name: 'pending_albums', exact: true });
+  await expect(entry).toBeVisible();
+  expect(requests).toBe(0);
+  await entry.click();
+  await expect(page).toHaveURL(Route.pendingAlbums());
+  await expect(page.getByRole('heading', { name: 'pending_albums' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'pending_groups' })).toBeVisible();
+  await expect.poll(() => requests).toBeGreaterThan(0);
+  await page.getByRole('main').getByRole('link', { name: 'explore', exact: true }).click();
+  await expect(page).toHaveURL(Route.explore());
+  await expect(entry).toBeVisible();
+});

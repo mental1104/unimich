@@ -1,3 +1,8 @@
+2026-12-17 | Web 探索收纳未分类入口
+- 来源 dev da5dd50cb，沿用 Immich v3.4.2，未同步上游。ExploreHome 顶部接入原待整理页，UserSidebar 移除独立项并在 /pending 下选中探索，pending/+page.svelte 增加返回探索链接。同步简繁中文和英文文案。保留 Fork 相簿排除规则、星级和智能分组，进入后才查询。不改 API、SDK、数据库与原生端。
+- Mac mini 隔离构建，补齐隔离目录类型路径和 OpenAPI 后 tsc、Svelte 检查通过，ESLint 和 Vite 构建通过。Chrome for Testing 156.0.8078.4 模拟接口，含 framing-gallery.spec.ts 新增往返测试，专项本地及线上静态站各 7 项通过，390px 窄屏 1 项通过。扩展回归 13/14，collection.spec.ts:53 预期无参数，实际保留相簿分组参数，更新前线上同样失败。真实图库、Safari 和原生端未验证。
+- NAS web-explore-pending-20261217 包 3c84988b559f，入口 9dfc57eff32b，摘要、健康、匿名 401、备份通过。清理隔离目录 218 MiB，保留交付记录和包约 35 MiB。入口异常时恢复该部署目录 previous.tar.gz 并重启 immich_server。
+
 2026-12-17 | Mac 素材中心向 Lightroom Classic 优先发送 RAW
 - 来源 dev 589de655f，沿用 Immich v3.4.2，未同步上游。保留 Fork 只读 UUID 引用和 JPEG 回传，不变更服务端 API、数据库、SDK 和移动客户端。
 - editor-bridge 的 selection/raw.go、browse.go、picker.go 和 macos 的 Picker、Browse、Lightroom 支持手选与整簿按同组同拍摄时刻配对 JPG 主图，确认前去重，显示格式和不支持 RAW 的提示。README 更新使用方法。
