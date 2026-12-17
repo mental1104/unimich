@@ -26,6 +26,17 @@ func exploreInput(r *http.Request) (*domain.ExploreQuery, error) {
 	}
 	q.Seed = *seed
 	switch q.Mode {
+	case "stories":
+		if raw, ok := input["anchor"]; ok {
+			if json.Unmarshal(raw, &q.Anchor) != nil || !collectionID.MatchString(q.Anchor) {
+				return nil, invalidBody()
+			}
+			q.Anchor = strings.ToLower(q.Anchor)
+			delete(input, "anchor")
+		}
+		if len(input) != 2 {
+			return nil, invalidBody()
+		}
 	case "covers", "topics":
 		if len(input) != 2 {
 			return nil, invalidBody()
@@ -74,7 +85,7 @@ func (s *Server) searchForkExplore(w http.ResponseWriter, r *http.Request, actor
 		return err
 	}
 	_, semantic := domain.SemanticTopic(q.Theme)
-	if actor.SharedLink == nil && q.Theme != "all" && q.Mode != "topics" && !semantic {
+	if actor.SharedLink == nil && q.Theme != "all" && q.Mode != "stories" && q.Mode != "topics" && !semantic {
 		if s.smartSearch != nil {
 			q.Model, q.Vectors, err = s.smartSearch.ExploreVectors(r.Context())
 		}
@@ -94,6 +105,11 @@ func (s *Server) searchForkExplore(w http.ResponseWriter, r *http.Request, actor
 		return err
 	}
 	switch q.Mode {
+	case "stories":
+		if page.ExploreStories == nil {
+			page.ExploreStories = []domain.ExploreStory{}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"stories": page.ExploreStories})
 	case "covers", "topics":
 		themes := make(map[string]domain.ExploreTheme, len(page.ExploreThemes))
 		for name, theme := range page.ExploreThemes {

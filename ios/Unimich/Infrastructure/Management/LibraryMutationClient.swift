@@ -1976,3 +1976,32 @@ extension LibraryMutationClient {
         return (data, global)
     }
 }
+
+nonisolated struct ExploreStory: Decodable, Sendable {
+    struct Photo: Decodable, Identifiable, Sendable {
+        let id: String
+        let day: String
+        let revision: Double
+    }
+
+    let kind: String
+    let zh: String
+    let en: String
+    let photos: [Photo]
+}
+
+extension LibraryMutationClient {
+    func exploreStories(anchor: String?) async throws -> [ExploreStory] {
+        struct Request: Encodable {
+            let mode = "stories"
+            let seed = UInt32.random(in: .min ... .max)
+            let anchor: String?
+        }
+        struct Response: Decodable {
+            let stories: [ExploreStory]
+        }
+        let body = try JSONEncoder().encode(Request(anchor: anchor))
+        let data = try await send("POST", ["fork", "search", "explore"], body: body, expectedStatus: 200)
+        return try JSONDecoder().decode(Response.self, from: data).stories
+    }
+}

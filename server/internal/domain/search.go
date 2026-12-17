@@ -52,6 +52,7 @@ type MetadataSearch struct {
 
 // SearchPage 保存本页真实资产，HasNext 来自数据库多取一项；Total 不能冒充全库总数。
 type SearchPage struct {
+	ExploreStories  []ExploreStory
 	ExploreThemes   map[string]ExploreTheme
 	ExploreIDs      []string
 	ExploreNext     string
@@ -185,4 +186,17 @@ type PendingAlbumDay struct {
 	End       time.Time `json:"end"`
 	Latitude  *float64  `json:"latitude,omitempty"`
 	Longitude *float64  `json:"longitude,omitempty"`
+}
+
+type ExplorePhoto struct {
+	Revision float64 `json:"revision"`
+	ID       string  `json:"id"`
+	Day      string  `json:"day"`
+}
+
+type ExploreStory struct {
+	Kind   string         `json:"kind"`
+	ZH     string         `json:"zh"`
+	EN     string         `json:"en"`
+	Photos []ExplorePhoto `json:"photos"`
 }

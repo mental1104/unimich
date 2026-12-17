@@ -74,6 +74,7 @@ func TestForkExploreHTTP(t *testing.T) {
 		return w.Body.String()
 	}
 	call(covers, 401)
+	call(`{"mode":"stories","seed":7}`, 401)
 	f.permissions = []string{"asset.update"}
 	call(covers, 403)
 	f.permissions = []string{"asset.read"}
@@ -81,6 +82,12 @@ func TestForkExploreHTTP(t *testing.T) {
 		t.Fatal(raw, f.query)
 	}
 	call(ids, 503)
+	if body := call(`{"mode":"stories","seed":7}`, 200); !strings.Contains(body, `"stories":[]`) {
+		t.Fatal(body)
+	}
+	call(`{"mode":"stories","seed":7,"anchor":"00000000-0000-4000-8000-000000000001"}`, 200)
+	call(`{"mode":"stories","seed":7,"anchor":"bad"}`, 400)
+	call(`{"mode":"stories","seed":7,"owner":"other"}`, 400)
 	call(`{"mode":"topics","seed":1}`, 200)
 	call(`{"mode":"page","theme":"semantic:dog","seed":1}`, 200)
 	call(`{"mode":"page","theme":"semantic:portrait","seed":1}`, 400)

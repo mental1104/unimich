@@ -11,6 +11,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { shuffle } from 'lodash-es';
   import { t } from 'svelte-i18n';
+  import ExploreStories from './ExploreStories.svelte';
 
   const batch = 8;
   const featured = ['golden_sunlit_snow_peaks', 'lake', 'forest', 'milky_way'];
@@ -101,6 +102,7 @@
       </div>
     {/if}
   </section>
+  <ExploreStories />
   <section class="mt-6 sm:mt-8" data-testid="explore-topics">
     <div class="mb-4 flex flex-wrap items-center gap-2 sm:gap-4">
       <h2 class="mr-auto text-xl font-semibold sm:text-2xl">{$t('explore_photo_topics')}</h2>

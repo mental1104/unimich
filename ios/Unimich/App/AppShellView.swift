@@ -1413,6 +1413,8 @@ private struct ExploreOverview: View {
                     .padding(.horizontal, 16)
             }
             VStack(alignment: .leading, spacing: 12) {
+                ExploreStoriesView(media: media, active: active)
+                    .id(media.management.generation)
                 Text("Topics").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 LazyVGrid(columns: topicColumns, spacing: 12) {
                     topic("Mountains", icon: "mountain.2")

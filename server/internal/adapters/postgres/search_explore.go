@@ -236,6 +236,9 @@ func (s *MediaStore) searchExplore(ctx context.Context, owner string, q *domain.
 	if q.Mode == "covers" && q.Theme == "all" {
 		return s.exploreCovers(ctx, owner, q.Seed, &exploreCatalog{})
 	}
+	if q.Mode == "stories" {
+		return s.exploreStories(ctx, owner, q)
+	}
 	if q.Mode == "topics" {
 		return s.semanticCovers(ctx, owner, q.Seed)
 	}

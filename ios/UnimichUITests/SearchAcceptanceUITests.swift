@@ -2,6 +2,29 @@ import XCTest
 
 /// 在独立DEBUG宿主验证真实搜索视图；全部账号、结果和像素为本地合成资料。
 final class SearchAcceptanceUITests: XCTestCase {
+    @MainActor func testExploreStories() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing-profile", "-ui-testing-signed-in", "-ui-testing-stories"]
+        app.launchEnvironment["REMMICH_UI_TEST_PREFERENCES_SUITE"] = "stories-" + UUID().uuidString
+        app.launchEnvironment["REMMICH_UI_TEST_LANGUAGE"] = "zh-Hans"
+        app.launch()
+        XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 15))
+        if app.buttons["sidebar-account"].exists {
+            app.buttons["sidebar-safari"].tap()
+        } else {
+            primaryTab("探索", in: app).tap()
+        }
+        let first = app.buttons["story-photo"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 8))
+        capture("explore-home", app: app)
+        first.tap()
+        XCTAssertTrue(app.navigationBars["2021-04-12"].waitForExistence(timeout: 6))
+        capture("explore-walk", app: app)
+        app.buttons["story-photo"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["2022-04-12"].waitForExistence(timeout: 6))
+        capture("explore-next", app: app)
+    }
+
     /// 手机五项固定主导航，平板在宽窗口使用独立侧栏。账号面板关闭后保留原浏览状态。
     @MainActor func testUnifiedProfileAndLibraryNavigation() {
         let app = launchProfile(language: "en")

@@ -228,6 +228,22 @@ INSERT INTO album_asset SELECT b.id,a.id FROM album b JOIN asset a
 		}
 		exec(t, fmt.Sprintf(`INSERT INTO smart_search SELECT id,
  CASE WHEN n=257 THEN '%s'::vector ELSE '%s'::vector END FROM asset`, vectors[0], vectors[1]))
+		exec(t, `ALTER TABLE asset ADD COLUMN "updatedAt" timestamptz default now(), ADD COLUMN "localDateTime" timestamp, ADD COLUMN "stackId" uuid;
+UPDATE asset SET "localDateTime"=date '2019-01-01'+n*10;`)
+		for _, n := range []int{258, 259, 260, 261, 262, 263, 264} {
+			hidden, _ := collection(t, domain.ExploreQuery{Mode: "stories", Anchor: id(n)})
+			if len(hidden.ExploreStories) != 0 {
+				t.Fatal("hidden anchor", n)
+			}
+		}
+		walk, _ := collection(t, domain.ExploreQuery{Mode: "stories", Anchor: id(1)})
+		if len(walk.ExploreStories) != 1 || walk.ExploreStories[0].Photos[0].ID != id(1) {
+			t.Fatal(walk)
+		}
+		homeStories, _ := collection(t, domain.ExploreQuery{Mode: "stories", Seed: 42})
+		if len(homeStories.ExploreStories) == 0 {
+			t.Fatal("empty home")
+		}
 		q := domain.ExploreQuery{Mode: "covers", Model: "test", Vectors: vectors, Seed: 17}
 		home, _ := collection(t, q)
 		night := home.ExploreThemes["night"]

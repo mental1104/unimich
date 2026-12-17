@@ -326,11 +326,36 @@ test('explore home rotates featured photos, shuffles eight topics and reuses sea
     .toHaveLength(0);
   await block.getByRole('button').last().click();
   await expect(links).toHaveCount(16);
-  expect(requests).toEqual(['topics']);
+  expect(requests.sort()).toEqual(['stories', 'topics']);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await block.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.setViewportSize({ width: 1280, height: 800 });
   await links.filter({ hasText: 'dog' }).click();
   await expect(page).toHaveURL(Route.themeSearch('semantic:dog'));
   await expect.poll(() => requests.includes('semantic:dog')).toBe(true);
+});
+
+test('explore follows the server story order and walks from a selected photo', async ({ page, context, data }) => {
+  const { assets } = await gallery(context, data);
+  const photos = assets.slice(0, 3).map(({ id }, i) => ({ id, day: `202${i}-03-01`, revision: 1 }));
+  await context.route('**/api/fork/search/explore', (route) => {
+    const { mode, anchor } = route.request().postDataJSON();
+    if (mode !== 'stories') return route.fulfill({ json: { themes: {} } });
+    const items = anchor ? [photos.find((p) => p.id === anchor), ...photos.filter((p) => p.id !== anchor)] : photos;
+    return route.fulfill({
+      json: { stories: [{ kind: 'walk', zh: '画面漫游', en: 'Visual journey', photos: items }] },
+    });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(Route.explore());
+  const home = page.getByTestId('explore-stories');
+  await home.getByText(photos[1].day).click();
+  const modal = page.getByRole('dialog');
+  await expect(modal.getByRole('link')).toHaveText(photos[1].day);
+  await modal.getByText(photos[0].day).click();
+  await expect(modal.getByRole('link')).toHaveText(photos[0].day);
+  await modal.getByRole('button', { name: 'Back' }).click();
+  await expect(modal.getByRole('link')).toHaveText(photos[1].day);
+  await page.keyboard.press('Escape');
+  await expect(modal).toBeHidden();
 });

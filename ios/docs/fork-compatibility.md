@@ -1,3 +1,10 @@
+## 2026-12-17 服务端生成探索照片组和画面漫游
+- 基于 dev 8fb48cc94，沿用 Immich v3.4.2，未同步上游。Go search_explore、explore_stories 通过已有 Fork 探索接口新增 stories 模式。本人时间线过滤、人物排除、正式主题和反馈保持一致，复用 smart_search 的向量近邻。服务端按拍摄日与堆叠去重，生成跨年近邻、往年同期、主题外旧照片、画面漫游和多年主题，点图后可继续漫游。无新模型、迁移、队列、浏览记录或官方 API、SDK 变化。详见 server/docs/fork-unified-search.md。
+- Mac mini 内置盘复现 NAS focus-map-1217-r1 二进制后单独叠加本轮服务端改动，HTTP 测试及 linux/amd64 隔离 PostgreSQL 向量、跨账号与隐藏起点测试通过，dev 同项复测通过。NAS 真实库只读试查首页及指定起点，部署 explore-clips-1217-r1 后检查镜像、运行文件 0c9cef3151fd、健康及匿名 401。自动回收本机镜像、传输包，BuildKit 导出残留 0，清理约 195 MiB 临时测试二进制、服务端构建副本和 Web 包。
+- Web ExploreHome 及 ExploreStories 保留各自基线的旧入口。线上既有 Web 叠加本轮探索改动，ESLint、tsc、svelte-check、Vite 通过。Chromium 模拟接口本地及 NAS 页面 f0a05c9f1c84 各 14 项通过，后续并行版本 26158c188241 同项复验通过。未在 Safari 验证。相似度阈值与真实相关性未系统标注，多用户并发未验证。异常时撤回前端探索组件并重建以保留后续改动，API 可按 explore-clips-1217-r1/previous.yml 回退，旧服务不支持 stories 时保留原有入口。
+- iOS ExploreStoriesView、LibraryMutationClient 仅请求有序的照片引用，用原缩略图与预览加载，无本地 CLIP。Xcode 27.2、Unimich 0.7.1 (5) Debug，iOS 27.2 模拟器 iPhone 17e 的 HTTP 和布局测试 15 项通过，包含首页与漫游请求体、授权和顺序。iPhone 17e 和 iPad Pro 11 英寸 M5 的合成图 UI 测试各 1 项通过，覆盖点开和继续漫游。独立工作区设备签名构建及 codesign 校验通过，保留 140 MiB 安装包。iPhone 15 Pro 和 iPad Pro 11 英寸第四代均返回 CoreDevice 4016，未安装，真机未验证。客户端回退可安装上一版本。
+- iPhone 18 Pro iOS 27.2 模拟器用已有登录连接 NAS，实拍与其他类型图片均可能出现，实际首页、点开预览和关联缩略图已检查，跨日仍可能出现近重复或未识别的游戏画面。真实图库的 iPad 未验证。
+
 ## 2026-12-17 连续浏览照片时延后自动请求原片
 - 来源 dev 750b31f49，参考 Immich v3.4.2 的 imageLoadOriginal 与 Remmich 86410ce84 的手动原片入口，未合入上游。保留 Fork 停留自动升级能力。AssetViewerView、ZoomableStillImageView 将选中 150 ms 改为前台停稳 1200 ms 后自动请求，开始滑动、退出或离开前台取消等待。放大跳过延时，手动请求及相邻预览不变。离开当前页清除该页请求标记，单独记录原片缓存清理范围。未改列表预取、视频、服务端、API、数据库或官方客户端。
 - Mac mini M6 内置盘、Xcode 27.2、Unimich 0.7.1 (5) Debug，iPhone 17e iOS 27.2 模拟器。ViewerPhotoLoadingTests 的 UIKit 宿主和本地模拟加载器逐张新建，唯一 ID、每张 400 ms、单并发。复放旧 150 ms 与新策略，8 张小图两组预览均 8 次，提前请求原片 8→0，最后停留能加载原片。小图组含首次启动与最后停留，进程 CPU 1.65→2.27 秒，等待时长不同，不能证明降耗。

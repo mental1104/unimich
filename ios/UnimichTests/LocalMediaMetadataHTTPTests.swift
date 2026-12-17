@@ -6,6 +6,32 @@ import Testing
 /// 真实LibraryMutationClient/URLSession字节边界；只替换HTTP协议来源，不复制decoder或绕过鉴权/请求构造。
 @Suite("Local media metadata HTTP sequence")
 @MainActor struct LocalMediaMetadataHTTPTests {
+    @Test(arguments: [false, true])
+    func explorationOnlySendsSeedAndOptionalPhotoID(_ walking: Bool) async throws {
+        let data = Data("""
+        {"stories":[{"kind":"walk","zh":"画面漫游","en":"Visual journey","photos":[
+        {"id":"\(metadataHTTPAssetB)","day":"2025-04-06","revision":2.3},
+        {"id":"\(metadataHTTPAssetA)","day":"2021-02-10","revision":1}]}]}
+        """.utf8)
+        let fixture = LocalMetadataHTTPFixture([.init(chunks: [data])])
+        defer { fixture.close() }
+        let anchor = walking ? metadataHTTPAssetB : nil
+        let response = try await fixture.client.exploreStories(anchor: anchor)
+        let story = try #require(response.first)
+        #expect(story.photos.map(\.id) == [metadataHTTPAssetB, metadataHTTPAssetA])
+        let requests = await fixture.script.requests
+        let request = try #require(requests.first)
+        #expect(requests.count == 1 && request.method == "POST" && request.url.path == "/prefix/api/fork/search/explore")
+        #expect(request.authorization == "Bearer synthetic-local-read")
+        let requestData = try #require(request.body)
+        let object = try JSONSerialization.jsonObject(with: requestData)
+        let body = try #require(object as? [String: Any])
+        #expect(body.count == (walking ? 3 : 2))
+        #expect(body["mode"] as? String == "stories")
+        #expect(body["seed"] is NSNumber)
+        #expect(body["anchor"] as? String == anchor)
+    }
+
     /// 批量浏览恢复必须走有鉴权的标准身份OR过滤；额外ID、重复项和截断分页均不能保存为关联证据。
     @Test(arguments: ["ok", "foreign", "duplicate", "cursor"])
     func batchAssetEvidenceRejectsUnboundedOrForeignResponses(_ mode: String) async throws {
