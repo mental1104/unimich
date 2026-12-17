@@ -1,3 +1,9 @@
+2026-12-17 | HLS 实时播放启用 QSV 解码缩放并提前拒绝缺失原片
+- 基于 dev b39ffeb86，核对官方 v3.4.2 hls.service.ts，未同步上游。worker_hls_encode.go 在已启用 QSV 的普通 H.264/HEVC 输出中使用核显解码、缩放、旋转和编码，首批未发布时允许回退到原硬编路径及软件编码，沿用原超时、四片批次和槽位。worker_hls.go 记录首批耗时并在会话成功前检查源文件，缺失时沿用会话失败和租约清理，API 仍返回 500。未改数据库、鉴权、路由、客户端、静音预览或 AV1 策略。
+- worker_hls_test.go 覆盖方向、降级、缓存、缺失与恢复。Mac Go 1.27.4 应用层 HLS 竞态测试三轮通过，Linux amd64 vet 通过。全应用层测试在仓库中因 TestWorkerRoutesMatchInventory 引用旧 docs/ 路径失败，在隔离快照将 docs 链接到 doc 后通过。未修改仓库目录结构。
+- 生产基于运行中的 e9314b34c 加本轮两个 Worker 源文件独立构建。NAS 原位更新 immich_worker 至 unimich-worker:hlsfast-1217-r2，配置摘要、包和运行二进制核验一致，Worker 与 API 健康。Mac 回收临时构建目录、镜像和归档，Builder 未释放导出数复查为 0。若方向、兼容性或转码失败率异常，核对部署目录 hlsfast-1217-r1/previous.json 后仅恢复原 Worker 标签 preservecapture-1216-r1 并重建该服务，无需回滚数据库。
+- Unimich 0.7.1 (5) Debug，iPhone 18 Pro 模拟器真实 HLS，两条短片首帧 4.96/3.27 秒降至 1.13/0.60 秒，另两条长片播放前 12 秒均无停顿。两条缺失源仍不可播，失败等待缩至 1 秒内。条件、CPU、内存、读取量及未验证项见 server/docs/performance/hls-qsv-20261217.md。未验证 Web、官方客户端、真机或长期负载。
+
 2026-12-17 | Web 人物图谱点选连线确认关系
 - 基于 dev 92bc17c2c，沿用官方 v3.4.2，未同步上游。Fork people/graph 的 +page.svelte、graph.ts、Evidence.svelte 和三语文案突出所选两人已有连线，点虚线确认、点实线撤销，其他连线仍查看证据。右侧显示双方和状态，可单独或同时确认第三人与前两人的两条关联。沿用账号偏好 PATCH，失败不改界面状态，未改接口、数据库、SDK、DAG 和原生客户端。保留本机工作室发布范围。
 - Mac mini Web 构建、ESLint、tsc 和 Svelte 检查通过。修复右栏空间不足时撤销被遮挡、交叉连线点击测试及照片详情模拟请求生命周期。Chrome for Testing 156 模拟数据 55 项通过，中文交互验证点线、刷新、批量确认和单独撤销。NAS Web 入口 db2d2a0d 摘要、备份、健康及匿名鉴权通过，线上页面模拟接口 9 项通过。未写真实账号关系，Safari 和原生端未验证。复用 Web 构建目录，清理三份过渡压缩包约 100 MiB。异常用 web-confirm-links-20261217/previous.tar.gz 恢复静态入口并重启 API，已保存关系可单独撤销。

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,11 +26,51 @@ type hlsEncode struct {
 	stream            domain.HLSStream
 }
 
-func (j hlsEncode) args(hardware bool) []string {
+type hlsMode string
+
+const (
+	hlsFullQSV   hlsMode = "qsv"
+	hlsEncodeQSV hlsMode = "encode_qsv"
+	hlsSoftware  hlsMode = "software"
+)
+
+// VPP 在缩放后旋转，输入尺寸使用未经旋转的原片坐标。长边与 FFmpeg scale=-2 一样取最近偶数。
+func (j hlsEncode) qsvFilter() string {
+	w, h := j.stream.Width, j.stream.Height
+	size := min(w, h, j.variant.Resolution)
+	if size <= 0 || size%2 != 0 {
+		return ""
+	}
+	if w > h {
+		w, h = 2*int(math.Round(float64(w)*float64(size)/float64(h)/2)), size
+	} else {
+		w, h = size, 2*int(math.Round(float64(h)*float64(size)/float64(w)/2))
+	}
+	filter := fmt.Sprintf("vpp_qsv=w=%d:h=%d:format=nv12:async_depth=2", w, h)
+	switch j.stream.Rotation {
+	case -90:
+		filter += ":transpose=clock"
+	case 90:
+		filter += ":transpose=cclock"
+	case 180, -180:
+		filter += ":transpose=reversal"
+	case 0:
+	default:
+		return ""
+	}
+	return filter + ",setsar=1"
+}
+
+func (j hlsEncode) args(mode hlsMode) []string {
+	hardware := mode != hlsSoftware
 	n := strconv.Itoa
 	args := []string{"-nostdin", "-loglevel", "error", "-threads", "2", "-filter_threads", "2"}
 	if hardware {
 		args = append(args, "-init_hw_device", "qsv=qs:hw,child_device=/dev/dri/renderD128", "-filter_hw_device", "qs")
+	}
+	if mode == hlsFullQSV {
+		// 显式应用一次方向，避免播放器按原始显示矩阵再次旋转。
+		args = append(args, "-hwaccel", "qsv", "-hwaccel_device", "qs", "-hwaccel_output_format", "qsv", "-noautorotate", "-display_rotation:"+n(j.video), "0")
 	}
 	if j.index > 0 {
 		args = append(args, "-ss", fmt.Sprintf("%.9f", (float64(j.index*j.gop)-0.5)/j.fps))
@@ -47,7 +89,11 @@ func (j hlsEncode) args(hardware bool) []string {
 	codec := j.variant.Codec
 	if hardware {
 		args = append(args, "-c:v", codec+"_qsv", "-preset", "veryfast", "-async_depth", "1")
-		filter += ",format=nv12,hwupload=extra_hw_frames=16"
+		if mode == hlsFullQSV {
+			filter = j.qsvFilter()
+		} else {
+			filter += ",format=nv12,hwupload=extra_hw_frames=16"
+		}
 	} else {
 		filter += ",format=yuv420p"
 		switch codec {
@@ -83,33 +129,53 @@ func (j hlsEncode) render(ctx context.Context, slots chan struct{}, ready func(i
 		ready(j.index)
 		return nil
 	}
+	queued := time.Now()
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
 	case slots <- struct{}{}:
 	}
 	defer func() { <-slots }()
+	wait := time.Since(queued)
 	if err := os.MkdirAll(j.dir, 0755); err != nil {
 		return err
 	}
-	if j.qsv && j.variant.Codec != "av1" {
-		published, err := j.batch(ctx, true, ready)
-		if err == nil || published || ctx.Err() != nil {
+	modes := []hlsMode{hlsSoftware}
+	if j.qsv && !j.preview && (j.variant.Codec == "h264" || j.variant.Codec == "hevc") {
+		modes = []hlsMode{hlsEncodeQSV, hlsSoftware}
+		if j.qsvFilter() != "" {
+			modes = []hlsMode{hlsFullQSV, hlsEncodeQSV, hlsSoftware}
+		}
+	}
+	for _, mode := range modes {
+		started := time.Now()
+		first := time.Duration(0)
+		published, err := j.batch(ctx, mode, func(i int) {
+			if i == j.index {
+				first = time.Since(started)
+			}
+			ready(i)
+		})
+		// 仅记录汇总耗时，不记录文件名、地址和会话标识。
+		if j.index == 0 || err != nil {
+			slog.Info("HLS encode batch", "mode", string(mode), "codec", j.variant.Codec, "segment", j.index, "slot_ms", wait.Milliseconds(), "first_ms", first.Milliseconds(), "elapsed_ms", time.Since(started).Milliseconds(), "published", published, "failed", err != nil)
+		}
+		// 已发布的初始化与媒体分片不可混用不同编码器，所有尝试共用原任务超时。
+		if err == nil || published || ctx.Err() != nil || mode == hlsSoftware {
 			return err
 		}
 	}
-	_, err := j.batch(ctx, false, ready)
-	return err
+	return errors.New("no HLS encoder")
 }
 
 // 每批在独立目录封装，首段完成才公开初始化文件。临时目录与目标同卷，rename 原子发布。
-func (j hlsEncode) batch(ctx context.Context, hardware bool, ready func(int)) (bool, error) {
+func (j hlsEncode) batch(ctx context.Context, mode hlsMode, ready func(int)) (bool, error) {
 	temp, err := os.MkdirTemp(j.dir, ".batch-")
 	if err != nil {
 		return false, err
 	}
 	defer os.RemoveAll(temp)
-	cmd := exec.CommandContext(ctx, j.binary, j.args(hardware)...)
+	cmd := exec.CommandContext(ctx, j.binary, j.args(mode)...)
 	cmd.Dir = temp
 	if err = cmd.Start(); err != nil {
 		return false, err

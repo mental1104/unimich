@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"path/filepath"
 	"regexp"
 	"sync"
 	"time"
@@ -41,8 +42,9 @@ type WorkerHLS struct {
 	wg       sync.WaitGroup
 }
 type hlsRequest struct {
-	name  string
-	event domain.HLSEvent
+	queued time.Time
+	name   string
+	event  domain.HLSEvent
 }
 
 type streamLease struct {
@@ -137,7 +139,7 @@ func (w *WorkerHLS) Handle(name string, e domain.HLSEvent) error {
 		return errors.New("unknown HLS event")
 	}
 	select {
-	case s.requests <- hlsRequest{name, e}:
+	case s.requests <- hlsRequest{queued: time.Now(), name: name, event: e}:
 	default:
 		if name == "HlsSegmentRequest" {
 			w.failed(e, "HLS session busy")
@@ -168,6 +170,13 @@ func (w *WorkerHLS) run(ctx context.Context, s *streamLease) {
 		}
 		w.reply("HlsSessionEnd", domain.HLSEvent{SessionID: id}, "")
 	}()
+	// 在回复会话成功前核对挂载上的原片，避免播放器为缺失的源文件逐档重复启动编码器。
+	// 失败沿用会话错误与租约清理流程，下一次打开重新读取数据库与挂载状态。
+	if !filepath.IsAbs(path) || !hlsNonempty(path) {
+		slog.Warn("HLS source unavailable")
+		w.reply("HlsSessionResult", start, "HLS source unavailable")
+		return
+	}
 	fps, gop, count, _, err := w.protocol.segmentation(stream)
 	if err != nil {
 		w.reply("HlsSessionResult", start, "Invalid HLS metadata")
@@ -214,7 +223,7 @@ func (w *WorkerHLS) run(ctx context.Context, s *streamLease) {
 			err = job.render(task, w.slots, func(index int) {
 				if index == i {
 					if i == 0 {
-						slog.Info("HLS first segment ready", "variant", v, "preview", preview)
+						slog.Info("HLS first segment ready", "variant", v, "preview", preview, "request_ms", time.Since(request.queued).Milliseconds())
 					}
 					w.reply("HlsInitResult", e, "")
 				}
