@@ -62,7 +62,7 @@ test('compares siblings and branch tips without attaching unrecorded files', asy
   );
   await page.goto(Route.viewAsset({ id: root.id }));
   await app.viewer.waitForAsset(root);
-  await page.getByTestId('open-versions').click();
+  await page.getByTestId('viewer-versions').click();
   const panel = app.viewer.detailPanel;
   await expect(panel.getByText('version_picker.unlinked')).toHaveCount(1);
   await panel.getByTestId('branch-compare').first().click();
@@ -125,4 +125,24 @@ test('can reach the fifth branch and compare a single parent edge', async ({ pag
   await app.viewer.detailPanel.getByRole('button', { name: 'version_picker.path' }).first().click();
   await expect(dialog.getByAltText('root')).toBeVisible();
   await expect(dialog.getByAltText('child-0')).toBeVisible();
+});
+
+test('a single photo opens versions from the toolbar and details without AI actions', async ({
+  page,
+  data,
+  app,
+  api,
+}) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await page.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
+  const asset = factory.asset();
+  data.addAssets(asset);
+  await page.goto(Route.viewAsset({ id: asset.id }));
+  await app.viewer.waitForAsset(asset);
+  await page.getByTestId('viewer-versions').click();
+  await expect(page.getByTestId('version-current')).toContainText(asset.originalFileName);
+  await expect(page.getByRole('button', { name: /photo_ai/ })).toHaveCount(0);
+  await app.viewer.detailPanel.getByRole('button', { name: 'info', exact: true }).click();
+  await page.getByTestId('versions-tab').click();
+  await expect(page.getByTestId('version-current')).toBeVisible();
 });

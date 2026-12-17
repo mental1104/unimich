@@ -34,7 +34,6 @@
     tab?: 'info' | 'shoot' | 'versions';
     hasVersions?: boolean;
     versionsPanel?: import('svelte').Snippet;
-    onAi?: () => void;
     asset: AssetResponseDto;
     review: PhotoReviewSession;
     photoExif?: PhotoExif;
@@ -45,7 +44,6 @@
     tab = $bindable('info'),
     hasVersions,
     versionsPanel,
-    onAi,
     asset,
     review,
     photoExif,
@@ -121,10 +119,10 @@
     {#if hasVersions}<button
         type="button"
         class={tabStyle}
+        data-testid="versions-tab"
         aria-pressed={active === 'versions'}
         onclick={() => (tab = 'versions')}>{$t('version_picker.versions')}</button
       >{/if}
-    {#if onAi}<button type="button" class={tabStyle} onclick={onAi}>{$t('photo_ai')} ↗</button>{/if}
     <div class="grow"></div>
     <IconButton
       icon={mdiClose}

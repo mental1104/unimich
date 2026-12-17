@@ -1,3 +1,7 @@
+2026-12-17 Web 详情版本入口
+- dev 111a73870，未同步上游。官方 v3.4.2 查看器上保留 Fork 版本树和审阅台显式跳转，AssetViewer、AssetViewerNavBar、DetailPanel 移除常规 AI 入口，自有可读照片顶部和详情均展示版本，单图提示与可用的裁切入口。未改 API、数据库、SDK 和原生端。
+- Mac mini 复用无工作室 Web 目录，删除失败轮次约 33 MiB 临时包。修正窄屏按钮遮挡后 Vite、ESLint、tsc、Svelte 通过，Chrome for Testing 156 模拟接口 42 项通过。NAS Web 22c96349b946 健康、匿名 401 及线上资源模拟接口 7 项通过。真实图库、Safari 和原生未验证。查看器异常时恢复 web-version-entry-20261217/previous.tar.gz 并重启 API。
+
 2026-12-17 Web 构图复盘精简
 - dev f8cf90514，未同步上游，官方 v3.4.2 无此 Fork 复盘页。CompositionReview、PortraitReadout、FramingDialog 按选点、偏移和裁切排序，说明按需展开，保留手动标注与工作室只读保护。API、SDK、数据库及原生端无改动。
 - Mac mini 复用 Web 构建目录与线上无工作室版本，保留部署包和回退包。Vite、ESLint、tsc、Svelte 检查通过，Chrome for Testing 156 模拟接口 16 项通过，中文模拟图 1280×720、390×844 检查。NAS Web a5e4038b77fc，健康与匿名 401 核验，线上资源模拟接口 6 项通过。真实图库、Safari 和原生端未验证。布局或裁切回归时恢复 web-framing-clean-20261217/previous.tar.gz 并重启 API。

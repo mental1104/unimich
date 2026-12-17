@@ -815,6 +815,7 @@
     "outside": "Outside crop"
   },
   "version_picker": {
+    "single": "No versions to compare here yet. Stack photos in the timeline to compare them in the picker.",
     "shoot": "Capture",
     "versions": "Versions",
     "picker": "Compare",
