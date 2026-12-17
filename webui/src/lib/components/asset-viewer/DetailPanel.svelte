@@ -235,7 +235,7 @@
                 </a>
               </p>
             {/if}
-            {#if (asset.exifInfo?.exifImageHeight && asset.exifInfo.exifImageWidth) || asset.exifInfo?.fileSizeInByte}
+            {#if (asset.exifInfo?.exifImageHeight && asset.exifInfo.exifImageWidth) || (asset.width && asset.height) || asset.exifInfo?.fileSizeInByte}
               <div class="flex flex-wrap gap-x-2 text-[13px]/5 text-gray-600 dark:text-gray-400">
                 {#if asset.exifInfo?.exifImageHeight && asset.exifInfo.exifImageWidth}
                   {#if getMegapixel(asset.exifInfo.exifImageHeight, asset.exifInfo.exifImageWidth)}
@@ -245,6 +245,7 @@
                   {/if}
                   {const { width, height } = $derived(getDimensions(asset.exifInfo))}
                   <p>{width} × {height}</p>
+                {:else if asset.width && asset.height}<p>{asset.width} × {asset.height}</p>
                 {/if}
                 {#if asset.exifInfo?.fileSizeInByte}
                   <p>{getByteUnitString(asset.exifInfo.fileSizeInByte, $locale)}</p>

@@ -127,6 +127,22 @@ function token(stackId: string, id: string) {
   return bytesToHex(sha256(new TextEncoder().encode(stackId + ':' + id)));
 }
 
+// 移出中间节点后，原项目可能不在堆叠内。只接受仍指向同一堆叠成员的关系。
+export async function hasSavedParent(stack: StackResponseDto, signal: AbortSignal) {
+  const ids = new Map(stack.assets.map((a) => [token(stack.id, a.id), a.id]));
+  for (let i = 0; i < stack.assets.length && !signal.aborted; i += 4) {
+    const found = await Promise.allSettled(
+      stack.assets.slice(i, i + 4).map(async (a) => {
+        const items = await getAssetMetadata({ id: a.id }, { signal });
+        const refs = items.find((item) => item.key === key)?.value?.parents;
+        return Array.isArray(refs) && refs.some((ref) => ids.has(ref) && ids.get(ref) !== a.id);
+      }),
+    );
+    if (found.some((r) => r.status === 'fulfilled' && r.value)) return true;
+  }
+  return false;
+}
+
 export async function detachVersion(stack: StackResponseDto, tree: ReturnType<typeof versionTree>, node: Revision) {
   const id = stack.id,
     assetId = node.asset.id;

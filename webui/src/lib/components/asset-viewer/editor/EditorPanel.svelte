@@ -39,7 +39,7 @@
   }
 
   async function closeEditor() {
-    if (await editManager.closeConfirm()) {
+    if (!editManager.isApplyingEdits && (await editManager.closeConfirm())) {
       onClose();
     }
   }
@@ -49,7 +49,7 @@
 
 <svelte:document
   use:shortcuts={[
-    { shortcut: { key: 'Escape' }, onShortcut: onClose },
+    { shortcut: { key: 'Escape' }, onShortcut: closeEditor },
     { shortcut: { key: 'Enter' }, onShortcut: applyEdits },
   ]}
 />
@@ -63,6 +63,7 @@
         color="secondary"
         icon={mdiClose}
         aria-label={$t('close')}
+        disabled={editManager.isApplyingEdits}
         onclick={closeEditor}
       />
       <p class="text-lg text-immich-fg capitalize dark:text-immich-dark-fg">{$t('editor')}</p>
@@ -72,6 +73,9 @@
     >
   </HStack>
 
+  {#if editManager.isApplyingEdits && editManager.createsVersion}<p role="status" class="px-4 py-2 text-sm text-white">
+      {$t('version_picker.saving')}
+    </p>{/if}
   <section>
     {#if editManager.selectedTool}
       <editManager.selectedTool.component />

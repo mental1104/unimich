@@ -64,7 +64,12 @@ test('saves manual corrections in original coordinates, restores them and closes
   await page.getByTestId('composition-align').click();
   await expect(page.getByTestId('composition-reset')).toBeEnabled();
   const versions: unknown[] = [];
-  const child = factory.asset({ id: '12c66551-87f8-4c63-801b-2d09ab94ce4c' });
+  const child = factory.asset({
+    id: '12c66551-87f8-4c63-801b-2d09ab94ce4c',
+    originalFileName: 'crop-12c66551-87f8-4c63-801b-2d09ab94ce4c.jpg',
+    width: 720,
+    height: 540,
+  });
   const snapshots: unknown[] = [];
   await page.route('**/api/assets/' + asset.id + '/metadata', (r) => r.fulfill({ json: [] }));
   await page.route('**/api/assets/' + child.id, (r) => r.fulfill({ json: child }));
@@ -77,7 +82,7 @@ test('saves manual corrections in original coordinates, restores them and closes
   });
   await context.route('**/api/fork/assets/' + asset.id + '/crop-version', async (route) => {
     versions.push(route.request().postDataJSON());
-    const freshStack = factory.stack({ assets: [asset, child] });
+    const freshStack = factory.stack({ assets: [asset, { ...child, width: 0, height: 0 }] });
     await page.route('**/api/assets/' + asset.id, (r) =>
       r.fulfill({ json: { ...asset, stack: { id: freshStack.id, primaryAssetId: asset.id, assetCount: 2 } } }),
     );
@@ -99,6 +104,16 @@ test('saves manual corrections in original coordinates, restores them and closes
     checksum: asset.checksum,
     edits: [{ action: 'crop', parameters: { width: expect.any(Number), height: expect.any(Number) } }],
   });
+  await expect(review).toHaveCount(0);
+  await app.viewer.waitForAsset(child);
+  const tree = page.getByTestId('version-panel');
+  await expect(tree.getByTitle(child.originalFileName, { exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tree.getByTitle(child.originalFileName, { exact: true })).toContainText('4:3');
+  await expect(tree).toContainText('720 × 540');
+  await tree.getByTitle(asset.originalFileName, { exact: true }).click();
+  await page.getByTestId('viewer-versions').click();
+  await open.click();
+  await page.getByTestId('composition-align').click();
   await page.getByTestId('composition-photo').click();
   await expect(review).toContainText('framing.saved');
   expect(writes).toHaveLength(1);

@@ -52,6 +52,7 @@
   import { t } from 'svelte-i18n';
   import { fly } from 'svelte/transition';
   import { browser } from '$app/env';
+  import { replaceState } from '$app/navigation';
   import { page } from '$app/state';
   import Thumbnail from '../assets/thumbnail/Thumbnail.svelte';
   import ActivityStatus from './ActivityStatus.svelte';
@@ -67,6 +68,7 @@
   import EditorPanel from './editor/EditorPanel.svelte';
   import CropArea from './editor/transform-tool/CropArea.svelte';
   import { PhotoReviewSession, type PortraitContext } from './photo-review.svelte.ts';
+  import { hasSavedParent } from './version-tree';
   import X5InspViewer from './x5/X5InspViewer.svelte';
   import { isX5InspAsset, type X5InspFallback } from './x5/x5-insp';
   import { isPanoramaImage } from './x5/x5-jpg';
@@ -134,7 +136,27 @@
   const visibleStackAssets = $derived(stack?.assets.filter(({ id }) => !stackAssetIds || stackAssetIds.has(id)) ?? []);
 
   // 搜索结果限制底部缩略图。版本页只对自己的已验证版本堆叠展示完整分支。
-  const versionAssets = $derived(versions.matched && stack ? stack.assets : visibleStackAssets);
+  let linkedStack = $state.raw<StackResponseDto>();
+  const verified = $derived(versions.matched || (!!stack && linkedStack === stack));
+  const versionAssets = $derived(verified && stack ? stack.assets : visibleStackAssets);
+  $effect(() => {
+    const group = stack;
+    if (
+      (!showTree && !restoreId) ||
+      !group ||
+      verified ||
+      !stackAssetIds ||
+      visibleStackAssets.length === group.assets.length ||
+      group.assets.length > 16 ||
+      group.assets.some((a) => !(a.ownerId === authManager.user.id && !a.isTrashed && a.type === AssetTypeEnum.Image))
+    )
+      return;
+    const controller = new AbortController();
+    void hasSavedParent(group, controller.signal).then((ok) => {
+      if (ok && !controller.signal.aborted) linkedStack = group;
+    });
+    return () => controller.abort();
+  });
 
   // 画廊传入的是派生游标，直接修改其成员不会触发重绘。切换版本只改变本地选中项，翻到下一张时跟随新游标。
   const entryId = $derived(cursor.current.id);
@@ -150,7 +172,9 @@
   function selectVersion(item: AssetResponseDto) {
     previewStackedAsset = undefined;
     setSelected(item);
+    restoreId = undefined;
     if (showTree && matchMedia('(max-width: 959px)').matches) versionsOpen = false;
+    rememberVersion();
   }
   // 仅随当前照片切换重置，刷新详情、悬停叠放缩略图或退出编辑均不重播。
   const currentId = $derived(selected.id);
@@ -260,7 +284,7 @@
     versionFocusQuery(
       { ...asset, exifInfo: photoExif },
       ownPhoto && canReadMetadata && !previewStackedAsset,
-      versions.matched,
+      verified,
       false,
       stack,
     ),
@@ -285,7 +309,55 @@
   function openVersions() {
     previewStackedAsset = undefined;
     versionsOpen = !versionsOpen;
+    rememberVersion();
   }
+  let restoreId = $state<string>();
+  function rememberVersion() {
+    if (!browser || !showVersions) return;
+    const url = new URL(location.href);
+    const value = currentId === entryId && !versionsOpen ? '' : [entryId, currentId, Number(versionsOpen)].join(':');
+    try {
+      if (value) sessionStorage.setItem('viewer.version.' + entryId, value);
+      else sessionStorage.removeItem('viewer.version.' + entryId);
+    } catch {
+      /* 隐私模式仍可通过地址恢复 */
+    }
+    if (value) url.searchParams.set('photoVersion', value);
+    else url.searchParams.delete('photoVersion');
+    if (url.href !== location.href) handlePromiseError(replaceState(url, page.state));
+  }
+  $effect(() => {
+    const entry = entryId;
+    untrack(() => {
+      restoreId = undefined;
+      if (!showVersions) return;
+      let saved = new URL(location.href).searchParams.get('photoVersion');
+      if (!saved?.startsWith(entry + ':')) {
+        try {
+          saved = sessionStorage.getItem('viewer.version.' + entry);
+        } catch {
+          return;
+        }
+      }
+      const [source, target, open] = saved?.split(':') ?? [];
+      if (source !== entry || !target) return;
+      versionsOpen = open === '1';
+      if (target !== entry) {
+        restoreId = target;
+        if (!versionsOpen) handlePromiseError(refreshVersion(entry, false));
+      }
+    });
+  });
+  $effect(() => {
+    if (!restoreId || !canPick || !stack?.assets.some((a) => a.id === entryId)) return;
+    const item = versionAssets.find((a) => a.id === restoreId);
+    if (item)
+      untrack(() => {
+        restoreId = undefined;
+        setSelected(item);
+        rememberVersion();
+      });
+  });
   let isPhotoAiOpen = $state(false);
   let reviewDraft = $state<{ assetId: string; quote: string }>();
   let slideshowStartAssetId = $state<string>();
@@ -423,7 +495,74 @@
     const entry = entryId;
     untrack(() => handlePromiseError(refreshVersion(selection?.entry === entry ? selection.item.id : entry, false)));
   });
+  // 裁切提交早于后台尺寸提取。只在查看缺少尺寸的版本时有限重试，切图立即取消。
+  $effect(() => {
+    const item = selection?.item;
+    if (
+      !item ||
+      !showVersions ||
+      currentId !== item.id ||
+      (item.width && item.height) ||
+      !stack?.assets.some((a) => a.id === item.id) ||
+      item.originalFileName !== 'crop-' + item.id + '.jpg'
+    )
+      return;
+    const controller = new AbortController();
+    const delays = [750, 1500, 3000, 6000, 12_000];
+    let timer: ReturnType<typeof setTimeout>;
+    const targetItem = item;
+    function schedule() {
+      const delay = delays.shift();
+      if (delay && !controller.signal.aborted) timer = setTimeout(() => void update(targetItem), delay);
+    }
+    async function update(target: AssetResponseDto) {
+      try {
+        const fresh = await getAssetInfo({ id: target.id }, { cache: 'no-store', signal: controller.signal });
+        if (controller.signal.aborted || fresh.id !== target.id || fresh.checksum !== target.checksum) return;
+        if (fresh.width && fresh.height && stack) {
+          stack.assets = stack.assets.map((a) =>
+            a.id === fresh.id ? { ...a, width: fresh.width, height: fresh.height } : a,
+          );
+          setSelected({ ...target, ...fresh, stack: target.stack });
+          return;
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      schedule();
+    }
+    schedule();
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  });
+  let pendingCrop: string | undefined;
+  function editsApplied(id: string, childId?: string) {
+    if (id !== currentId) return;
+    if (!childId) {
+      handlePromiseError(refreshVersion(id));
+      return;
+    }
+    if (assetViewerManager.isShowEditor) {
+      pendingCrop = childId;
+      return;
+    }
+    openCrop(childId);
+  }
+  function openCrop(childId: string, editorClosing = false) {
+    restoreId = childId;
+    if (versionsOpen && showTree && !editorClosing) handlePromiseError(refreshVersion(currentId, false));
+    versionsOpen = true;
+  }
   const closeEditor = async () => {
+    if (pendingCrop) {
+      const child = pendingCrop;
+      pendingCrop = undefined;
+      assetViewerManager.closeEditor();
+      openCrop(child, true);
+      return;
+    }
     if (editManager.hasAppliedEdits) {
       const refreshedAsset = await getAssetInfo({ id: asset.id }, { cache: 'no-store' });
       if (refreshedAsset.id !== currentId) return;
@@ -777,9 +916,11 @@
 <OnEvents
   {onAssetUpdate}
   {onAssetsUndoArchive}
-  onAssetEditsApplied={(id) => handlePromiseError(refreshVersion(id))}
+  onAssetEditsApplied={editsApplied}
   {onStackCreate}
-  onStackDelete={() => closeViewer()}
+  onStackDelete={({ id }) => {
+    if (stack?.id === id) closeViewer();
+  }}
   {onStackUpdate}
   {onPersonThumbnailReady}
 />
@@ -846,6 +987,7 @@
                       }
                     : null,
                 });
+              rememberVersion();
               eventManager.emit('AssetUpdate', { ...removed, stack: null });
               if (updated) eventManager.emit('StackUpdate', updated);
               else eventManager.emit('StackDelete', previous);
@@ -1030,8 +1172,8 @@
     </div>
   {/if}
 
-  {#if stack && withStacked && !showTree && !assetViewerManager.isShowEditor && $slideshowState === SlideshowState.None}
-    {const stackedAssets = $derived(visibleStackAssets)}
+  {#if stack && versionAssets.length > 0 && withStacked && !showTree && !assetViewerManager.isShowEditor && $slideshowState === SlideshowState.None}
+    {const stackedAssets = $derived(versionAssets)}
     <div
       id="stack-slideshow"
       data-testid="stack-slideshow"
@@ -1039,7 +1181,7 @@
     >
       <div class="flex items-center justify-center gap-2 px-1 pb-1 text-xs">
         <span class="shrink-0 font-semibold"
-          >{$t(versions.matched ? 'scene_ui.version_title' : 'scene_ui.group_title')} · {stackedAssets.length}</span
+          >{$t(verified ? 'scene_ui.version_title' : 'scene_ui.group_title')} · {stackedAssets.length}</span
         >
         {#if canPick && canReadMetadata}<button
             type="button"

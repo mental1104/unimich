@@ -1,3 +1,9 @@
+2026-12-17 | Web 照片详情的裁切版本切换与分支重接
+- 基于 dev d160ac227，沿用 Immich v3.4.2，未同步上游。以已部署 web-edge-fix-20261217 为构建基础，仅叠加本次 Web 差异。保留 Fork 构图复盘、版本树和图库筛选，未改变 Go、API、数据库、SDK 或原生客户端。
+- AssetViewer、CompositionReview、EditorPanel、编辑与事件管理器和 crop-version.query 传递新版本 ID，保存时防止重复操作，保存后选中成片。通过 URL 和当前会话恢复选择及面板。version-tree 在受筛选的小型本人堆叠中验证已有父节点记录。VersionPicker 区分移出和软删除，重接后仅回收目标，失败时提示核对。详情和节点展示尺寸、比例与选中状态，后台提取滞后时限次补读。更新中英文文案及 stack、framing-viewer、search-gallery 回归。
+- Mac mini 隔离构建、ESLint、tsc、Svelte 检查通过。Chrome for Testing 156.0.8078.4 模拟接口本地 57 项通过，NAS 分发静态站点配模拟接口 35 项通过。macOS 27.2.1 Safari 27.2 Web App 在首版上线后实测搜索入口连续两次裁切、刷新恢复、回收中间版本和重接，核对原片正常、两份测试副本已软删除。随后补充的尺寸延迟更新通过模拟接口验证，未再次实图库裁切。Edge、移动端及超大堆叠未验证。
+- NAS web-treefix-20261217-r2 已核对入口文件、健康状态、未登录鉴权及备份。若版本选择或浏览异常，使用 web-treefix-20261217 的 previous.tar.gz 恢复本轮之前的静态资源并重启 immich_server。前端回退不撤销用户已执行的图库操作。
+
 2026-12-17 | 原生工作室与构图复盘
 - 来源 dev d69a7d904，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。AppShellView、LibraryNavigationSidebar 在手机图库菜单、探索页与平板侧栏提供工作室入口。StudioView 按相册搜索、切换逐张复盘和同组选片，可比较每页最多四张、重选、放大、查看参数与构图参考线。沿用服务端的完整相似组和已有构图结果，保留原生时间线逻辑，不推理或改写照片。
 - StudioWork 以服务器、用户、相册、目标隔离本机进度和笔记，处理状态与显式完成分开，支持重开和内容变化提示。选片仅记录选择。ImmichTimelineRepository、LibraryMutationClient 复用相册、时间桶、scene-stacks 与 framing 读接口，无数据库、Web、官方 API、OpenAPI 或 SDK 契约变更。Web 浏览器本地记录不与 App 互通。

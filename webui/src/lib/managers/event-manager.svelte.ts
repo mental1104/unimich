@@ -45,7 +45,7 @@ export type Events = {
   AssetsUnarchive: [TimelineAsset[]];
   AssetsUndoArchive: [TimelineAsset[]];
   AssetsDelete: [string[]];
-  AssetEditsApplied: [string];
+  AssetEditsApplied: [string, string?];
   /** 当前账号的全景识别集合已更新，Web布局重新计算显示几何。 */
   PanoramaThumbnailLayout: [string];
   AssetsTag: [string[]];

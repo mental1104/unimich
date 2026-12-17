@@ -324,7 +324,7 @@
     const id = asset.id;
     saving = true;
     try {
-      await saveCropVersion(asset, [
+      const childId = await saveCropVersion(asset, [
         {
           action: AssetEditAction.Crop,
           parameters: {
@@ -335,7 +335,8 @@
           },
         },
       ]);
-      eventManager.emit('AssetEditsApplied', id);
+      onclose();
+      eventManager.emit('AssetEditsApplied', id, childId);
       toastManager.primary($t('crop_version_saved'));
     } catch {
       toastManager.danger($t('editor_edits_applied_error'));
@@ -671,7 +672,7 @@
           />
           {#if !readOnly && cropped && permitted && !asset.isEdited && !asset.livePhotoVideoId && exif?.exifImageWidth && exif.exifImageHeight}
             <button type="button" class="primary" data-testid="composition-save" disabled={saving} onclick={saveFrame}
-              >{$t('crop_as_version')}</button
+              >{$t(saving ? 'version_picker.saving' : 'crop_as_version')}</button
             >
           {:else if cropped}
             <p>{$t('composition_review.crop_hint')}</p>

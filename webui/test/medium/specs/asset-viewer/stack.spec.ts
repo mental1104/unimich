@@ -299,6 +299,13 @@ for (const random of [true, false]) {
       await expect(panel).toHaveCount(0);
       await expect.poll(() => content.evaluate((e) => e.clientWidth)).toBeGreaterThan(width);
       await app.viewer.waitForAsset(child);
+      if (!random) {
+        await page.getByTestId('viewer-versions').click();
+        await expect(page).toHaveURL(/photoVersion=/);
+        await page.reload();
+        await expect(panel.getByTitle(child.originalFileName, { exact: true })).toHaveAttribute('aria-pressed', 'true');
+        await app.viewer.waitForAsset(child);
+      }
     },
   );
 }

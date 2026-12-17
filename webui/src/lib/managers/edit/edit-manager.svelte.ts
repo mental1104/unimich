@@ -128,9 +128,9 @@ export class EditManager {
 
     try {
       if (this.createsVersion) {
-        await saveCropVersion(this.currentAsset, edits);
+        const childId = await saveCropVersion(this.currentAsset, edits);
         this.hasAppliedEdits = true;
-        eventManager.emit('AssetEditsApplied', assetId);
+        eventManager.emit('AssetEditsApplied', assetId, childId);
         toastManager.primary(t('crop_version_saved'));
         return true;
       }

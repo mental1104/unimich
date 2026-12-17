@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { eventManager } from '#lib/managers/event-manager.svelte.ts';
+  import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import { Route } from '#lib/route.ts';
   import type { PhotoEditProject } from '#lib/services/photo-edit-advice.service.ts';
   import { handleSetPrimaryAsset } from '#lib/services/stack.service.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
-  import { AssetMediaSize, type AssetResponseDto, type StackResponseDto } from '@immich/sdk';
+  import { AssetMediaSize, deleteAssets, type AssetResponseDto, type StackResponseDto } from '@immich/sdk';
+  import { toastManager } from '@immich/ui';
   import { locale, t } from 'svelte-i18n';
   import { SvelteSet } from 'svelte/reactivity';
   import { detachVersion, historyFor, tips, versionTree, type Revision } from './version-tree';
@@ -30,6 +33,7 @@
     saving = $state(false);
   let parents = $state.raw(new Map<string, string>());
   let confirming = $state('');
+  let trash = $state(false);
   $effect(() => {
     if (confirming !== current) confirming = '';
   });
@@ -43,6 +47,19 @@
     try {
       const updated = await detachVersion(stack, tree, node);
       detached(updated, next, node.asset);
+      if (trash) {
+        if (!featureFlagsManager.value.trash) {
+          toastManager.danger($t('version_picker.trashFailed'));
+          return;
+        }
+        try {
+          await deleteAssets({ assetBulkDeleteDto: { ids: [node.asset.id], force: false } });
+          eventManager.emit('AssetsDelete', [node.asset.id]);
+          toastManager.primary($t('version_picker.trashed'));
+        } catch {
+          toastManager.danger($t('version_picker.trashFailed'));
+        }
+      }
     } catch {
       removalFailed = true;
     } finally {
@@ -112,9 +129,30 @@
       saving = false;
     }
   }
+  function ratio(w: number, h: number) {
+    for (const [a, b] of [
+      [1, 1],
+      [3, 2],
+      [4, 3],
+      [5, 4],
+      [16, 9],
+      [2, 3],
+      [3, 4],
+      [4, 5],
+      [9, 16],
+    ])
+      if (Math.abs(w - (h * a) / b) <= 1) return a + ':' + b;
+    return (w / h).toFixed(2) + ':1';
+  }
   function name(node: Revision) {
+    const { width, height } = node.asset;
+    if (
+      node.record?.note?.startsWith('Unimich crop ') ||
+      (!node.record && node.asset.originalFileName === 'crop-' + node.asset.id + '.jpg')
+    )
+      return width && height ? $t('crop') + ' · ' + ratio(width, height) : $t('crop');
     return (
-      (node.record?.note?.startsWith('Unimich crop ') ? $t('version_picker.adjusted') : node.record?.note) ||
+      node.record?.note ||
       node.record?.editor ||
       (node.children.length > 0 && !node.record ? $t('photo_edit_original') : node.asset.originalFileName)
     );
@@ -248,6 +286,10 @@
                 ? node.asset.originalFileName
                 : $t('version_picker.unlinked')}</span
         >
+        {#if node.asset.width && node.asset.height}<span class="block tabular-nums opacity-80"
+            >{node.asset.width} × {node.asset.height}</span
+          >{/if}
+        {#if current === id}<span class="me-2 font-medium text-primary">{$t('version_picker.current')}</span>{/if}
         {#if stack.primaryAssetId === id}<span class="font-medium text-amber-600 dark:text-amber-400"
             >★ {$t('version_picker.primary')}</span
           >{/if}
@@ -324,10 +366,13 @@
         {#if confirming === active.asset.id}
           {const target = $derived(active)}
           <div role="alert" class="w-full space-y-2 text-sm">
-            <p class="break-all">{target.asset.originalFileName} · {$t('version_picker.detachHint')}</p>
+            <p class="break-all">
+              {target.asset.originalFileName} · {$t(trash ? 'version_picker.trashHint' : 'version_picker.detachHint')}
+            </p>
             {#if target.children.length}
               <p>
-                {target.children.length} · {$t(target.parent ? 'version_picker.reparent' : 'version_picker.newRoots')}
+                {target.children.length}
+                {$t(target.parent ? 'version_picker.reparent' : 'version_picker.newRoots')}
                 {target.parent?.asset.originalFileName ?? ''}
               </p>
             {/if}
@@ -339,7 +384,7 @@
               class="{button} text-red-500"
               data-testid="confirm-detach"
               disabled={saving}
-              onclick={() => remove(target)}>{$t('confirm')}</button
+              onclick={() => remove(target)}>{$t(trash ? 'version_picker.trash' : 'confirm')}</button
             >
           </div>
         {:else}
@@ -349,10 +394,24 @@
             data-testid="detach-version"
             disabled={saving}
             onclick={() => {
+              trash = false;
               confirming = current;
               removalFailed = false;
             }}>{$t('version_picker.detach')}</button
           >
+          {#if featureFlagsManager.value.trash && (active.parent || active.record)}
+            <button
+              type="button"
+              class="{button} text-red-500"
+              data-testid="trash-version"
+              disabled={saving}
+              onclick={() => {
+                trash = true;
+                confirming = current;
+                removalFailed = false;
+              }}>{$t('version_picker.trash')}</button
+            >
+          {/if}
         {/if}
       {/if}
       {#if removalFailed}<p role="alert">{$t('version_picker.removeFailed')}</p>{/if}
