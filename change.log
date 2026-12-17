@@ -1,3 +1,9 @@
+2026-12-17 | 探索页跨组视觉去重、个人常拍画面和兴趣推荐
+- 基于 dev 6733e4b57，沿用 Immich v3.4.2，未同步上游。Go explore_stories.go 在已有 stories 模式中对候选向量归一化并按相似度、堆叠与日期去重，过滤当前配方有效的截屏、聊天、游戏和文档候选，尊重否定反馈。新增跨四个月份的 recurring 画面组和由漫游起点、收藏生成的 personal 组，仍使用原有照片引用。模型、客户端、官方 API、SDK、队列及数据库结构不变。
+- explore_history.go 仅为本人登录会话在 user_metadata 中原子维护最近 10 批下发及 12 次有效点选 ID，满额滚动，无按时间清除。下发是推荐去重依据，不代表屏幕实际曝光。无共享链接入口，API Key 不读写历史，历史不扩大可见范围。见 server/docs/fork-unified-search.md。
+- Mac mini 内置盘复现线上 explore-clips-1217-r1 二进制后只叠加本轮 Go 修改。隔离 PostgreSQL 及 HTTP 用例在部署源码、dev 均通过，覆盖近重复、跨月、历史上限、无权起点、候选排除与反馈恢复。linux/amd64 相关包 go vet 通过。NAS 真实图库只读抽查，修复筛选超时后普通与通用计划均能完成。部署 discover-1217-r1 后根据真实样本调整，首页优先有相机型号的照片，部分无型号照片也进入优先池。最终部署 discover-1217-r2，核对 linux/amd64 镜像、运行文件 4dd358c2be1c、健康及匿名 401。自动回收 Mac 镜像与传输包，BuildKit 残留 0，清理两轮共约 322 MiB 临时构建与测试文件。
+- Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 18 Pro 模拟器登录 NAS 真实图库，两轮进入、点开、换批均通过。最终两次首页返回 38、34 张，无共同 ID，批内未见相似度达到 0.975 的照片对，不能据此推断整体推荐质量。仍可能混入影视截帧，个人组和跨月组按证据省略。Web、iPad、真机、长期偏好效果及多用户负载本轮未验证。异常时按 discover-1217-r1/previous.yml 回退至探索首版，停止更新但不删除已有历史。
+
 2026-12-17 | 减少 Web 照片详情适屏渲染和版本焦点读取开销
 - 来源 dev 6733e4b57，基于已部署的 web-version-select-20261217 隔离构建，仅叠加本轮修改。沿用 Immich v3.4.2、Remmich 86410ce84，未同步上游。AdaptiveImage.svelte 适屏时按可见尺寸布局，放大且原图就绪后才查询设备上限，按像素密度折算放大倍率，保留 Chromium HDR 防接缝与 SVG 处理。AssetViewer.svelte 和 version-focus.query.ts 复用 ID、数量匹配的堆叠，保留成员、归属校验和缺失时回源。不改 API、SDK、数据库、原片和原生客户端。
 - photo-viewer.spec.ts 与 stack.spec.ts 两项断言旧版均失败，新版通过，分支样例打开版本树从 3 次 GET 降至最多 2 次。ESLint、tsc、svelte-check、Vite 构建与本地 56 项 Playwright 通过。NAS web-edge-fix-20261217 包 SHA256 b0f57b03ee7bdf162916c81f9f1170e6c9b90a5bad810a990fabfd422cd1685f，静态文件校验、健康、ping、匿名 401 与回退包校验通过。线上页面配模拟 API 31 项通过。

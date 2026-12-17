@@ -86,6 +86,9 @@ func TestForkExploreHTTP(t *testing.T) {
 		t.Fatal(body)
 	}
 	call(`{"mode":"stories","seed":7,"anchor":"00000000-0000-4000-8000-000000000001"}`, 200)
+	if f.query.Personalize {
+		t.Fatal("API key must not update discovery history")
+	}
 	call(`{"mode":"stories","seed":7,"anchor":"bad"}`, 400)
 	call(`{"mode":"stories","seed":7,"owner":"other"}`, 400)
 	call(`{"mode":"topics","seed":1}`, 200)

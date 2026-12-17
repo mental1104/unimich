@@ -84,6 +84,7 @@ func (s *Server) searchForkExplore(w http.ResponseWriter, r *http.Request, actor
 	if err != nil {
 		return err
 	}
+	q.Personalize = q.Mode == "stories" && actor.Session != nil && actor.Key == nil && actor.SharedLink == nil
 	_, semantic := domain.SemanticTopic(q.Theme)
 	if actor.SharedLink == nil && q.Theme != "all" && q.Mode != "stories" && q.Mode != "topics" && !semantic {
 		if s.smartSearch != nil {

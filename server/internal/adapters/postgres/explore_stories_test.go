@@ -33,3 +33,30 @@ func TestExploreStorySelection(t *testing.T) {
 		t.Fatal("empty anchor fallback")
 	}
 }
+
+func TestExploreVisualDiversity(t *testing.T) {
+	pick := func(id, day string, vector ...float32) storyPick {
+		normalizeStoryVector(vector)
+		return storyPick{ExplorePhoto: domain.ExplorePhoto{ID: id, Day: day}, stack: id, vector: vector, distance: 0.1}
+	}
+	a := pick("a", "2024-01-02", 1, 0, 0)
+	b := pick("b", "2024-02-02", 9, 0.1, 0)
+	c := pick("c", "2024-03-02", 0, 1, 0)
+	d := pick("d", "2024-04-02", 0, 0, 1)
+	e := pick("e", "2024-05-02", -1, 0, 0)
+	walk := buildStories([][]storyPick{{a, b, c, d, e}}, nil, nil, nil, true)
+	if len(walk) != 1 || len(walk[0].Photos) != 4 || walk[0].Photos[1].ID != "c" {
+		t.Fatal(walk)
+	}
+	recurring := buildStories([][]storyPick{{a, b, c, d, e}}, nil, nil, nil, false)
+	if len(recurring) != 1 || recurring[0].Kind != "recurring" {
+		t.Fatal(recurring)
+	}
+	a.personal = true
+	b.seen = true
+	e.distance = 0.18
+	results := buildStories([][]storyPick{{a, b, c, d, e}}, nil, nil, nil, false)
+	if len(results) != 1 || results[0].Kind != "personal" || len(results[0].Photos) != 2 || results[0].Photos[0].ID != "c" {
+		t.Fatal(results)
+	}
+}

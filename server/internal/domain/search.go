@@ -127,6 +127,7 @@ type StructuredSearch struct {
 
 // ExploreQuery 只传入专题和本轮随机顺序，资产范围由当前账号决定。
 type ExploreQuery struct {
+	Personalize                bool // 仅允许本人会话读写探索推荐历史。
 	Mode, Theme, Anchor, After string
 	Seed                       uint32
 	// 仅允许服务端提供当前模型及固定专题向量。

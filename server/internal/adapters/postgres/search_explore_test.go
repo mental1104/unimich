@@ -41,7 +41,7 @@ func TestExploreDatabase(t *testing.T) {
 	id := func(n int) string { return fmt.Sprintf("00000000-0000-4000-8000-%012d", n) }
 	owner := id(500)
 	exec(t, fmt.Sprintf(`
-CREATE TEMP TABLE user_metadata("userId" uuid, key text, value jsonb);
+CREATE TEMP TABLE user_metadata("userId" uuid, key text, value jsonb, PRIMARY KEY("userId",key));
 CREATE TEMP TABLE asset_face("assetId" uuid, "personGroupId" uuid, "deletedAt" timestamptz, "isVisible" bool);
 CREATE TEMP TABLE asset(n int, id uuid PRIMARY KEY, "ownerId" uuid, visibility text DEFAULT 'timeline',
  type text DEFAULT 'IMAGE', "deletedAt" timestamptz, status text DEFAULT 'active', "isOffline" bool DEFAULT false);
@@ -228,8 +228,13 @@ INSERT INTO album_asset SELECT b.id,a.id FROM album b JOIN asset a
 		}
 		exec(t, fmt.Sprintf(`INSERT INTO smart_search SELECT id,
  CASE WHEN n=257 THEN '%s'::vector ELSE '%s'::vector END FROM asset`, vectors[0], vectors[1]))
-		exec(t, `ALTER TABLE asset ADD COLUMN "updatedAt" timestamptz default now(), ADD COLUMN "localDateTime" timestamp, ADD COLUMN "stackId" uuid;
+		exec(t, `CREATE TEMP TABLE asset_exif("assetId" uuid PRIMARY KEY, model text);
+INSERT INTO asset_exif SELECT id,'Camera' FROM asset WHERE n%2=0;
+ALTER TABLE asset ADD COLUMN "isFavorite" boolean DEFAULT false,ADD COLUMN "updatedAt" timestamptz default now(), ADD COLUMN "localDateTime" timestamp, ADD COLUMN "stackId" uuid;
 UPDATE asset SET "localDateTime"=date '2019-01-01'+n*10;`)
+		for n := 2; n <= 256; n++ {
+			exec(t, fmt.Sprintf(`UPDATE smart_search SET embedding=embedding+'%s'::vector WHERE "assetId"='%s'`, strings.Replace(vectors[2+(n-2)%16], "1", "0.4", 1), id(n)))
+		}
 		for _, n := range []int{258, 259, 260, 261, 262, 263, 264} {
 			hidden, _ := collection(t, domain.ExploreQuery{Mode: "stories", Anchor: id(n)})
 			if len(hidden.ExploreStories) != 0 {
@@ -244,6 +249,32 @@ UPDATE asset SET "localDateTime"=date '2019-01-01'+n*10;`)
 		if len(homeStories.ExploreStories) == 0 {
 			t.Fatal("empty home")
 		}
+		var recorded int
+		exec(t, fmt.Sprintf(`INSERT INTO fork_semantic_recipe VALUES ('video_game',1);
+INSERT INTO fork_semantic_match VALUES('video_game','%s',1,false)`, id(1)))
+		blocked, _ := collection(t, domain.ExploreQuery{Mode: "stories", Anchor: id(1), Personalize: true})
+		if len(blocked.ExploreStories) != 0 {
+			t.Fatal("screen candidate used as anchor")
+		}
+		exec(t, fmt.Sprintf(`INSERT INTO fork_semantic_feedback VALUES ('%s','%s','video_game',false)`, owner, id(1)))
+		restored, _ := collection(t, domain.ExploreQuery{Mode: "stories", Anchor: id(1)})
+		if len(restored.ExploreStories) != 1 {
+			t.Fatal("negative feedback did not restore anchor")
+		}
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM user_metadata`).Scan(&recorded); err != nil || recorded != 0 {
+			t.Fatal("untracked request wrote history", err, recorded)
+		}
+		collection(t, domain.ExploreQuery{Mode: "stories", Personalize: true, Anchor: id(258)})
+		for n := range 14 {
+			collection(t, domain.ExploreQuery{Mode: "stories", Personalize: true, Anchor: id(1 + n%2)})
+		}
+		var sent, opened int
+		var last string
+		if err := pool.QueryRow(ctx, `SELECT jsonb_array_length(value->'sent'),jsonb_array_length(value->'opened'),value->'opened'->>0 FROM user_metadata WHERE "userId"=$1 AND key=$2`, owner, storyHistoryKey).Scan(&sent, &opened, &last); err != nil || sent != 10 || opened != 12 || last != id(2) {
+			t.Fatal("history", err, sent, opened, last)
+		}
+		collection(t, domain.ExploreQuery{Mode: "stories", Personalize: true, Seed: 3})
+		exec(t, fmt.Sprintf(`UPDATE smart_search SET embedding='%s'::vector WHERE "assetId" IN(SELECT id FROM asset WHERE n BETWEEN 2 AND 256)`, vectors[1]))
 		q := domain.ExploreQuery{Mode: "covers", Model: "test", Vectors: vectors, Seed: 17}
 		home, _ := collection(t, q)
 		night := home.ExploreThemes["night"]
