@@ -1,3 +1,10 @@
+## 2026-12-17 原生摄影专题、人工修正与编辑建议
+- 来源 dev d160ac227，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。StudioView 增加摄影专题与编辑建议，单张复盘也可进入建议。PhotographyTopics、PhotographyModels 使用服务端人像、雪山、主体、光影和场景筛选，展示人像参考线、检测点与分区亮度。允许确认专题归属、修改或清除手动点、选择主体类型。已编辑或无尺寸照片不开放坐标标注。
+- AdviceView 浏览项目和版本，比较原片、预览及标注，展示报告和三种软件的步骤。生成与重新分析须明确确认，按版本读取状态，失败不自动重提。LibraryMutationClient 复用 Fork framing、subjects 和 photo-edit-advice 认证接口，检查所属照片与版本，冲突提示重读。保留工作室本机进度；无本地 CLIP 或推理，未改服务端、Web、数据库、官方 API、OpenAPI 或 SDK。
+- Unimich 0.7.1 (5)，Xcode 27.2。iPhone 17e 和 iPad Pro 13 英寸 M5 模拟器用合成相册完成工作室入口、选片、完成与重开、复盘回归。iPhone 18 Pro 模拟器登录现有账号只读验证人像样片、候选点、手动点草稿取消、光影分区、编辑项目与分析关闭状态。发现 Web 裁切版本露出内部参数，改为按版本标识显示裁切标题与预览。
+- arm64 Debug 从隔离工作区构建，源码摘要 19b0cb8c700d，验签通过。iPhone 15 Pro 与 iPad Pro 11 英寸第四代均不可用，安装前检查 CoreDevice 4016，未更新真机。真实修正写入、付费分析、报告与带身体参考线的样片、官方客户端未验证。未覆盖专题统计、场景成对比较、上传及回写。若发生错图、权限或提交异常，回退该提交并原位重装旧版，服务端已保存的修正和版本独立保留。
+- 最终版模拟器从编辑建议项目进入，实测裁切版本与原片切换。StudioWorkTests 和 LocalMediaMetadataHTTPTests 共 25 项通过，含隔离 HTTP 分页、修正与清除、版本冲突、生成和等待状态。签名补丁与暂存 Swift 一致，保留内置盘 144 MiB 安装包与证据，移除约 2.3 GiB 签名临时目录及两份共 288 MiB 旧包。
+
 ## 2026-12-17 原生工作室与构图复盘
 - 来源 dev d69a7d904，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。AppShellView、LibraryNavigationSidebar 在手机图库菜单、探索页与平板侧栏提供工作室入口。StudioView 按相册搜索、切换逐张复盘和同组选片，可比较每页最多四张、重选、放大、查看参数与构图参考线。沿用服务端的完整相似组和已有构图结果，保留原生时间线逻辑，不推理或改写照片。
 - StudioWork 以服务器、用户、相册、目标隔离本机进度和笔记，处理状态与显式完成分开，支持重开和内容变化提示。选片仅记录选择。ImmichTimelineRepository、LibraryMutationClient 复用相册、时间桶、scene-stacks 与 framing 读接口，无数据库、Web、官方 API、OpenAPI 或 SDK 契约变更。Web 浏览器本地记录不与 App 互通。

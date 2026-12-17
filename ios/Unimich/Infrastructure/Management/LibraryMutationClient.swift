@@ -2064,6 +2064,10 @@ nonisolated struct StudioFrame: Decodable, Sendable {
         }
     }
 
+    let version: String
+    var portraitGuide: PortraitGuide?
+    let snowLabel: String?
+    let portraitLabel: String?
     let id: String
     let analysis: Analysis?
     let manual: Point?
@@ -2076,5 +2080,93 @@ extension LibraryMutationClient {
         let frame = try JSONDecoder().decode(StudioFrame.self, from: data)
         guard frame.id == id else { throw LibraryWriteError.malformedResponse }
         return frame
+    }
+}
+
+extension LibraryMutationClient {
+    func studyFrames(topic: String, mode: String, offset: Int) async throws -> StudyPage<StudioFrame> {
+        let query = ["topic": topic, "mode": mode, "offset": String(offset), "limit": "36"]
+        let data = try await send("GET", ["fork", "framing"], query: query.map { URLQueryItem(name: $0.key, value: $0.value) }, expectedStatus: 200)
+        return try JSONDecoder().decode(StudyPage<StudioFrame>.self, from: data).checked(after: offset)
+    }
+
+    func studySubjects(filter: String, offset: Int) async throws -> StudyPage<StudySubject> {
+        let query = ["filter": filter, "offset": String(offset), "limit": "36"]
+        let data = try await send("GET", ["fork", "framing", "subjects"], query: query.map { URLQueryItem(name: $0.key, value: $0.value) }, expectedStatus: 200)
+        return try JSONDecoder().decode(StudyPage<StudySubject>.self, from: data).checked(after: offset)
+    }
+
+    func studySubject(id: String, version: String, correction: StudyCorrection? = nil) async throws -> StudySubject {
+        guard UUID(uuidString: id) != nil else { throw LibraryWriteError.invalidID }
+        if let correction {
+            guard case .subject = correction else { throw LibraryWriteError.malformedResponse }
+        }
+        let data = try await send(correction == nil ? "GET" : "PUT", ["fork", "framing", "subjects", id],
+                                  body: correction?.body(version: version, topic: ""), expectedStatus: 200)
+        let value = try JSONDecoder().decode(StudySubject.self, from: data)
+        guard value.id == id, value.version == version else { throw LibraryWriteError.http(409) }
+        if case let .subject(choice) = correction, value.choice != choice { throw LibraryWriteError.malformedResponse }
+        return value
+    }
+
+    func correctFrame(_ entry: StudioFrame, topic: String, correction: StudyCorrection) async throws -> StudioFrame {
+        guard UUID(uuidString: entry.id) != nil else { throw LibraryWriteError.invalidID }
+        if case .subject = correction { throw LibraryWriteError.malformedResponse }
+        let data = try await send("PUT", ["fork", "framing", entry.id], body: correction.body(version: entry.version, topic: topic), expectedStatus: 200)
+        let value = try JSONDecoder().decode(StudioFrame.self, from: data)
+        guard value.id == entry.id, value.version == entry.version else { throw LibraryWriteError.http(409) }
+        switch correction {
+        case let .label(expected):
+            let saved = topic == "portrait" ? value.portraitLabel : value.snowLabel
+            guard saved == (expected == "reset" ? nil : expected) else { throw LibraryWriteError.malformedResponse }
+        case let .manual(point):
+            guard value.manual?.x == point?.x, value.manual?.y == point?.y else { throw LibraryWriteError.malformedResponse }
+        case .subject:
+            throw LibraryWriteError.malformedResponse
+        }
+        return value
+    }
+
+    func adviceOverview() async throws -> AdviceOverview {
+        let data = try await send("GET", ["fork", "photo-edit-advice"], expectedStatus: 200)
+        return try JSONDecoder().decode(AdviceOverview.self, from: data)
+    }
+
+    private func advicePath(_ asset: String, version: String? = nil) throws -> [String] {
+        guard UUID(uuidString: asset) != nil else { throw LibraryWriteError.invalidID }
+        let path = ["fork", "photo-edit-advice", "assets", asset]
+        guard let version else { return path }
+        guard UUID(uuidString: version) != nil else { throw LibraryWriteError.invalidID }
+        return path + ["versions", version]
+    }
+
+    func adviceHistory(asset: String) async throws -> AdviceHistory {
+        let data = try await send("GET", advicePath(asset), expectedStatus: 200)
+        let history = try JSONDecoder().decode(AdviceHistory.self, from: data)
+        guard history.assetId == asset, history.versions.allSatisfy({ $0.assetId == asset }) else { throw LibraryWriteError.malformedResponse }
+        return history
+    }
+
+    func adviceDetail(asset: String, version: String) async throws -> AdviceVersion {
+        let data = try await send("GET", advicePath(asset, version: version), expectedStatus: 200)
+        let value = try JSONDecoder().decode(AdviceVersion.self, from: data)
+        guard value.id == version, value.assetId == asset else { throw LibraryWriteError.malformedResponse }
+        return value
+    }
+
+    func advicePreview(asset: String, version: String, annotated: Bool) async throws -> Data {
+        let path = try advicePath(asset, version: version) + ["files", annotated ? "annotation" : "preview"]
+        return try await send("GET", path, expectedStatus: 200)
+    }
+
+    func generateAdvice(asset: String, direction: String, retry: String?) async throws -> AdviceVersion {
+        let text = direction.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count <= 1000 else { throw LibraryWriteError.malformedResponse }
+        let path = try advicePath(asset, version: retry) + [retry == nil ? "generate" : "retry"]
+        let body = retry == nil ? try JSONEncoder().encode(["direction": text]) : nil
+        let data = try await send("POST", path, body: body, expectedStatus: 201)
+        let value = try JSONDecoder().decode(AdviceVersion.self, from: data)
+        guard value.assetId == asset, UUID(uuidString: value.id) != nil else { throw LibraryWriteError.malformedResponse }
+        return value
     }
 }

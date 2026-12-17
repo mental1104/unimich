@@ -6,6 +6,81 @@ import Testing
 /// 真实LibraryMutationClient/URLSession字节边界；只替换HTTP协议来源，不复制decoder或绕过鉴权/请求构造。
 @Suite("Local media metadata HTTP sequence")
 @MainActor struct LocalMediaMetadataHTTPTests {
+    @Test func studyRequestsUseServerFiltersAndRejectRepeatingCursor() async throws {
+        let page = #"{"items":[{"id":"\#(metadataHTTPAssetA)","version":"rev"}],"nextOffset":40}"#
+        let fixture = LocalMetadataHTTPFixture([.ack(page), .ack(#"{"items":[],"nextOffset":40}"#)])
+        defer { fixture.close() }
+        let frames = try await fixture.client.studyFrames(topic: "portrait", mode: "review", offset: 4)
+        #expect(frames.items.first?.version == "rev" && frames.nextOffset == 40)
+        await #expect(throws: LibraryWriteError.self) {
+            try await fixture.client.studySubjects(filter: "bright", offset: 40)
+        }
+        let requests = await fixture.script.requests
+        try #require(requests.count == 2)
+        #expect(requests.allSatisfy { $0.method == "GET" && $0.authorization == "Bearer synthetic-local-read" })
+        let query = URLComponents(url: requests[0].url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        #expect(query.contains(.init(name: "topic", value: "portrait")))
+        #expect(query.contains(.init(name: "mode", value: "review")))
+        #expect(requests[1].url.query?.contains("filter=bright") == true)
+    }
+
+    @Test func correctionPreservesVersionAndDistinguishesResetFromClearingPoint() async throws {
+        let json = #"{"id":"\#(metadataHTTPAssetA)","version":"a","portraitLabel":"yes","manual":{"x":0.2,"y":0.4}}"#
+        let fixture = LocalMetadataHTTPFixture([.ack(json), .ack(json), .init(status: 409)])
+        defer { fixture.close() }
+        let frame = try await fixture.client.studioFrame(id: metadataHTTPAssetA)
+        _ = try await fixture.client.correctFrame(frame, topic: "portrait", correction: .manual(.init(x: 0.2, y: 0.4)))
+        await #expect(throws: LibraryWriteError.self) {
+            try await fixture.client.correctFrame(frame, topic: "portrait", correction: .manual(nil))
+        }
+        let requests = await fixture.script.requests
+        try #require(requests.count == 3)
+        #expect(requests[1].method == "PUT" && requests[1].authorization == "Bearer synthetic-local-read")
+        let value = try JSONSerialization.jsonObject(with: #require(requests[2].body)) as? [String: Any]
+        #expect(value?["version"] as? String == "a" && value?["manual"] is NSNull && value?["label"] == nil)
+        let reset = try StudyCorrection.label("reset").body(version: "a", topic: "portrait")
+        let fields = try JSONSerialization.jsonObject(with: reset) as? [String: Any]
+        #expect(fields?["manual"] == nil && fields?["label"] as? String == "reset")
+    }
+
+    @Test func subjectChoiceBoundsAndVersion() async throws {
+        let p = StudyPoint(x: 0.45, y: 0.86)
+        #expect(!StudySubject.Choice(role: "single", points: []).valid)
+        #expect(!StudySubject.Choice(role: "overall", points: [p]).valid)
+        #expect(!StudySubject.Choice(role: "group", points: Array(repeating: p, count: 9)).valid)
+        #expect(StudySubject.Choice(role: "group", points: [p, .init(x: 0.8, y: 0.3)]).valid)
+        #expect(!StudyPoint(x: 1.001, y: 0.5).valid)
+        let json = #"{"id":"\#(metadataHTTPAssetA)","version":"b","review":{"role":"single","light":"dark","bands":[30,30,40]},"choice":null}"#
+        let fixture = LocalMetadataHTTPFixture([.ack(json), .ack(json)])
+        defer { fixture.close() }
+        await #expect(throws: LibraryWriteError.self) {
+            try await fixture.client.studySubject(id: metadataHTTPAssetA, version: "a")
+        }
+        _ = try await fixture.client.studySubject(id: metadataHTTPAssetA, version: "b", correction: .subject(nil))
+        let requests = await fixture.script.requests
+        let fields = try JSONSerialization.jsonObject(with: #require(requests.last?.body)) as? [String: Any]
+        #expect(fields?["choice"] is NSNull && fields?["version"] as? String == "b")
+    }
+
+    @Test func adviceGenerationUsesExplicitRequestAndChecksAsset() async throws {
+        let version = #"{"id":"\#(metadataHTTPAssetB)","assetId":"\#(metadataHTTPAssetA)","kind":"codex","state":"pending","analyzing":true,"note":"","filename":"","createdAt":"now"}"#
+        let fixture = LocalMetadataHTTPFixture([.init(status: 201, chunks: [Data(version.utf8)]), .ack(version)])
+        defer { fixture.close() }
+        let result = try await fixture.client.generateAdvice(asset: metadataHTTPAssetA, direction: "  test  ", retry: nil)
+        #expect(result.pending)
+        let idle = version.replacingOccurrences(of: "true", with: "false")
+        let waiting = try JSONDecoder().decode(AdviceVersion.self, from: Data(idle.utf8))
+        #expect(!waiting.pending)
+        await #expect(throws: LibraryWriteError.self) {
+            try await fixture.client.adviceDetail(asset: metadataHTTPAssetB, version: metadataHTTPAssetB)
+        }
+        let requests = await fixture.script.requests
+        try #require(requests.count == 2)
+        #expect(requests[0].method == "POST" && requests[0].url.path.hasSuffix("/generate"))
+        let body = try JSONDecoder().decode([String: String].self, from: #require(requests[0].body))
+        #expect(body == ["direction": "test"])
+    }
+
     @Test func sidebarFollowsServerPreferencesAndReadsOldCache() throws {
         let data = Data(#"{"foldersEnabled":true,"sharedLinksEnabled":true,"memoriesEnabled":true,"peopleEnabled":true}"#.utf8)
         var preferences = try JSONDecoder().decode(LibraryFeaturePreferences.self, from: data)

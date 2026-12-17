@@ -1,6 +1,6 @@
 import SwiftUI
 
-private func studio(_ chinese: String, _ english: String) -> String {
+func studio(_ chinese: String, _ english: String) -> String {
     L10n.language.resolvedCode() == "zh-Hans" ? chinese : english
 }
 
@@ -42,7 +42,19 @@ struct StudioView: View {
     }
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
+            HStack {
+                NavigationLink {
+                    PhotographyTopics(source: source, media: media)
+                } label: {
+                    Label(studio("摄影专题", "Photography"), systemImage: "viewfinder")
+                }.accessibilityIdentifier("studio-topics")
+                NavigationLink {
+                    AdviceView(media: media, asset: nil)
+                } label: {
+                    Label(studio("编辑建议", "Edit advice"), systemImage: "wand.and.stars")
+                }.accessibilityIdentifier("studio-advice")
+            }.buttonStyle(.bordered).padding(.bottom, 8)
             if failed {
                 Button(L10n.string("Retry")) { reload += 1 }
             } else if albums != nil, let archive {
@@ -311,6 +323,7 @@ private struct StudioSession: View {
     @State private var selected: String?
     @State private var zoom = false
     @State private var inspect = false
+    @State private var advice = false
     @State private var detail: AssetDetail?
     @State private var frame: StudioFrame?
     @State private var readFailed = false
@@ -374,14 +387,27 @@ private struct StudioSession: View {
             if let selected {
                 if !settings.isEmpty { Text(settings).font(.caption.monospacedDigit()) }
                 if readFailed { Button(L10n.string("Retry")) { retry += 1 } }
-                Button {
-                    inspect = true
-                } label: {
-                    Label(studio("构图分析", "Composition"), systemImage: "grid")
-                }.accessibilityIdentifier("studio-inspect")
-                    .fullScreenCover(isPresented: $inspect) {
-                        StudioComposition(frame: frame, detail: detail, image: preview(selected))
-                    }
+                HStack(spacing: 24) {
+                    Button {
+                        advice = true
+                    } label: {
+                        Label(studio("编辑建议", "Edit advice"), systemImage: "wand.and.stars")
+                    }.accessibilityIdentifier("photo-advice")
+                        .sheet(isPresented: $advice) {
+                            NavigationStack {
+                                AdviceView(media: media, asset: selected)
+                                    .toolbar { Button("Done") { advice = false } }
+                            }
+                        }
+                    Button {
+                        inspect = true
+                    } label: {
+                        Label(studio("构图分析", "Composition"), systemImage: "grid")
+                    }.accessibilityIdentifier("studio-inspect")
+                        .fullScreenCover(isPresented: $inspect) {
+                            StudioComposition(frame: frame, detail: detail, image: preview(selected))
+                        }
+                }
             }
             if failed { Text(studio("未保存，请重试", "Could not save. Retry.")).foregroundStyle(.orange) }
             if !closed {
