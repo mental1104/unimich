@@ -193,3 +193,34 @@ struct Filmstrip: View {
     for item in additions { toggle(item) }
   }
 }
+
+struct AlbumDirectory: Decodable {
+  let Sections: [AlbumSection]
+  let Unavailable: Bool
+}
+
+struct AlbumSection: Decodable, Identifiable {
+  let ID, Name: String
+  let Albums: [Album]
+  var id: String { self.ID }
+
+  func matching(_ query: String) -> AlbumSection? {
+    let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    if term.isEmpty || Name.localizedCaseInsensitiveContains(term) { return self }
+    let matches = Albums.filter {
+      $0.AlbumName.localizedCaseInsensitiveContains(term)
+        || $0.CustomGroupName.localizedCaseInsensitiveContains(term)
+    }
+    return matches.isEmpty ? nil : AlbumSection(ID: self.ID, Name: Name, Albums: matches)
+  }
+
+  var grouped: [(key: String, albums: [Album])] {
+    let buckets = Dictionary(grouping: Albums, by: \.CustomGroupName)
+    var seen = Set<String>()
+    return Albums.compactMap { album in
+      let key = album.CustomGroupName
+      guard seen.insert(key).inserted, let items = buckets[key] else { return nil }
+      return (key, items)
+    }
+  }
+}

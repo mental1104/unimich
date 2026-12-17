@@ -28,8 +28,8 @@ type Results struct {
 }
 
 type Album struct {
-	ID, AlbumName string
-	AssetCount    int
+	ID, AlbumName, CustomGroupName string
+	AssetCount                     int
 }
 
 func (s Client) Albums(ctx context.Context) ([]Album, error) {

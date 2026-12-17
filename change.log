@@ -1,3 +1,6 @@
+2026-12-17 | Mac 素材中心按个人分区浏览相簿
+- 基于 dev 70dd42211，沿用官方 v3.4.2，未同步上游。保留 Fork editor-bridge，selection/directory.go 和 picker.go 在本机只读组合 albums 与 fork/album-categories，macos/Browse、Picker 先显示有内容的分区，大分区按已有分组展开，跨区检索并保留手选。网页本地排序不跨端同步。无 NAS 服务端 API、数据库或官方客户端改动。
+- Mac mini 复用内置盘构建目录约 25 MiB，检查临时程序已清理。仅构建本次 editor-bridge，首次 Swift 检查发现 ID 歧义与测试换行，修正后 ./unimich editor-bridge check、install 通过。Go 与 Swift 覆盖默认分区、共享归属映射、降级、别名和搜索，Node 回归通过。签名与安装文件比对通过。实机验证分区、分组、打开相簿、搜索、收起时清除整簿入口和保留已选。未实测旧服务降级、Windows 或实际导入。异常时退出素材中心，从 70dd42211 重建恢复配套程序并保留助手和批次。
 2026-12-17 | 移动 HLS 分片预转码和切档保护
 - 基于 dev 245da4789，核对 Immich v3.4.2 hls.service.ts，未同步上游。Go hls_mobile.go 在原 18 档之后增加 720p 1.65 Mbps 和 1080p 2.8 Mbps HEVC，沿用原 1.35 倍带宽声明。hls.go 仅在 mobile-hd 且允许 HEVC 时发布这两档。两档之间的并发请求保留原超时与取消，释放会话照常清理。worker_hls_encode.go 为新档位配置最大码率与缓冲，每批最多 8 片，逐片发布。其他请求仍用原索引与 4 片批次，未改变 Web、官方 SDK、鉴权、数据库、原片或全景逻辑。
 - hls_mobile_test.go 验证原清单、档位、切档、片尾及预览。应用层 HLS -race 三轮、已部署源码隔离测试和 linux/amd64 vet 通过。Mac mini 内置盘复用缓存，分别复现 API mobilehd-1217-r1、Worker hlsfast-1217-r2 运行二进制摘要，隔离叠加本次相关改动。NAS 先 Worker 后 API 更新至 steady-1217-r1，核对镜像、运行二进制、健康、未登录能力 401 和 Web 入口摘要。回收镜像和归档，已删除导出文件占用复核为 0。

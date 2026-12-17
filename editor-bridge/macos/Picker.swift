@@ -10,7 +10,7 @@ struct Asset: Decodable, Identifiable {
   var id: String { self.ID }
 }
 struct Album: Decodable, Identifiable {
-  let ID, AlbumName: String
+  let ID, AlbumName, CustomGroupName: String
   let AssetCount: Int
   var id: String { self.ID }
 }
@@ -29,7 +29,9 @@ struct Filter: Encodable {
   @Published var target = ""
   @Published var albumMode = false
   @Published var connection = ""
-  @Published var albums: [Album] = []
+  @Published var directory = AlbumDirectory(Sections: [], Unavailable: false)
+  var albums: [Album] { directory.Sections.flatMap(\.Albums) }
+  @Published var loadingAlbums = false
   @Published var albumError = false
   @Published var filter = Filter()
   @Published var results: [Asset] = []
@@ -130,9 +132,16 @@ struct Filter: Encodable {
   }
 
   func loadAlbums() async {
-    albumError = false
+    guard !loadingAlbums else { return }
+    loadingAlbums = true
+    defer { loadingAlbums = false }
     do {
-      albums = try JSONDecoder().decode([Album]?.self, from: await request("albums")) ?? []
+      directory = try JSONDecoder().decode(AlbumDirectory.self, from: await request("album-directory"))
+      albumError = false
+      if !filter.Album.isEmpty && !albums.contains(where: { $0.id == filter.Album }) && !sending {
+        filter.Album = ""
+        search()
+      }
     } catch { albumError = true }
   }
 
@@ -471,17 +480,23 @@ struct Tile: View {
 struct PickerWindow: View {
   @ObservedObject var library: Library
   @State private var albumQuery = ""
+  @State private var expanded: String?
+  @State private var expandedGroup: String?
   @State private var size = 192.0
   @State private var settings = false
-  var filteredAlbums: [Album] {
-    library.albums.filter { albumQuery.isEmpty || $0.AlbumName.localizedCaseInsensitiveContains(albumQuery) }
+  var finding: Bool { !albumQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+  var sections: [AlbumSection] { library.directory.Sections.compactMap { $0.matching(albumQuery) } }
+  var currentAlbum: Album? {
+    sections.lazy.compactMap { $0.Albums.first { $0.id == library.filter.Album } }.first
   }
-  var currentAlbum: Album? { filteredAlbums.first { $0.id == library.filter.Album } }
   @FocusState private var searching: Bool
   var title: String {
     if library.review { return "已选素材" }
     if library.showingSources { return "关联选片" }
-    if library.albumMode && library.filter.Album.isEmpty { return "相簿" }
+    if library.albumMode && library.filter.Album.isEmpty {
+      if finding { return "相簿搜索" }
+      return sections.first { $0.id == expanded }?.Name ?? "相簿"
+    }
     if library.showingSearch { return "搜索结果" }
     if library.filter.Favorite { return "我的收藏" }
     return library.albums.first(where: { $0.id == library.filter.Album })?.AlbumName ?? "照片时间线"
@@ -491,6 +506,10 @@ struct PickerWindow: View {
       library.filter.Album == id && library.filter.Favorite == favorite && !library.review
     return Button {
       library.filter.Query = ""
+      if !id.isEmpty {
+        expanded = sections.first { $0.Albums.contains(where: { $0.id == id }) }?.id
+        expandedGroup = library.albums.first { $0.id == id }?.CustomGroupName
+      }
       library.filter.Album = id
       library.filter.Favorite = favorite
       library.search()
@@ -501,7 +520,78 @@ struct PickerWindow: View {
           active ? Color.mint.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 8))
     }.buttonStyle(.plain).help(name)
   }
+  func clearAlbum() {
+    guard !library.filter.Album.isEmpty else { return }
+    library.filter.Album = ""
+    library.filter.Query = ""
+    library.search()
+  }
+
+  func albumFolder(
+    _ name: String, count: Int, open: Bool, nested: Bool = false, action: @escaping () -> Void
+  ) -> some View {
+    Button(action: action) {
+      HStack(spacing: 7) {
+        Image(systemName: open ? "chevron.down" : "chevron.right").font(.caption.bold()).frame(
+          width: 11)
+        Text(name).fontWeight(nested ? .regular : .medium).lineLimit(1)
+        Spacer(minLength: 2)
+        Text(String(count)).monospacedDigit().font(.caption).foregroundStyle(.secondary)
+      }.padding(nested ? 7 : 9).contentShape(Rectangle())
+        .background(
+          open ? Color.white.opacity(0.07) : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+    }.buttonStyle(.plain).padding(.leading, nested ? 14 : 0)
+      .accessibilityLabel(name + " · \(count) 本相簿")
+      .accessibilityValue(open ? "已展开" : "已收起").help(name)
+  }
+
+  var albumList: some View {
+    ScrollView {
+      LazyVStack(alignment: .leading, spacing: 3) {
+        ForEach(sections) { section in
+          let open = finding || expanded == section.id
+          if finding {
+            Text(section.Name + " · \(section.Albums.count)").font(.headline).padding(7)
+          } else {
+            albumFolder(section.Name, count: section.Albums.count, open: open) {
+              expanded = open ? nil : section.id
+              expandedGroup = nil
+              clearAlbum()
+            }
+          }
+          if open {
+            let groups = section.grouped
+            let nested = !finding && section.Albums.count > 12 && groups.count > 1
+            ForEach(groups, id: \.key) { group in
+              if nested {
+                let active = expandedGroup == group.key
+                albumFolder(
+                  group.key.isEmpty ? "未分组" : group.key, count: group.albums.count, open: active,
+                  nested: true
+                ) {
+                  expandedGroup = active ? nil : group.key
+                  clearAlbum()
+                }
+              } else if !group.key.isEmpty && group.key != section.Name {
+                Text(group.key).font(.caption.bold()).foregroundStyle(.secondary)
+                  .padding(.leading, 19).padding(.top, 6)
+              }
+              if !nested || expandedGroup == group.key {
+                ForEach(group.albums) { album in
+                  source(album.AlbumName, icon: "rectangle.stack", id: album.id)
+                    .padding(.leading, nested ? 20 : 10)
+                    .help(album.AlbumName + " · \(album.AssetCount) 项")
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
   var sidebar: some View {
+
     VStack(alignment: .leading, spacing: 5) {
       Label("Unimich", systemImage: "square.stack.3d.up.fill").font(.title2.bold()).foregroundStyle(
         .mint
@@ -512,19 +602,17 @@ struct PickerWindow: View {
       }.labelsHidden().pickerStyle(.segmented)
         .onChange(of: library.albumMode) { _, albums in
           albumQuery = ""
+          expanded = nil
+          expandedGroup = nil
           library.filter = Filter()
           library.search()
           if albums { Task { await library.loadAlbums() } }
         }
       if library.albumMode {
         HStack {
-          TextField("筛选相簿", text: $albumQuery).textFieldStyle(.roundedBorder)
+          TextField("搜分区、分组或相簿", text: $albumQuery).textFieldStyle(.roundedBorder)
             .onChange(of:albumQuery) { _,_ in
-              if !library.filter.Album.isEmpty && currentAlbum == nil {
-                library.filter.Album = ""
-                library.filter.Query = ""
-                library.search()
-              }
+              if currentAlbum == nil { clearAlbum() }
             }
           if !albumQuery.isEmpty {
             Button { albumQuery = "" } label: { Image(systemName:"xmark.circle.fill") }.buttonStyle(.plain)
@@ -534,14 +622,10 @@ struct PickerWindow: View {
           }.help("刷新相簿")
         }.padding(.vertical, 6)
         if library.albumError { Text("无法读取相簿，请检查 album.read 权限后刷新").foregroundStyle(.orange) }
-        ScrollView {
-          LazyVStack(spacing: 2) {
-            ForEach(filteredAlbums) { album in
-              source(album.AlbumName, icon: "rectangle.stack", id: album.id)
-                .help(album.AlbumName + " · " + String(album.AssetCount) + " 项")
-            }
-          }
+        if library.directory.Unavailable {
+          Text("分区暂不可用，已归入默认分区。").font(.caption).foregroundStyle(.orange)
         }
+        albumList
       } else {
         source("全部素材", icon: "photo.on.rectangle")
         source("我的收藏", icon: "heart", favorite: true)
@@ -714,8 +798,19 @@ struct PickerWindow: View {
         toolbar.disabled(library.sending)
         heading.disabled(library.sending)
         if library.albumMode && currentAlbum == nil && !library.review && !library.showingSources {
-          ContentUnavailableView(filteredAlbums.isEmpty ? "没有匹配的相簿" : "选择一个相簿",systemImage:"rectangle.stack",
-            description:Text("从左侧点选相簿，再浏览和导入素材。"))
+          Group {
+          if library.loadingAlbums && sections.isEmpty {
+            ProgressView("正在读取分区…").frame(maxWidth:.infinity,maxHeight:.infinity)
+          } else if sections.isEmpty {
+            ContentUnavailableView(library.albumError ? "暂时无法读取相簿" : finding ? "没有匹配的相簿" : "暂无相簿",systemImage:"rectangle.stack")
+          } else if !finding && expanded == nil {
+            ContentUnavailableView("选择分区",systemImage:"folder",
+              description:Text("展开左侧分区，或直接搜索相簿。"))
+          } else {
+            ContentUnavailableView("选择一个相簿",systemImage:"rectangle.stack",
+              description:Text("从左侧点选相簿，再浏览和导入素材。"))
+          }
+          }.frame(maxWidth:.infinity,maxHeight:.infinity)
         } else {
           grid
         }

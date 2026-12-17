@@ -83,6 +83,16 @@ import Foundation
     func sample(_ name:String,_ date:String)->Asset {
       Asset(ID:name,OriginalFileName:name,Type:"IMAGE",FileCreatedAt:date,Width:100,Height:50,IsFavorite:false,Supported:true)
     }
+    let section = AlbumSection(ID: "travel", Name: "旅行", Albums: [
+      Album(ID: "one", AlbumName: "大理", CustomGroupName: "云南", AssetCount: 2),
+      Album(ID: "two", AlbumName: "成都", CustomGroupName: "四川", AssetCount: 6),
+      Album(ID: "three", AlbumName: "昆明", CustomGroupName: "云南", AssetCount: 3)
+    ])
+    precondition(section.matching("  大理 ")?.Albums.map(\.id) == ["one"])
+    precondition(section.matching("云南")?.Albums.map(\.id) == ["one","three"])
+    precondition(section.matching("旅行")?.Albums.count == 3)
+    precondition(section.matching("其他") == nil && section.matching(" ")?.Albums.count == 3)
+    precondition(section.grouped.map(\.key) == ["云南","四川"])
     let raw = sample("DSC001.NEF","2026-01-01T12:34:56Z")
     let jpeg = sample("dsc001.jpg","2026-01-01T12:34:56.000Z")
     let nextDay = sample("DSC001.JPG","2026-01-02T12:34:56Z")

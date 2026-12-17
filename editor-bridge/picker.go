@@ -59,6 +59,15 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 		}
 		fmt.Fprint(w, "ok")
 	})
+	mux.HandleFunc("GET /album-directory", func(w http.ResponseWriter, r *http.Request) {
+		directory, err := client.Directory(r.Context())
+		if err != nil {
+			http.Error(w, "相簿不可用，请检查 album.read 权限", 502)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(directory)
+	})
 	mux.HandleFunc("GET /albums", func(w http.ResponseWriter, r *http.Request) {
 		albums, err := client.Albums(r.Context())
 		if err != nil {
