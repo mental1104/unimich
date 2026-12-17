@@ -257,6 +257,27 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 		}
 		fmt.Fprint(w, dir)
 	}
+	mux.HandleFunc("GET /version/{source}/{version}", func(w http.ResponseWriter, r *http.Request) {
+		committed, err := client.VersionCommitted(r.Context(), r.PathValue("source"), r.PathValue("version"))
+		if err != nil {
+			http.Error(w, "无法核对原图版本", 502)
+			return
+		}
+		fmt.Fprint(w, committed)
+	})
+	mux.HandleFunc("POST /draft/{source}/{filename}", func(w http.ResponseWriter, r *http.Request) {
+		if !active.TryLock() {
+			http.Error(w, "正在处理上一批素材", 409)
+			return
+		}
+		defer active.Unlock()
+		id, err := client.DraftVersion(r.Context(), r.PathValue("source"), r.PathValue("filename"), r.Body)
+		if err != nil {
+			http.Error(w, "未确认版本草稿，请检查原片归属和工作台。", 502)
+			return
+		}
+		fmt.Fprint(w, id)
+	})
 	mux.HandleFunc("POST /prepare", stage)
 	mux.HandleFunc("POST /send", stage)
 	mux.HandleFunc("POST /send-album", stage)

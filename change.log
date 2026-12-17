@@ -1,3 +1,8 @@
+2026-12-17 | Mac Affinity 导出自动回传原图版本
+- 来源 dev 4d1ce0b21，沿用官方 v3.4.2，未同步上游。Fork editor-bridge/macos 的 Picker、Publish、Returns 使用原生打开和前台反馈、按站点登记工作副本并检测稳定成图。picker.go 和 selection/version.go 复用已有照片工作台创建、查询和提交接口，按来源校验回执，保留普通成片上传与 Resolve 交接。服务端、数据库结构、SDK 及其他客户端未改。
+- Mac mini macOS 27.2.1，Affinity 3.3.3。内置盘复用缓存，保留上一版约 13 MiB。editor-bridge check 和 install 通过，Go 测试覆盖草稿校验与提交回执，Swift 检查覆盖文件稳定、目录约束、重启和重复处理。兼容旧钥匙串的非交互调用有弃用告警。
+- 已有工作目录单项登记后自动上传透明 PNG 草稿。上传钥匙串授权未通过，改用已登录 Safari 确认同一草稿，核实照片版本两项，Picker 重试识别已提交且未重复创建。全自动提交、全新账号、修改后前台激活和批量导出未实测。可关闭自动叠放并恢复 .previous-bridge 程序，保留批次和已创建版本。
+
 2026-12-17 | Mac 素材中心原位签名升级与 Resolve 整簿交接
 - 来源 dev 04c581a57，沿用官方 v3.4.2，未同步上游。保留 Fork editor-bridge UUID 只读共享、手选与现有钥匙串助手。unimich editor-bridge install 固定签名、保留入口和配置，预置菜单，支持首次配置和 NAS 重连。macos/Picker.swift 分时间线与相簿，picker.go 和 selection/browse.go 用已有相簿和分页搜索接口核对成员后按全部、照片或视频生成独立批次。未改服务端、数据库、公共 API 或其他客户端。
 - Mac mini macOS 27.2.1 复用内置盘缓存，Go vet/test、Swift 状态和类型检查、签名验证通过，覆盖 505 项跨页、类型、重复、截断、变更和不支持格式。两轮原位编译安装，程序摘要变化、签名要求相同、原助手和配置摘要不变，未重授权。Resolve 21 演示工程首轮单图、升级后 18 张照片和 3 段视频各整簿一次，媒体池末项与清单一致，混合批次 21 个 NAS 链接占用 4 KiB。

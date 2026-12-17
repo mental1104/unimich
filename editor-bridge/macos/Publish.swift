@@ -1,3 +1,4 @@
+import LocalAuthentication
 import AVFoundation
 import CryptoKit
 import ImageIO
@@ -94,10 +95,22 @@ enum UploadKey {
       kSecAttrSynchronizable as String: false,
     ]
   }
-  static func read(_ origin: String) throws -> String? {
+  static func read(_ origin: String, interactive: Bool = true) throws -> String? {
     var q = query(origin)
+    if !interactive {
+      let context = LAContext()
+      context.interactionNotAllowed = true
+      q[kSecUseAuthenticationContext as String] = context
+    }
     q[kSecReturnData as String] = true
     var value: CFTypeRef?
+    // 旧版登录钥匙串可能忽略 LAContext，后台任务禁止弹出交互验证。
+    var previous: DarwinBoolean = true
+    if !interactive {
+      guard SecKeychainGetUserInteractionAllowed(&previous) == errSecSuccess,
+        SecKeychainSetUserInteractionAllowed(false) == errSecSuccess else { throw PublishError.credential }
+    }
+    defer { if !interactive { SecKeychainSetUserInteractionAllowed(previous.boolValue) } }
     let code = SecItemCopyMatching(q as CFDictionary, &value)
     if code == errSecItemNotFound { return nil }
     guard code == errSecSuccess, let data = value as? Data,
@@ -194,17 +207,27 @@ enum Publisher {
     try writer.close()
     // 通过匿名管道传入密钥。系统 curl 忽略用户配置，不跟随重定向，仅向绑定的 HTTPS 站点发送。
     let sha = digest.finalize().map { String(format: "%02x", $0) }.joined()
+    let (status, body) = try post(base.appendingPathComponent("api/assets"), key: key, arguments: [
+      "--upload-file", temp.path, "--header", "Content-Type: multipart/form-data; boundary=" + boundary,
+      "--header", "X-Unimich-SHA256: " + sha,
+    ])
+    guard status == 201 || status == 200,
+      let result = try? JSONDecoder().decode(PublishedAsset.self, from: body),
+      UUID(uuidString: result.id) != nil
+    else { throw PublishError.failed }
+    return result
+  }
+
+  static func post(_ url: URL, key: String, arguments: [String]) throws -> (Int?, Data) {
+    guard url.scheme == "https", url.user == nil, url.password == nil else { throw PublishError.invalid }
     let task = Process()
     let input = Pipe()
     let response = Pipe()
     task.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
     task.arguments = [
       "-q", "--silent", "--proto", "=https", "--connect-timeout", "15", "--max-time", "7200",
-      "--request", "POST", "--upload-file", temp.path, "--header", "@-",
-      "--header", "Content-Type: multipart/form-data; boundary=" + boundary,
-      "--header", "X-Unimich-SHA256: " + sha,
-      "--write-out", "%{http_code}", base.appendingPathComponent("api/assets").absoluteString,
-    ]
+      "--request", "POST", "--header", "@-", "--write-out", "%{http_code}",
+    ] + arguments + [url.absoluteString]
     task.environment = [:]
     task.standardInput = input
     task.standardOutput = response
@@ -219,11 +242,51 @@ enum Publisher {
     if status == 413 { throw PublishError.tooLarge }
     if status == 503 { throw PublishError.paused }
     if status == 401 || status == 403 { throw PublishError.denied }
-    guard status == 201 || status == 200,
-      let result = try? JSONDecoder().decode(PublishedAsset.self, from: body),
-      UUID(uuidString: result.id) != nil
-    else { throw PublishError.failed }
-    return result
+    return (status, body)
+  }
+
+  static func commit(_ origin: String, source: String, version: String, key: String) async throws {
+    struct Receipt: Decodable { let id, assetId: String; let committedAt: String? }
+    guard UUID(uuidString: source) != nil, UUID(uuidString: version) != nil,
+      let base = URL(string: origin), base.host != nil, base.path.isEmpty, base.query == nil, base.fragment == nil
+    else { throw PublishError.invalid }
+    let url = base.appendingPathComponent("api/fork/photo-edit-advice/assets/\(source)/versions/\(version)/commit")
+    let (status, body) = try post(url, key: key, arguments: ["--data", ""])
+    guard status == 201, let row = try? JSONDecoder().decode(Receipt.self, from: body),
+      row.id == version, row.assetId == source, row.committedAt != nil else { throw PublishError.failed }
+  }
+
+  @MainActor static func stack(_ choice: Output, library: Library, key: String? = nil) async throws {
+    guard !choice.video, choice.sources.count == 1, let source = choice.sources.first,
+      let size = try choice.file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+      size > 0, size <= 32 << 20 else { throw PublishError.tooLarge }
+    let data = try Data(contentsOf: choice.file)
+    guard data.count == size, let image = CGImageSourceCreateWithData(data as CFData, nil),
+      CGImageSourceGetCount(image) == 1, CGImageSourceGetStatus(image) == .statusComplete
+    else { throw PublishError.invalid }
+    // 断网重试同一份导出时只重试提交，避免多次创建版本。
+    let digest = SHA256.hash(data: Data((library.origin + "/" + source).utf8) + data)
+    let cache = "editVersion." + digest.map { String(format: "%02x", $0) }.joined()
+    let version: String
+    if let saved = UserDefaults.standard.string(forKey: cache) {
+      version = saved
+      guard UUID(uuidString: saved) != nil else { throw PublishError.invalid }
+      let status = try await library.request("version/" + source + "/" + saved)
+      if String(decoding: status, as: UTF8.self) == "true" { return }
+    } else {
+      let path = "draft/" + source + "/" + choice.file.lastPathComponent
+      version = String(decoding: try await library.request(path, data), as: UTF8.self)
+      guard UUID(uuidString: version) != nil else { throw PublishError.failed }
+      UserDefaults.standard.set(version, forKey: cache)
+    }
+    let site = library.origin
+    let credential: String?
+    if let key { credential = key }
+    else {
+      credential = try await Task.detached { try UploadKey.read(site, interactive: false) }.value
+    }
+    guard let credential, credential.range(of: "^[A-Za-z0-9_+=/-]{32,128}$", options: .regularExpression) != nil else { throw PublishError.credential }
+    try await commit(site, source: source, version: version, key: credential)
   }
 }
 
@@ -242,7 +305,7 @@ struct PublishPane: View {
     message = choice == nil ? "请先在图库选择对应原片，再选择完成的图片或视频。" : ""
     uploaded = nil
   }
-  func submit() {
+  func submit(stack: Bool = false) {
     guard let choice, !busy else { return }
     library.sending = true
     busy = true
@@ -256,13 +319,25 @@ struct PublishPane: View {
         let secret =
           needsKey
           ? key.trimmingCharacters(in: .whitespacesAndNewlines)
-          : (try UploadKey.read(library.origin) ?? "")
+          : (try await Task.detached { [site = library.origin] in try UploadKey.read(site) }.value ?? "")
         guard secret.range(of: "^[A-Za-z0-9_+=/-]{32,128}$", options: .regularExpression) != nil
         else { throw PublishError.credential }
         if needsKey {
           try UploadKey.store(secret, origin: library.origin)
           needsKey = false
           key = ""
+        }
+        if stack {
+          try await Publisher.stack(choice, library: library, key: secret)
+          uploaded = choice.file
+          library.searchAfterPublish = true
+          library.returns.finished[choice.file.path] = ReturnQueue.Stamp(choice.file)
+          library.saveQueue()
+          library.failedReturns.removeValue(forKey: choice.file.path)
+          library.versionSource = choice.sources.first
+          library.versionStatus = "已叠放 · " + choice.file.lastPathComponent
+          message = "已叠放到原图，原片保留"
+          return
         }
         let result = try await Publisher.upload(choice, origin: library.origin, key: secret)
         uploaded = choice.file
@@ -271,7 +346,7 @@ struct PublishPane: View {
 
       } catch {
         if error as? PublishError == .denied { needsKey = true }
-        message = (error as? PublishError)?.rawValue ?? PublishError.failed.rawValue
+        message = (error as? PublishError)?.rawValue ?? error.localizedDescription
       }
     }
   }
@@ -318,6 +393,11 @@ struct PublishPane: View {
       HStack {
         Text(message)
         Spacer()
+        if let choice, !choice.video {
+          Button("作为新版本叠放") { submit(stack: true) }
+            .disabled(busy || uploaded != nil || (needsKey && key.isEmpty))
+            .help("保留原图，将导出图加入原图版本组，最大 32 MiB")
+        }
         Button("上传到 Unimich") { submit() }.buttonStyle(.borderedProminent).controlSize(.large)
           .disabled(choice == nil || busy || uploaded != nil || (needsKey && key.isEmpty))
       }
@@ -329,7 +409,8 @@ struct PublishPane: View {
     }
     .task {
       if let root = library.archive { recent = await Task.detached { Output.recent(root) }.value }
-      needsKey = (try? UploadKey.read(library.origin)) == nil
+      let site = library.origin
+      needsKey = await Task.detached { (try? UploadKey.read(site, interactive: false)) == nil }.value
     }
   }
 }

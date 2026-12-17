@@ -45,6 +45,7 @@ struct Filter: Encodable {
   func choose(_ value: String) {
     guard !sending, value != target, !target.isEmpty else { return }
     files = []
+    affinityFiles = []
     target = value
     if !affinity { Task { await checkConnection() } }
     search()
@@ -79,6 +80,10 @@ struct Filter: Encodable {
       request.setValue("http://127.0.0.1:" + String(base.port!), forHTTPHeaderField: "Origin")
     }
     request.setValue(target, forHTTPHeaderField: "X-Unimich-Target")
+    if path.hasPrefix("draft/") {
+      request.timeoutInterval = 200
+      request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+    }
     if path == "send-album" || path == "send" || path == "prepare" { request.timeoutInterval = 7200 }
     let (data, response) = try await session.data(for: request)
     guard (response as? HTTPURLResponse)?.statusCode == 200 else {
@@ -98,6 +103,7 @@ struct Filter: Encodable {
       guard ["resolve", "affinity"].contains(value) else { throw URLError(.badServerResponse) }
       files = []
       target = value
+      startReturns()
       search()
       Task { await checkConnection() }
       await loadAlbums()
@@ -186,6 +192,7 @@ struct Filter: Encodable {
     }
     NSApp?.keyWindow?.makeFirstResponder(nil)
     message = ""
+    affinityFiles = []
     if let index = selected.firstIndex(where: { $0.id == asset.id }) {
       selected.remove(at: index)
       if selected.isEmpty { review = false }
@@ -196,9 +203,44 @@ struct Filter: Encodable {
     }
   }
 
+  var returns = ReturnQueue()
+  var returnTask: Task<Void, Never>?
+  var failedReturns: [String: ReturnQueue.Stamp] = [:]
+  @Published var versionStatus = ""
+  @Published var versionSource: String?
+  @Published var authorizing = false
+  @Published var automaticVersions = !UserDefaults.standard.bool(forKey: "disableVersionReturn") {
+    didSet { UserDefaults.standard.set(!automaticVersions, forKey: "disableVersionReturn") }
+  }
+  @Published var affinityFiles: [URL] = []
+
+  func presentAffinity() async {
+    guard !affinityFiles.isEmpty,
+      let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.canva.affinity")
+    else { message = "找不到 Affinity，请检查安装。"; return }
+    let config = NSWorkspace.OpenConfiguration()
+    config.activates = true
+    do {
+      let editor = try await NSWorkspace.shared.open(affinityFiles, withApplicationAt: app, configuration: config)
+      if automaticVersions {
+        for working in affinityFiles { returns.register(working) }
+        saveQueue()
+      }
+      editor.unhide()
+      editor.activate(options: [.activateAllWindows])
+      for _ in 0..<20 {
+        if editor.isActive { break }
+        try await Task.sleep(for: .milliseconds(100))
+      }
+      guard editor.isActive else { message = "未能切到 Affinity，点显示文档重试"; return }
+      didSend()
+      NSApp.hide(nil)
+    } catch { message = "打开失败，点显示文档重试" }
+  }
+
   func didSend(triggered: Bool = false) {
     if affinity {
-      message = "已交给 Affinity"
+      message = "已请求打开 " + (affinityFiles.count == 1 ? affinityFiles[0].lastPathComponent : "\(affinityFiles.count) 张照片")
       selected = []
       review = false
     } else {
@@ -249,7 +291,13 @@ struct Filter: Encodable {
       defer { sending = false }
       do {
         let data = try await request(
-          prepare ? "prepare" : "send", JSONEncoder().encode(selected.map(\.id)))
+          (prepare || affinity) ? "prepare" : "send", JSONEncoder().encode(selected.map(\.id)))
+        if affinity && !prepare {
+          affinityFiles = try JSONDecoder().decode([String].self, from: data).map { URL(fileURLWithPath: $0) }
+          folder = affinityFiles.first?.deletingLastPathComponent()
+          await presentAffinity()
+          return
+        }
         if prepare {
           files = try JSONDecoder().decode([String].self, from: data).map {
             URL(fileURLWithPath: $0)
@@ -257,13 +305,9 @@ struct Filter: Encodable {
           return
         }
         folder = URL(fileURLWithPath: String(decoding: data, as: UTF8.self))
-        if affinity {
-          didSend()
-        } else {
-          let triggered = await ResolveMenu.invoke()
-          didSend(triggered: triggered)
-          ResolveNotice.shared.show(count: selected.count, triggered: triggered)
-        }
+        let triggered = await ResolveMenu.invoke()
+        didSend(triggered: triggered)
+        ResolveNotice.shared.show(count: selected.count, triggered: triggered)
       } catch { message = error.localizedDescription }
     }
   }
@@ -431,6 +475,26 @@ struct PickerWindow: View {
           Text("请打开 Resolve 工程并选择素材箱").font(.caption).foregroundStyle(.secondary)
         }
       }
+      if library.affinity {
+        Toggle("自动叠放新版本", isOn: $library.automaticVersions)
+          .help("保存工作副本或导出到同目录后，自动叠放至 Unimich 原图，单张最大 32 MiB")
+      }
+      if library.affinity && library.automaticVersions {
+        Button(library.authorizing ? "等待钥匙串授权…" : "授权自动叠放…") {
+          library.authorizeReturns()
+        }.disabled(library.authorizing)
+          .help("若出现系统提示，允许此应用读取 Unimich Desktop Publish 上传密钥")
+      }
+      if !library.versionStatus.isEmpty {
+        Text(library.versionStatus).font(.caption).lineLimit(4).help(library.versionStatus)
+        if let source = library.versionSource, UUID(uuidString: source) != nil,
+          let page = URL(string: library.origin + "/photo-edit-advice?assetId=" + source) {
+          Link("查看原图版本", destination: page)
+        }
+        if !library.failedReturns.isEmpty {
+          Button("重试叠放") { library.failedReturns.removeAll() }
+        }
+      }
       Button { library.publishing = true } label: {
         Label("成片入库", systemImage: "square.and.arrow.up").padding(9).foregroundStyle(.mint)
       }.buttonStyle(.plain).disabled(library.archive == nil)
@@ -539,9 +603,18 @@ struct PickerWindow: View {
             Text("含视频，请取消视频或切回 Resolve").foregroundStyle(.orange)
           } else if library.sending {
             ProgressView().controlSize(.small)
-            Text(library.affinity ? "正在下载并核对原片…" : "正在读取素材并核对 NAS 原片…")
+            Text(library.versionStatus.hasPrefix("正在叠放") ? library.versionStatus : (library.affinity ? "正在下载并核对原片…" : "正在读取素材并核对 NAS 原片…"))
           } else if !library.message.isEmpty {
-            Text(library.message).font(.callout).textSelection(.enabled)
+            Text(library.message).font(.callout).lineLimit(2).textSelection(.enabled)
+            if library.affinity && !library.affinityFiles.isEmpty && library.folder != nil {
+              Button("显示文档") {
+                library.sending = true
+                Task {
+                  await library.presentAffinity()
+                  library.sending = false
+                }
+              }
+            }
             if let folder = library.folder {
               Button {
                 NSWorkspace.shared.open(folder)

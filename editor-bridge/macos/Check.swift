@@ -2,7 +2,7 @@ import Foundation
 
 @main struct Check {
   @MainActor static func main() throws {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
     let batch = root.appendingPathComponent("2026-12-16/sample")
     let id = UUID().uuidString
@@ -24,6 +24,29 @@ import Foundation
     precondition(recent.count == 2)
     precondition(recent.first(where: { $0.video })?.sources == [id, other])
     precondition(recent.first(where: { !$0.video })?.sources == [id])
+    let media = batch.appendingPathComponent("Media/" + id)
+    try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+    try Data([1]).write(to: media.appendingPathComponent("a.jpg"))
+    let working = edits.appendingPathComponent("a.jpg")
+    try Data([1]).write(to: working)
+    var queue = ReturnQueue()
+    queue.register(working)
+    queue.register(working)
+    precondition(queue.files.count == 1)
+    let saved = try JSONEncoder().encode(queue)
+    queue = try JSONDecoder().decode(ReturnQueue.self, from: saved)
+    precondition(queue.ready(root: root).isEmpty)
+    let exported = edits.appendingPathComponent("still.jpg")
+    try Data([1, 2]).write(to: exported)
+    precondition(queue.ready(root: root).isEmpty)
+    let candidates = queue.ready(root: root)
+    precondition(candidates.count == 1 && candidates.first?.0.sources == [id])
+    queue.finished[exported.path] = candidates[0].1
+    precondition(queue.ready(root: root).isEmpty)
+    try Data([1, 2, 3]).write(to: working)
+    precondition(queue.ready(root: root).isEmpty)
+    precondition(queue.ready(root: root).first?.0.file.path == working.path)
+    precondition(queue.ready(root: batch).isEmpty)
     let state = Library(base: URL(string: "http://127.0.0.1:1/check/")!)
     func asset(_ i: Int, _ supported: Bool = true) -> Asset {
       Asset(
