@@ -27,7 +27,7 @@
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import { encodeRatings } from '#lib/utils/browse-ratings.ts';
   import { openFileUploadDialog } from '#lib/utils/file-uploader.ts';
-  import { AssetOrder, AssetTypeEnum, AssetVisibility } from '@immich/sdk';
+  import { AssetOrder, AssetOrderBy, AssetTypeEnum, AssetVisibility } from '@immich/sdk';
   import { ActionButton, CommandPaletteDefaultProvider, Icon } from '@immich/ui';
   import { mdiDotsVertical, mdiHeart, mdiHeartOutline, mdiImageMultipleOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
@@ -81,6 +81,7 @@
   // 在查询层限制媒体类型，使计数、分页、全选与查看器导航使用相同范围。
   let ratings = $derived(preferences.ratings());
   const options = $derived({
+    orderBy: sort === 'recent' ? AssetOrderBy.CreatedAt : undefined,
     order: sort === 'oldest' ? AssetOrder.Asc : undefined,
     ratings: encodeRatings(ratings),
     visibility: onlyFavorites ? undefined : AssetVisibility.Timeline,
@@ -184,7 +185,7 @@
         {#if !random && assetType === AssetTypeEnum.Image}{@render sceneStackButton()}{/if}
       </div>
       {#if main}
-        <PhotoOrder value={sort} onchange={changeSort} reshuffle={() => gallery?.refresh()} />
+        <PhotoOrder recentlyAdded value={sort} onchange={changeSort} reshuffle={() => gallery?.refresh()} />
       {/if}
     </div>
   {/snippet}

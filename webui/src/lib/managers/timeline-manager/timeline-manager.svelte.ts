@@ -389,7 +389,9 @@ export class TimelineManager extends VirtualScrollManager {
         this.#options.sceneStacks !== undefined && !!nativeOptions.withPartners,
       );
       if (signal.aborted) return;
-      this.exclusions = exclusions;
+      // 最近添加使用 Fork 月桶，按整组版本的最后添加时间定位封面。
+      const recent = nativeOptions.orderBy === AssetOrderBy.CreatedAt && nativeOptions.withStacked;
+      this.exclusions = exclusions ?? (recent ? { rules: [] } : undefined);
     }
     this.#mapOrder = undefined;
     if (nativeOptions.shuffleSeed !== undefined) {

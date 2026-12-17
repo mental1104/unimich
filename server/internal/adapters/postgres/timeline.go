@@ -31,6 +31,14 @@ func timelinePeopleOnly(q *domain.CollectionSearch) bool {
 	return true
 }
 
+// 仅 Fork POST 月桶按版本组排序。共享相册可能只授权一张图，不能从它推断其他成员的时间。
+func timelineAddedAt(q domain.TimelineQuery) string {
+	if q.OrderBy == "createdAt" && q.Stacked && q.Exclusions != nil && q.AlbumID == "" && q.PersonID == "" && q.TagID == "" && q.Box == nil && !q.Random && !q.Trashed && (q.Visibility == "" || q.Visibility == "timeline") {
+		return "asset.group_added_at"
+	}
+	return `asset."createdAt"`
+}
+
 // timelineSQL 构造 actor/q 的参数化固定谓词；detail 保留原桶内容的 EXIF、删除终态与堆叠差异。
 func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*searchSQL, string, string) {
 	b := &searchSQL{}
@@ -43,7 +51,8 @@ func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*sear
 	if q.SharedAlbums {
 		shared = `asset."ownerId"<>` + viewer + ` AND EXISTS(SELECT 1 FROM album_asset timeline_aa JOIN album timeline_album ON timeline_album.id=timeline_aa."albumId" AND timeline_album."deletedAt" IS NULL JOIN album_user timeline_user ON timeline_user."albumId"=timeline_album.id AND timeline_user."userId"=` + viewer + ` WHERE timeline_aa."assetId"=asset.id)`
 	}
-	from := ` FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id`
+	exifJoin := ` LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id`
+	from := ` FROM asset`
 	// 外部库资源可能尚无EXIF行；明细与月计数保留同一资产集合，缺失可选元数据返回null。
 	if q.Trashed {
 		b.conditions = append(b.conditions, `asset."deletedAt" IS NOT NULL`, `asset.status!='deleted'`)
@@ -63,6 +72,7 @@ func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*sear
 	unrated := len(q.Ratings) == 1 && q.Ratings[0] == 0
 	if homeCount && (len(q.Ratings) == 0 || unrated) && timelinePeopleOnly(q.Exclusions) {
 		from = ` FROM (SELECT id,"ownerId","stackId","localDateTime","createdAt" FROM asset WHERE ` + strings.Join(b.conditions, " AND ") + ` OFFSET 0) asset`
+		exifJoin = ""
 		b.conditions = nil
 		if unrated {
 			b.conditions = append(b.conditions, `NOT EXISTS(SELECT 1 FROM (SELECT "assetId" FROM asset_exif WHERE rating<>0 OFFSET 0) rated WHERE rated."assetId"=asset.id)`)
@@ -134,9 +144,17 @@ func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*sear
 	}
 	column := `asset."localDateTime"`
 	if q.OrderBy == "createdAt" {
-		column = `asset."createdAt"`
+		column = timelineAddedAt(q)
+		if column == "asset.group_added_at" {
+			// 嵌入 asset 层，复杂排除规则再次包装 asset.* 后仍保留同一排序键。
+			from = ` FROM (SELECT asset.*, greatest(asset."createdAt", versions.newest) AS group_added_at` + from + ` LEFT JOIN (
+    SELECT "stackId",max("createdAt") AS newest FROM asset
+    WHERE "ownerId"=` + b.bind(actor.User.ID) + `::uuid AND "stackId" IS NOT NULL AND "deletedAt" IS NULL AND visibility='timeline'
+    GROUP BY "stackId"
+   ) versions ON versions."stackId"=asset."stackId" AND asset."ownerId"=` + b.bind(actor.User.ID) + `::uuid) asset`
+		}
 	}
-	return b, from, `date_trunc('month',` + column + ` AT TIME ZONE 'UTC')::date`
+	return b, from + exifJoin, `date_trunc('month',` + column + ` AT TIME ZONE 'UTC')::date`
 }
 
 func timelineFilteredFrom(b *searchSQL, from, viewer string, exclusions *domain.CollectionSearch) (string, error) {
@@ -256,7 +274,7 @@ func timelineBucketSQL(actor domain.Actor, q domain.TimelineQuery, bucket string
 	} else {
 		target := b.bind(bucket) + "::text"
 		if q.OrderBy == "createdAt" {
-			b.conditions = append(b.conditions, `asset."createdAt">=(`+target+`::timestamp AT TIME ZONE 'UTC')`, `asset."createdAt"<((`+target+`::timestamp + interval '1 month') AT TIME ZONE 'UTC')`)
+			b.conditions = append(b.conditions, timelineAddedAt(q)+`>=(`+target+`::timestamp AT TIME ZONE 'UTC')`, timelineAddedAt(q)+`<((`+target+`::timestamp + interval '1 month') AT TIME ZONE 'UTC')`)
 		} else {
 			// 月桶标识是UTC墙上日期，不能让数据库会话时区把午夜移到前一天或后一天。
 			b.conditions = append(b.conditions, `asset."localDateTime">=(`+target+`::timestamp AT TIME ZONE 'UTC')`, `asset."localDateTime"<((`+target+`::timestamp + interval '1 month') AT TIME ZONE 'UTC')`)
@@ -264,7 +282,7 @@ func timelineBucketSQL(actor domain.Actor, q domain.TimelineQuery, bucket string
 	}
 	viewer := b.bind(actor.User.ID) + "::uuid"
 	// 与详情DTO的JS Date毫秒UTC口径一致；客户端以这些时间固定展示版本，微秒差异会拆开同一远端ID。
-	columns := []string{`asset.duration`, `asset.id`, `asset.visibility`, `(asset."isFavorite" AND asset."ownerId"=` + viewer + `) AS "isFavorite"`, `(asset.type='IMAGE') AS "isImage"`, `(asset."deletedAt" IS NOT NULL) AS "isTrashed"`, `asset."livePhotoVideoId"`, `(SELECT motion."fileSizeInByte"::double precision FROM asset_exif motion WHERE motion."assetId"=asset."livePhotoVideoId") AS "livePhotoVideoFileSize"`, `to_char(asset."fileCreatedAt" AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "fileCreatedAt"`, `to_char(asset."createdAt" AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"`, `asset."ownerId"`, `asset_exif."projectionType"`, `coalesce(CASE WHEN asset.height=0 OR asset.width=0 THEN 1 ELSE round(asset.width::numeric/asset.height::numeric,3) END,1) AS ratio`, `asset.status`, `encode(asset.thumbhash,'base64') AS thumbhash`, `extract(epoch FROM (asset."localDateTime" AT TIME ZONE 'UTC'-asset."fileCreatedAt" AT TIME ZONE 'UTC'))::real/3600 AS "localOffsetHours"`}
+	columns := []string{`asset.duration`, `asset.id`, `asset.visibility`, `(asset."isFavorite" AND asset."ownerId"=` + viewer + `) AS "isFavorite"`, `(asset.type='IMAGE') AS "isImage"`, `(asset."deletedAt" IS NOT NULL) AS "isTrashed"`, `asset."livePhotoVideoId"`, `(SELECT motion."fileSizeInByte"::double precision FROM asset_exif motion WHERE motion."assetId"=asset."livePhotoVideoId") AS "livePhotoVideoFileSize"`, `to_char(asset."fileCreatedAt" AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "fileCreatedAt"`, `to_char(` + timelineAddedAt(q) + ` AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"`, `asset."ownerId"`, `asset_exif."projectionType"`, `coalesce(CASE WHEN asset.height=0 OR asset.width=0 THEN 1 ELSE round(asset.width::numeric/asset.height::numeric,3) END,1) AS ratio`, `asset.status`, `encode(asset.thumbhash,'base64') AS thumbhash`, `extract(epoch FROM (asset."localDateTime" AT TIME ZONE 'UTC'-asset."fileCreatedAt" AT TIME ZONE 'UTC'))::real/3600 AS "localOffsetHours"`}
 	names := []string{"duration", "id", "visibility", "isFavorite", "isImage", "isTrashed", "livePhotoVideoId", "livePhotoVideoFileSize", "fileCreatedAt", "localOffsetHours", "createdAt", "ownerId", "projectionType", "ratio", "status", "thumbhash"}
 	if !q.MetadataHidden {
 		columns = append(columns, `asset_exif.city`, `asset_exif.country`)
@@ -309,7 +327,7 @@ func timelineBucketSQL(actor domain.Actor, q domain.TimelineQuery, bucket string
 	}
 	dateOrder := `(asset."localDateTime" AT TIME ZONE 'UTC')::date`
 	if q.OrderBy == "createdAt" {
-		dateOrder = `asset."createdAt"`
+		dateOrder = timelineAddedAt(q)
 	}
 	ordering := dateOrder + ` ` + direction + `,asset."fileCreatedAt" ` + direction + `,asset."originalFileName" ` + direction
 	if q.Random {

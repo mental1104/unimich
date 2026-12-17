@@ -179,4 +179,40 @@ CREATE TABLE stack(id uuid PRIMARY KEY,"primaryAssetId" uuid);`)
 	if len(seen) != 100 {
 		t.Fatal("missing asset")
 	}
+
+	t.Run("recent stack crosses month once", func(t *testing.T) {
+		stackID, version := domain.NewFutoUUID(), domain.NewFutoUUID()
+		if _, err := pool.Exec(ctx, `INSERT INTO stack VALUES ($1,$2)`, stackID, photo); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `UPDATE asset SET "stackId"=$1,"createdAt"=CASE WHEN id=$2 THEN "createdAt" ELSE '2026-05-01'::timestamptz END WHERE id IN ($2,$3,$4)`, stackID, photo, hidden, trashed); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO asset(id,"ownerId",type,"stackId","createdAt") VALUES ($1,$2,'IMAGE',$3,'2025-07-15T08:00:00Z')`, version, owner, stackID); err != nil {
+			t.Fatal(err)
+		}
+		q := domain.TimelineQuery{ScopeUsers: []string{owner}, Stacked: true, OrderBy: "createdAt", Visibility: "timeline", Exclusions: &domain.CollectionSearch{}}
+		buckets, err := store.TimelineBuckets(ctx, actor, q)
+		if err != nil || len(buckets) != 2 || buckets[0].Bucket != "2025-07-01" || buckets[0].Count != 1 {
+			t.Fatalf("recent buckets: %+v %v", buckets, err)
+		}
+		for _, month := range []string{"2025-07-01", "2020-01-01"} {
+			data, err := store.TimelineBucket(ctx, actor, q, month)
+			var got struct{ ID, CreatedAt, FileCreatedAt []string }
+			if err != nil || json.Unmarshal(data, &got) != nil {
+				t.Fatal("recent detail", err)
+			}
+			if month == "2025-07-01" {
+				if len(got.ID) != 1 || got.ID[0] != photo || got.CreatedAt[0] != "2025-07-15T08:00:00.000Z" || !strings.HasPrefix(got.FileCreatedAt[0], "2020-") {
+					t.Fatalf("recent cover: %+v", got)
+				}
+			} else {
+				for _, id := range got.ID {
+					if id == photo || id == version {
+						t.Fatal("stack repeated in old month")
+					}
+				}
+			}
+		}
+	})
 }

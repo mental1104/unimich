@@ -1,3 +1,8 @@
+2026-12-17 | Web 时间线支持按整组照片版本最近添加排序
+- 来源 dev a74ad2164，沿用 Immich v3.4.2，未同步上游。MediaTimeline 和 PhotoOrder 增加最近添加，沿用本机偏好。timeline-manager 对按添加时间堆叠的主时间线及最近添加页使用 Fork POST 月桶。postgres/timeline.go 用本人堆叠内未删除且时间线可见的最新添加时间统一计数、明细、排序和分日，保留封面、拍摄时间、共享范围与官方 GET。未改数据库结构、SDK 和原生端。
+- Mac mini 通过 Go 应用层和 HTTP Timeline 测试、Web 类型检查和构建。存储包依赖 Linux syscall，macOS 原生编译失败，改用 linux/amd64 和独立 PostgreSQL 17 通过 Timeline 测试含跨月封面回归，另需专用环境的 worker 用例未验证。Playwright 1.64.1 Chromium 本机和 NAS 页面模拟数据 recent.spec.ts 通过，未验证生产登录态、大图库性能及真机。
+- NAS API recent-1217-r1 与 Web web-recent-1217 核对摘要、健康、ping 和匿名 401。镜像及传输包已回收，BuildKit 残留 0，释放约 1.17 GB。异常时恢复 web-recent-1217/previous.tar.gz 和 recent-1217-r1/previous.yml 并重建 immich-server。
+
 2026-12-17 | 修复 Mac 选片器偶发误判 NAS UUID 原片不可读
 - 来源 dev 890373024，沿用 Immich v3.4.2，未同步上游。保留 Fork 的只读 SMB 和 UUID 寻址。editor-bridge/selection 的 reference.go、open_darwin.go 和 open_other.go 在 Mac 直接禁止跟随符号链接打开，再按文件句柄校验类型、长度和首尾读取，其他平台保留路径预检。无服务端、API、数据库或 SDK 变更。
 - 新增 reference_darwin_test.go 可选实机回归。Mac 枚举 SMB 目录后同组 8 个冷缓存 NEF 修复前 0/8、修复后 8/8，另组 8/8。editor-bridge check、Windows amd64 交叉构建和 Mac install 成功，已核对运行进程及安装文件摘要。未验证 Windows 真机及编辑器界面全流程。回退可还原本提交后重装素材中心。

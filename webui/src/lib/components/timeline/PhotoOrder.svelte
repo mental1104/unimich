@@ -7,8 +7,14 @@
   let {
     value,
     onchange,
+    recentlyAdded = false,
     reshuffle,
-  }: { value: string | null; onchange: (value: string) => void; reshuffle?: () => void } = $props();
+  }: {
+    value: string | null;
+    onchange: (value: string) => void;
+    recentlyAdded?: boolean;
+    reshuffle?: () => void;
+  } = $props();
 </script>
 
 {#if value === 'random'}
@@ -30,6 +36,9 @@
   onchange={(event) => onchange(event.currentTarget.value)}
 >
   <option value="latest">{$t('newest_first')}</option>
+  {#if recentlyAdded}
+    <option value="recent">{$t('recently_added_page_title')}</option>
+  {/if}
   <option value="oldest">{$t('oldest_first')}</option>
   <option value="random">{$t('shuffle')}</option>
 </select>
