@@ -240,7 +240,11 @@ func TestPendingCorrectionDatabase(t *testing.T) {
 		if _, e := store.CorrectPending(ctx, owner, preset, cmd); !errors.Is(e, errPendingCorrection) {
 			t.Fatalf("unconfirmed video accepted: %v", e)
 		}
-		exec(`UPDATE fork_asset_task_status SET "errorMessage"='TIMELINE_VIDEO_USER_CONFIRMED' WHERE "assetId"=$1`, asset)
+		exec(`UPDATE fork_asset_task_status SET status='skipped',"errorMessage"='TIMELINE_VIDEO_MISSING' WHERE "assetId"=$1`, asset)
+		if _, e := store.CorrectPending(ctx, owner, preset, cmd); !errors.Is(e, errPendingCorrection) {
+			t.Fatalf("missing video date accepted: %v", e)
+		}
+		exec(`UPDATE fork_asset_task_status SET status='skipped',"errorMessage"='TIMELINE_VIDEO_PRESENT' WHERE "assetId"=$1`, asset)
 		plan, e := store.CorrectPending(ctx, owner, preset, cmd)
 		if e != nil || plan.From != from || plan.To != to {
 			t.Fatalf("video preview: %+v %v", plan, e)
@@ -250,7 +254,7 @@ func TestPendingCorrectionDatabase(t *testing.T) {
 		if _, e = store.CorrectPending(ctx, owner, preset, cmd); !errors.Is(e, errPendingCorrection) {
 			t.Fatalf("running video task accepted: %v", e)
 		}
-		exec(`UPDATE fork_asset_task_status SET status='completed' WHERE "assetId"=$1`, asset)
+		exec(`UPDATE fork_asset_task_status SET status='skipped' WHERE "assetId"=$1`, asset)
 		exec(`INSERT INTO asset_metadata("assetId",key,value) VALUES($1,'fork.timeline-date-freeze','{"phase":"prepared"}')`, asset)
 		if _, e = store.CorrectPending(ctx, owner, preset, cmd); !errors.Is(e, errPendingCorrection) {
 			t.Fatalf("unresolved video receipt accepted: %v", e)

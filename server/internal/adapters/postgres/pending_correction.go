@@ -184,11 +184,13 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
 	// 已改写日期的资源保留原回执校验；未改写的原片必须有 EXIF 已存在的终态任务。
 	// 锁住任务行可阻止正常任务领取，避免迁移时并发启动日期写入。
 	if media == "VIDEO" {
-		// 视频日期确认没有可移动的原片写入计划；锁住终态任务并拒绝任何未完成回执。
+		// 原片已有日期或人工确认均无待发布写入计划；锁住终态任务并拒绝未完成回执。
 		var status, reason string
 		err = tx.QueryRow(ctx, `SELECT status, coalesce("errorMessage",'') FROM fork_asset_task_status
  WHERE "assetId"=$1 AND "taskName"='timeline-date-freeze' FOR UPDATE`, c.AssetID).Scan(&status, &reason)
-		if err != nil || status != "completed" || (reason != "TIMELINE_VIDEO_USER_CONFIRMED" && reason != "TIMELINE_VIDEO_CONFIRMED_AFTER_ERROR") {
+		confirmed := status == "completed" && (reason == "TIMELINE_VIDEO_USER_CONFIRMED" || reason == "TIMELINE_VIDEO_CONFIRMED_AFTER_ERROR")
+		present := status == "skipped" && reason == "TIMELINE_VIDEO_PRESENT"
+		if err != nil || (!confirmed && !present) {
 			return f, errPendingCorrection
 		}
 		var clean bool
