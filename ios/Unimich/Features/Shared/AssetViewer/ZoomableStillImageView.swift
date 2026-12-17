@@ -94,9 +94,11 @@ struct ZoomableStillImageView: View {
                         systemImage: "photo.badge.exclamationmark"
                     )
                     .foregroundStyle(.secondary)
-                } else {
-                    ProgressView()
-                        .tint(.primary)
+                } else if isSelected {
+                    ViewerLoadingIndicator(label: "Loading preview")
+                        .id(asset.id)
+                        .frame(width: fitRect.width, height: fitRect.height, alignment: .trailing)
+                        .position(x: fitRect.midX, y: fitRect.midY)
                 }
             }
         }

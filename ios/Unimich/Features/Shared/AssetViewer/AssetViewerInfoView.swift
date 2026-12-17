@@ -208,8 +208,10 @@ struct AssetViewerInfoView: View {
                     }
                 }
                 .overlay(alignment: .top) {
-                    UnimichLoadingOverlay(isLoading: isLoading, label: "Loading asset information")
-                        .frame(maxWidth: .infinity, minHeight: 220)
+                    if isLoading {
+                        ViewerLoadingIndicator(label: "Loading asset information")
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
                 }
                 .padding(.horizontal, 16)
                 .background {

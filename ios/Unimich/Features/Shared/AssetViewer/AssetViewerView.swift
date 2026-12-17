@@ -474,8 +474,7 @@ struct AssetViewerView: View {
                             .zIndex(3)
                     }
 
-                    // Show loading feedback throughout opening. Keep the lightweight overlay
-                    // outside the poster's opening crop/scale and the deferred AVKit mount.
+                    // 准备提示独立于封面缩放，翻页期间不遮挡前后两页。
                     if let videoPlaybackSession,
                        videoPlaybackSession.assetID == session.selectedAssetID
                     {
@@ -3348,12 +3347,15 @@ struct AssetViewerView: View {
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
                 .position(x: mediaRect.midX, y: mediaRect.midY)
             }
-            UnimichLoadingOverlay(
-                isLoading: !session.isPanorama && session.phase != .paused && ViewerVideoReadiness.showsLoading(isReadyForDisplay: videoFirstFrameReady,
-                                                                                                                hasFailed: hasFailed),
-                label: "Preparing video"
-            )
-            .position(x: mediaRect.midX, y: mediaRect.midY)
+            if !session.isPanorama, session.phase != .paused,
+               ViewerVideoReadiness.showsLoading(isReadyForDisplay: videoFirstFrameReady, hasFailed: hasFailed,
+                                                 isPaging: pagerPhase != .idle || openingBlocksInput)
+            {
+                ViewerLoadingIndicator(label: "Preparing video")
+                    .id(ObjectIdentifier(session))
+                    .frame(width: mediaRect.width, height: mediaRect.height, alignment: .trailing)
+                    .position(x: mediaRect.midX, y: mediaRect.midY)
+            }
         }
     }
 
@@ -4524,6 +4526,7 @@ private struct AssetViewerFitPage: View {
                     contentMode: .fit,
                     showsBackground: false,
                     placeholderImage: sourceImage,
+                    showsLoadingProgress: false,
                     didLoad: { response in videoPosterLoaded(response.image) }
                 )
                 .frame(width: mediaRect.width, height: mediaRect.height)
@@ -4584,5 +4587,33 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+/// 随当前页卸载取消延时，短暂切换不闪烁，长等待只在边缘提示。
+struct ViewerLoadingIndicator: View {
+    let label: String
+    @State private var visible = false
+
+    var body: some View {
+        Color.clear
+            .frame(width: 28, height: 28)
+            .overlay {
+                if visible {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(.white)
+                        .accessibilityLabel(L10n.string(label))
+                        .frame(width: 28, height: 28)
+                        .background(.black.opacity(0.42), in: Circle())
+                }
+            }
+            .padding(12)
+            .allowsHitTesting(false)
+            .task {
+                do { try await Task.sleep(for: .milliseconds(800)) } catch { return }
+                visible = true
+            }
+            .onDisappear { visible = false }
     }
 }

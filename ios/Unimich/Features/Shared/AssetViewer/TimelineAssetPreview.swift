@@ -422,7 +422,9 @@ struct TimelineAssetPreview: View {
                     .resizable()
                     .aspectRatio(contentMode: .fit)
             } else {
-                UnimichLoadingView(label: "Loading preview", isAnimating: false)
+                Color.clear
+                    .accessibilityElement()
+                    .accessibilityLabel(L10n.string("Loading preview"))
             }
             if let image = session.previewImage {
                 Image(uiImage: image)

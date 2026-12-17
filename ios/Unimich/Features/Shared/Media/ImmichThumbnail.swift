@@ -27,6 +27,7 @@ struct ImmichThumbnail: View {
     var priority: ImageRequest.Priority = .normal
     var placeholderImage: UIImage?
     var logoPlaceholderCaption: UnimichCoverPlaceholder.Caption?
+    var showsLoadingProgress = true
     var animatesImageLoading = true
     var loadingPresentation: LoadingPresentation = .placeholder
     var didLoad: (ImageResponse) -> Void = { _ in }
@@ -99,7 +100,7 @@ struct ImmichThumbnail: View {
                     Image(systemName: "icloud.slash")
                         .foregroundStyle(.secondary)
                         .accessibilityLabel("Thumbnail unavailable offline")
-                } else if loadingPresentation == .placeholder, state.isLoading {
+                } else if loadingPresentation == .placeholder, showsLoadingProgress, state.isLoading {
                     ProgressView(value: Double(state.progress.fraction))
                         .progressViewStyle(.circular)
                 }

@@ -1,3 +1,8 @@
+2026-12-17 | 原生详情翻页时移除居中加载标志
+- 来源 dev 70dd42211，参考 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。保留 Fork 原生查看器及品牌组件。AssetViewerView 与 ViewerVideoReadiness 在视频翻页和打开动画期间隐藏提示，静止后仍在准备才延迟 800 ms 在边缘显示小转圈。ImmichThumbnail 仅为详情视频封面关闭独立进度。ZoomableStillImageView 缺图时仅当前页提示，AssetViewerInfoView 复用延迟提示，TimelineAssetPreview 长按预览移除居中标志。保留无障碍标签与错误提示。未改缓存、HLS、API、数据库或官方客户端。
+- Mac mini 内置盘复用会话缓存，Xcode 27.2，Unimich 0.7.1 (5) Debug，SwiftFormat 7 文件通过。iOS 27.2 iPhone 17e 模拟器 7 组 50 项测试通过，含 ViewerVideoReadinessTests 翻页断言。iPhone 18 Pro 模拟器连接实际图库，两段视频各播放两轮，首帧 0.88–1.53 秒，观察首帧前封面无遮挡。
+- iPhone 17e、iPad Pro 13 英寸 M5 模拟器横竖屏共 4 项 UI 测试通过，使用合成图验证左右翻页、当前页像素及下滑返回。iPad 横屏截图控件位置异常，布局未验收。签名包基于 acd487f3e 加本轮改动，真机均不可用（CoreDevice 4016），真机及 VoiceOver 未验证。移除 217 MiB 临时模拟器应用副本，保留增量缓存和验收材料。如出现等待反馈缺失或翻页回归，回退本次提交并重装客户端。
+
 2026-12-17 | 独立视频安全调整目录
 - 基于 dev acd487f3e，沿用 Immich v3.4.2 基线，未同步上游。pending_correction.go 将已有可恢复目录迁移扩展至已确认日期的独立外部视频，要求目标规则显式限定视频，保留摘要、索引、事务日志、共享规则及关联文件校验。已有照片行为、API 请求结构和数据库结构不变。
 - Mac mini 交叉编译 Linux amd64 测试程序，在隔离 PostgreSQL 17 测试库验证视频迁移及摘要、索引保留，并拒绝 sidecar、Live Photo、未确认或运行中日期任务和未完成回执；既有照片与跨挂载测试通过。未验证生产视频迁移、官方客户端或并发负载。若需回退则恢复本次提交并部署旧 API；已迁移文件须使用迁移机制另行处理，不能仅靠回退镜像恢复。

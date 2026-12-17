@@ -1,3 +1,8 @@
+## 2026-12-17 原生详情翻页时移除居中加载标志
+- 来源 dev 70dd42211，参考 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。保留 Fork 原生查看器及品牌组件。AssetViewerView 与 ViewerVideoReadiness 在视频翻页和打开动画期间隐藏提示，静止后仍在准备才延迟 800 ms 在边缘显示小转圈。ImmichThumbnail 仅为详情视频封面关闭独立进度。ZoomableStillImageView 缺图时仅当前页提示，AssetViewerInfoView 复用延迟提示，TimelineAssetPreview 长按预览移除居中标志。保留无障碍标签与错误提示。未改缓存、HLS、API、数据库或官方客户端。
+- Mac mini 内置盘复用会话缓存，Xcode 27.2，Unimich 0.7.1 (5) Debug，SwiftFormat 7 文件通过。iOS 27.2 iPhone 17e 模拟器 7 组 50 项测试通过，含 ViewerVideoReadinessTests 翻页断言。iPhone 18 Pro 模拟器连接实际图库，两段视频各播放两轮，首帧 0.88–1.53 秒，观察首帧前封面无遮挡。
+- iPhone 17e、iPad Pro 13 英寸 M5 模拟器横竖屏共 4 项 UI 测试通过，使用合成图验证左右翻页、当前页像素及下滑返回。iPad 横屏截图控件位置异常，布局未验收。签名包基于 acd487f3e 加本轮改动，真机均不可用（CoreDevice 4016），真机及 VoiceOver 未验证。移除 217 MiB 临时模拟器应用副本，保留增量缓存和验收材料。如出现等待反馈缺失或翻页回归，回退本次提交并重装客户端。
+
 ## 2026-12-17 移动 HLS 分片预转码和切档保护
 - 基于 dev 245da4789，核对 Immich v3.4.2 hls.service.ts，未同步上游。Go hls_mobile.go 在原 18 档之后增加 720p 1.65 Mbps 和 1080p 2.8 Mbps HEVC，沿用原 1.35 倍带宽声明。hls.go 仅在 mobile-hd 且允许 HEVC 时发布这两档。两档之间的并发请求保留原超时与取消，释放会话照常清理。worker_hls_encode.go 为新档位配置最大码率与缓冲，每批最多 8 片，逐片发布。其他请求仍用原索引与 4 片批次，未改变 Web、官方 SDK、鉴权、数据库、原片或全景逻辑。
 - hls_mobile_test.go 验证原清单、档位、切档、片尾及预览。应用层 HLS -race 三轮、已部署源码隔离测试和 linux/amd64 vet 通过。Mac mini 内置盘复用缓存，分别复现 API mobilehd-1217-r1、Worker hlsfast-1217-r2 运行二进制摘要，隔离叠加本次相关改动。NAS 先 Worker 后 API 更新至 steady-1217-r1，核对镜像、运行二进制、健康、未登录能力 401 和 Web 入口摘要。回收镜像和归档，已删除导出文件占用复核为 0。

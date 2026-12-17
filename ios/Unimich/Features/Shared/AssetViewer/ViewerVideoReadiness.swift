@@ -4,7 +4,7 @@ nonisolated enum ViewerVideoReadiness {
     }
 
     /// AVPlayer can start playing before AVKit has a frame to display.
-    static func showsLoading(isReadyForDisplay: Bool, hasFailed: Bool) -> Bool {
-        !isReadyForDisplay && !hasFailed
+    static func showsLoading(isReadyForDisplay: Bool, hasFailed: Bool, isPaging: Bool = false) -> Bool {
+        !isReadyForDisplay && !hasFailed && !isPaging
     }
 }

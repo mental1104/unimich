@@ -15,6 +15,12 @@ struct ViewerVideoReadinessTests {
         #expect(!ViewerVideoReadiness.showsLoading(isReadyForDisplay: ready, hasFailed: false))
     }
 
+    @Test func pagingSuppressesPreparationEvenBeforeTheFirstFrame() {
+        #expect(!ViewerVideoReadiness.showsLoading(isReadyForDisplay: false, hasFailed: false, isPaging: true))
+        #expect(ViewerVideoReadiness.showsLoading(isReadyForDisplay: false, hasFailed: false, isPaging: false))
+        #expect(!ViewerVideoReadiness.showsLoading(isReadyForDisplay: true, hasFailed: false, isPaging: false))
+    }
+
     @Test func failureShowsRecoveryInsteadOfAnEndlessLoader() {
         #expect(!ViewerVideoReadiness.showsLoading(isReadyForDisplay: false, hasFailed: true))
     }
