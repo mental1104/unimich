@@ -33,6 +33,7 @@ struct AssetViewerView: View {
         category: "MemoryPlayback"
     )
 
+    @Environment(\.colorScheme) private var surroundingScheme
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
@@ -613,9 +614,14 @@ struct AssetViewerView: View {
     }
 
     /// 在同一几何主体上依原顺序附加外观、系统栏与管理sheet，绑定仍指向本实例的State。
+    private var photoStage: Bool {
+        !isMemoryViewer && session.selectedAsset?.mediaKind == .image
+    }
+
     private var viewerPresentation: some View {
         viewerGeometry
             .foregroundStyle(.primary)
+            .environment(\.colorScheme, photoStage ? .dark : surroundingScheme)
             .modifier(AssetViewerStatusBarVisibilityModifier(hidden: shouldHideStatusBar))
             .presentationBackground(.clear)
             .interactiveDismissDisabled(true)
@@ -788,7 +794,8 @@ struct AssetViewerView: View {
                 infoScrollDismissalBlocked = false
                 logMemoryPlayback("selection")
                 videoFirstFrameReady = false
-                chromeVisible = true
+                // 照片之间翻页沿用轻点隐藏状态，视频、回忆和详情继续显示各自的控件。
+                if !photoStage || showsInfo || voiceOverEnabled { chromeVisible = true }
                 syncVideoPlaybackSession()
                 // 翻页身份的观察可能落在下一帧；不能清掉这一帧已经开始的下滑返回。
                 if !isDismissalInteractionActive, !isDismissing {
@@ -1501,7 +1508,8 @@ struct AssetViewerView: View {
                 panelRect: memoryPanelRect,
                 topInset: memoryChromeTopInset
             )
-        } else {
+        } else if !photoStage || chromeVisible || showsInfo {
+            // 透明玻璃按钮仍可能留在辅助功能树。纯看图时移除整组，恢复时按当前照片定位胶片带。
             assetChrome(
                 infoProgress: infoProgress,
                 viewportSize: viewportSize,
@@ -1517,7 +1525,7 @@ struct AssetViewerView: View {
         viewportOrigin: CGPoint,
         mediaRect: CGRect
     ) -> some View {
-        let showsFilmstrip = !session.isVideoPlayback
+        let showsFilmstrip = !session.isVideoPlayback && session.assets.count > 1
         let usesLandscapeVideoLayout = session.isVideoPlayback
             && viewportSize.width > viewportSize.height
         let actionColumnWidth = usesLandscapeVideoLayout
@@ -1560,7 +1568,7 @@ struct AssetViewerView: View {
                         )
                     }
 
-                    let contextWidth = min(240, max(120, geometry.size.width - 200))
+                    let contextWidth = min(248, max(120, geometry.size.width - 154))
                     Button { setInfoVisible(!showsInfo) } label: {
                         Group {
                             if showsInfo, let detail = selectedAssetDetail {
@@ -1583,6 +1591,9 @@ struct AssetViewerView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint(L10n.string(showsInfo ? "Hide Info" : "Show Info"))
+                    .background {
+                        if photoStage { Capsule().fill(.black.opacity(0.42)).allowsHitTesting(false) }
+                    }
                     .accessibilityIdentifier("asset-viewer-context")
                 }
             }
@@ -1604,6 +1615,13 @@ struct AssetViewerView: View {
                             selectPagerAsset(assetID)
                         }
                     )
+                    .frame(maxWidth: 660)
+                    .mask {
+                        LinearGradient(stops: [
+                            .init(color: .clear, location: 0), .init(color: .black, location: 0.055),
+                            .init(color: .black, location: 0.945), .init(color: .clear, location: 1)
+                        ], startPoint: .leading, endPoint: .trailing)
+                    }
                     .opacity(1 - infoProgress)
                     .allowsHitTesting(infoProgress < 0.5)
                     .accessibilityHidden(infoProgress >= 0.5)
@@ -1615,9 +1633,18 @@ struct AssetViewerView: View {
                 }
 
                 bottomActions
+                    .frame(maxWidth: photoStage ? 504 : .infinity)
                     .padding(.horizontal, 16)
             }
             .frame(width: actionColumnWidth)
+            .background {
+                if photoStage && !showsInfo {
+                    LinearGradient(colors: [.clear, .black.opacity(0.52)], startPoint: .top, endPoint: .bottom)
+                        .padding(.top, -32)
+                        .ignoresSafeArea(edges: .bottom)
+                        .allowsHitTesting(false)
+                }
+            }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -1988,6 +2015,7 @@ struct AssetViewerView: View {
                             }
                             .foregroundStyle(favorite.value(for: asset) ? Color.red : Color.primary)
                             .frame(width: controlHitSize, height: controlHitSize)
+                            .contentShape(.rect)
                         }
                         .disabled(favorite.busy || !favorite.canChange(asset, manager: media.management,
                                                                        local: media.savedPhotosLibrary ?? (asset.isDeviceOnly ? media.deviceGallery.library : nil)))
@@ -2008,7 +2036,7 @@ struct AssetViewerView: View {
 
                     if media.management.client != nil, session.selectedAsset?.isDeviceOnly == false {
                         Button { showsManagement = true } label: {
-                            Image(systemName: "slider.horizontal.3").frame(width: controlHitSize, height: controlHitSize)
+                            Image(systemName: "slider.horizontal.3").frame(width: controlHitSize, height: controlHitSize).contentShape(.rect)
                         }
                         .accessibilityLabel(L10n.string("编辑与管理"))
                         .accessibilityIdentifier("asset-viewer-manage")
@@ -2480,7 +2508,7 @@ struct AssetViewerView: View {
                     imageRect: imageRect,
                     viewportSize: viewportSize,
                     anchor: anchor,
-                    backdropColor: isMemoryViewer ? .clear : .systemBackground
+                    backdropColor: isMemoryViewer ? .clear : (photoStage ? .black : .systemBackground)
                 )
                 withTransaction(transaction) {
                     nativeDismissalTransitionActive = true
@@ -2772,7 +2800,7 @@ struct AssetViewerView: View {
                 imageRect: imageRect,
                 viewportSize: viewportSize,
                 anchor: anchor,
-                backdropColor: isMemoryViewer ? .clear : .systemBackground
+                backdropColor: isMemoryViewer ? .clear : (photoStage ? .black : .systemBackground)
             )
             var transaction = Transaction()
             transaction.disablesAnimations = true
@@ -2992,11 +3020,8 @@ struct AssetViewerView: View {
         {
             return !videoControlsVisible
         }
-        // 普通照片从带工具栏的详情返回图库，两端状态栏都可见。跟手期间不临时隐藏再恢复，
-        // 避免在松手首帧触发系统栏和安全区重新布局。
-        if !isMemoryViewer, session.selectedAsset?.mediaKind == .image {
-            return !chromeVisible && !showsInfo
-        }
+        // 深色照片画布独立于宿主的浅色状态栏；进入查看器后保持安全区稳定。
+        if photoStage { return true }
         return isDismissalInteractionActive || isDismissing || (!chromeVisible && !showsInfo)
     }
 

@@ -7,6 +7,30 @@ import UIKit
 @Suite("Reusable viewer filmstrip", .serialized)
 @MainActor
 struct AssetViewerFilmstripTests {
+    @Test func scrubSnapsAtBothEndsAndCommitsOnlyWhenSettled() async throws {
+        let assets = (0 ..< 100).map { filmstripAsset($0) }
+        let fixture = try await mount(assets: assets, selectedIndex: 0)
+        defer { fixture.close() }
+        let strip = fixture.collection
+        let layout = try #require(strip.collectionViewLayout as? AssetViewerFilmstripLayout)
+        for index in [0, 48, 99] {
+            let offset = layout.centeredOffset(for: index)
+            let item = try #require(layout.layoutAttributesForItem(at: .init(item: index, section: 0)))
+            #expect(abs(item.center.x - offset - strip.bounds.width / 2) < 1)
+            #expect(layout.nearestIndex(to: offset + 8) == index)
+        }
+        strip.scrollViewWillBeginDragging(strip)
+        var target = CGPoint(x: layout.centeredOffset(for: 48) + 8, y: 0)
+        strip.scrollViewWillEndDragging(strip, withVelocity: .zero, targetContentOffset: &target)
+        #expect(target.x == layout.centeredOffset(for: 48))
+        strip.contentOffset = target
+        strip.scrollViewDidEndDragging(strip, willDecelerate: true)
+        #expect(fixture.selection.clickedIDs.isEmpty)
+        strip.scrollViewDidEndDecelerating(strip)
+        strip.scrollViewDidEndDecelerating(strip)
+        #expect(fixture.selection.clickedIDs == [assets[48].id])
+    }
+
     @Test func largeSequenceStartsNearItsSelectionAndOnlyBuildsVisibleCells() async throws {
         let assets = (0 ..< 10000).map { filmstripAsset($0) }
         let fixture = try await mount(assets: assets, selectedIndex: 8000)

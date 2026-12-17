@@ -59,9 +59,9 @@ private struct AssetViewerFilmstripSurface: UIViewRepresentable {
 /// No flow-layout prefix walk is needed to locate an item thousands of positions into the row.
 @MainActor
 final class AssetViewerFilmstripLayout: UICollectionViewLayout {
-    static let itemWidth: CGFloat = 40
+    static let itemWidth: CGFloat = 44
     static let itemHeight: CGFloat = 44
-    static let spacing: CGFloat = 4
+    static let spacing: CGFloat = 2
     static let sideInset: CGFloat = 16
     static let height: CGFloat = 52
     static let stride = itemWidth + spacing
@@ -78,11 +78,19 @@ final class AssetViewerFilmstripLayout: UICollectionViewLayout {
     }
 
     private var leadingInset: CGFloat {
-        max(Self.sideInset, (viewportWidth - rowWidth) / 2)
+        // 短列表整体居中。长列表两端留出半屏，首尾照片也能停在正中。
+        let span = rowWidth + 2 * Self.sideInset <= viewportWidth ? rowWidth : Self.itemWidth
+        return max(Self.sideInset, (viewportWidth - span) / 2)
+    }
+
+    func nearestIndex(to offset: CGFloat) -> Int? {
+        guard itemCount > 0, offset.isFinite, viewportWidth > 0, collectionViewContentSize.width > viewportWidth else { return nil }
+        let index = (offset + (viewportWidth - Self.itemWidth) / 2 - leadingInset) / Self.stride
+        return Int(min(CGFloat(itemCount - 1), max(0, index.rounded())))
     }
 
     override var collectionViewContentSize: CGSize {
-        .init(width: max(viewportWidth, rowWidth + 2 * Self.sideInset), height: Self.height)
+        .init(width: max(viewportWidth, rowWidth + 2 * leadingInset), height: Self.height)
     }
 
     func centeredOffset(for index: Int) -> CGFloat {
@@ -125,6 +133,7 @@ final class AssetViewerFilmstripCollectionView: UICollectionView, UICollectionVi
     private var resolvedSelectionID: String?
     private var resolvedSelectionCount = -1
     private var lastPosition: Position?
+    private var scrubbing = false
     private var animateNextPosition = false
     private var hasPositionedSelection = false
     private(set) var materializedCellCount = 0
@@ -145,6 +154,7 @@ final class AssetViewerFilmstripCollectionView: UICollectionView, UICollectionVi
         showsHorizontalScrollIndicator = false
         showsVerticalScrollIndicator = false
         alwaysBounceHorizontal = false
+        decelerationRate = .fast
         scrollsToTop = false
         isPrefetchingEnabled = false
         accessibilityIdentifier = "asset-viewer-filmstrip"
@@ -164,6 +174,7 @@ final class AssetViewerFilmstripCollectionView: UICollectionView, UICollectionVi
         resolvedSelectedIndex = selectionIndex(in: next)
         let selectionChanged = previous?.selectedAssetID != next.selectedAssetID
             || lastPosition?.index != resolvedSelectedIndex
+        if selectionChanged || previous?.assets.count != next.assets.count { scrubbing = false }
         animateNextPosition = hasPositionedSelection && selectionChanged
         if fixedLayout.itemCount != next.assets.count {
             fixedLayout.itemCount = next.assets.count
@@ -249,12 +260,15 @@ final class AssetViewerFilmstripCollectionView: UICollectionView, UICollectionVi
         let media = input.media, colorScheme = input.colorScheme, locale = input.locale
         // Preserve the existing image source, pending retry and cancellation contracts.
         // Only visible reusable cells host these small thumbnail views.
+        let selected = key.selected
         cell.contentConfiguration = UIHostingConfiguration {
             ImmichThumbnail(descriptor: .init(assetID: asset.id, updatedAt: asset.thumbnailRevision,
                                               derivative: .thumbnail, targetPixels: .init(width: pixels, height: pixels)),
                             media: media, contentMode: .fill)
                 .frame(width: AssetViewerFilmstripLayout.itemWidth, height: AssetViewerFilmstripLayout.itemHeight)
-                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .scaleEffect(selected ? 0.86 : 0.79)
+                .opacity(selected ? 1 : 0.68)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
                 .environment(\.colorScheme, colorScheme)
@@ -267,7 +281,37 @@ final class AssetViewerFilmstripCollectionView: UICollectionView, UICollectionVi
         cell.key = nil; cell.activate = nil; cell.contentConfiguration = nil
     }
 
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        scrubbing = true
+    }
+
+    func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint,
+                                   targetContentOffset: UnsafeMutablePointer<CGPoint>) {
+        guard scrubbing, let index = fixedLayout.nearestIndex(to: targetContentOffset.pointee.x) else { return }
+        targetContentOffset.pointee.x = fixedLayout.centeredOffset(for: index)
+    }
+
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        if !decelerate { finishScrub() }
+    }
+
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        finishScrub()
+    }
+
+    // 只在用户拖动结束时选一次，翻页带动的居中动画不能反向触发选片。
+    private func finishScrub() {
+        guard scrubbing else { return }
+        scrubbing = false
+        guard let input, let index = fixedLayout.nearestIndex(to: contentOffset.x),
+              input.assets.indices.contains(index) else { return }
+        setContentOffset(CGPoint(x: fixedLayout.centeredOffset(for: index), y: 0), animated: false)
+        let id = input.assets[index].id
+        if id != input.selectedAssetID { input.select(id) }
+    }
+
     func stop() {
+        scrubbing = false
         for cell in visibleCells {
             cell.contentConfiguration = nil
         }
@@ -299,7 +343,7 @@ final class AssetViewerFilmstripCell: UICollectionViewCell {
         super.init(frame: frame)
         isAccessibilityElement = false
         button.backgroundColor = .clear
-        button.layer.cornerRadius = 4
+        button.layer.cornerRadius = 10
         button.isAccessibilityElement = true
         button.addTarget(self, action: #selector(activateSelection), for: .touchUpInside)
         addSubview(button)

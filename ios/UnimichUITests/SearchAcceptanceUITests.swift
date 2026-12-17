@@ -2,6 +2,46 @@ import XCTest
 
 /// 在独立DEBUG宿主验证真实搜索视图；全部账号、结果和像素为本地合成资料。
 final class SearchAcceptanceUITests: XCTestCase {
+    @MainActor func testImmersivePaging() {
+        let app = launch()
+        submit("synthetic", in: app)
+        let first = app.buttons["search-result-search-alpha-1"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap()
+        XCTAssertTrue(element("asset-viewer-rendered-pixels-search-alpha-1", in: app).waitForExistence(timeout: 10))
+        let back = element("asset-viewer-back", in: app)
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        capture("live-viewer", app: app)
+        center.tap()
+        XCTAssertTrue(back.waitForNonExistence(timeout: 5))
+        app.swipeLeft()
+        XCTAssertTrue(element("asset-viewer-rendered-pixels-search-alpha-2", in: app).waitForExistence(timeout: 10))
+        let still = element("asset-viewer-page-search-alpha-2", in: app)
+        XCTAssertTrue(still.waitForExistence(timeout: 5))
+        XCTAssertFalse(back.exists)
+        capture("live-clean", app: app)
+        center.tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        let second = app.buttons["asset-viewer-filmstrip-search-alpha-2"]
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        XCTAssertTrue(second.isSelected)
+        app.buttons["asset-viewer-filmstrip-search-alpha-1"].tap()
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"),
+                                                  object: app.buttons["asset-viewer-filmstrip-search-alpha-1"])
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 6), .completed)
+        let photo = element("asset-viewer-still-search-alpha-1", in: app)
+        XCTAssertTrue(photo.waitForExistence(timeout: 5))
+        func expectZoom(_ value: String) {
+            let state = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: photo)
+            XCTAssertEqual(XCTWaiter.wait(for: [state], timeout: 6), .completed)
+        }
+        center.doubleTap()
+        expectZoom("Zoomed")
+        center.doubleTap()
+        expectZoom("Fit")
+    }
+
     @MainActor func testPhotoDetails() {
         let app = launch()
         submit("synthetic", in: app)
