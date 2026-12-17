@@ -384,6 +384,7 @@ struct LibraryDirectoryView: View {
     @State private var selectsPeople = false
     @State private var selectedPeople = Set<String>()
     @State private var together: [String]?
+    @State private var journal: LibraryMapGroup?
     @State private var mapSelection: SelectedMapTimeline?
     @State private var mapMode: LibraryMapMode = {
         #if DEBUG
@@ -598,6 +599,12 @@ struct LibraryDirectoryView: View {
                 HStack {
                     Text(mapSelection.title).font(.headline).lineLimit(1)
                     Spacer()
+                    if let group = mapSelection.city {
+                        Button(studio("城市足迹", "City visits")) { journal = group }
+                            .sheet(item: $journal) { entry in
+                                if let anchor = entry.points.first { CityJournal(media: media, anchor: anchor, city: entry) }
+                            }
+                    }
                     if !mapSelection.exact {
                         BrowseLink(scope: .region(mapSelection.bounds), title: L10n.string(mapSelection.title), media: media, assetDetails: assetDetails, presentations: context.viewerPresentations)
                     }
@@ -629,12 +636,13 @@ struct LibraryDirectoryView: View {
         let reader = LibrarySelectionTimelineReader(loadAssets: { try await store.libraryMapAssets(in: area, scope: scope, members: ids) })
         let name = group?.name ?? L10n.string(viewport ? "Visible area" : "Selected location")
         let title = group.map { name + " · " + $0.points.count.formatted() } ?? name
-        mapSelection = SelectedMapTimeline(area: area, cityBounds: group?.cityBounds, exact: group != nil, title: title,
+        mapSelection = SelectedMapTimeline(area: area, city: group?.cityBounds == nil ? nil : group, cityBounds: group?.cityBounds, exact: group != nil, title: title,
                                            timeline: PhotosTimelineStore(reader: reader))
     }
 
     private struct SelectedMapTimeline {
         let area: LibraryMapArea
+        let city: LibraryMapGroup?
         let cityBounds: LibraryMapArea?
         let exact: Bool
         var bounds: String {

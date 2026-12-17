@@ -5,6 +5,27 @@ import Testing
 
 @Suite(.serialized)
 struct LibraryIndexStoreTests {
+    @Test func discoveryOnlyResolvesAcceptedVisibleOwnedAssets() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let scope = Self.scope(userID: "owner")
+        let generation = try await store.beginGeneration(scope: scope)
+        let assets = [Self.asset(id: "a"), Self.asset(id: "b", kind: .video), Self.asset(id: "x", visibility: "hidden"),
+                      Self.asset(id: "y", trashed: true), Self.asset(id: "z", ownerID: "partner")]
+        try await store.upsert(assets: assets, generation: generation, scope: scope)
+        let ids = ["b", "x", "y", "z", "a", "deleted"]
+        let staging = try await store.acceptedAssets(ids, scope: scope)
+        #expect(staging.isEmpty)
+        _ = try await store.acceptGeneration(generation, watermark: nil, historicalCursor: nil,
+                                             expectedAssetCount: assets.count, scope: scope)
+        let resolved = try await store.acceptedAssets(ids, scope: scope)
+        #expect(resolved.map(\.id) == ["b", "a"])
+        let result = try await store.offlineCoverage(scope: scope)
+        let coverage = try #require(result)
+        #expect(coverage.total == 2 && coverage.details == 0 && coverage.people == 0)
+    }
+
     @Test func retainedNamesAndEmailsAreScopedAndDeletedWithTheirLocalData() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanup() }

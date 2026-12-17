@@ -5,6 +5,41 @@ import Testing
 /// 只用合成媒体验证分页发布权、去重、失败恢复、失效清除及同账号查询交错。
 @Suite("Native search state")
 struct NativeSearchStoreTests {
+    @Test func localIntersectionDeduplicatesPeopleAndRetainsPlace() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let scope = MediaAccountScope(session: .fixture)
+        let index = LocalSearchIndex(directory: dir)
+        let permit = LocalMediaSavePermit(), run = UUID()
+        let a = UUID().uuidString.lowercased(), b = UUID().uuidString.lowercased()
+        let one = UUID().uuidString.lowercased(), two = UUID().uuidString.lowercased()
+        let day = "2026-12-17T00:00:00Z"
+        func row(_ id: String, city: String, persons: [String]) -> [String: Any] {
+            ["id": id, "ownerId": UUID().uuidString, "type": "IMAGE", "isFavorite": false, "visibility": "timeline",
+             "isTrashed": false, "originalFileName": "sample.jpg", "originalPath": "/sample.jpg",
+             "createdAt": day, "fileCreatedAt": day, "localDateTime": day, "exifInfo": ["city": city],
+             "people": persons.map { ["id": $0] }]
+        }
+        let items = [row(one, city: "Shanghai", persons: [a, b]), row(two, city: "Shanghai", persons: [a, a]),
+                     row(UUID().uuidString, city: "Beijing", persons: [a, b])]
+        try await index.begin(scope: scope, run: run, permit: permit)
+        let page = try JSONSerialization.data(withJSONObject: ["assets": ["items": items]])
+        _ = try await index.appendMetadata(page, run: run)
+        for source in LocalSearchIndexSource.allCases { try await index.acceptSource(source, run: run) }
+        let status = try await index.publish(run: run)
+        var query = NativeSearchQuery()
+        query.personIDs = [a, b, a]
+        query.city = "Shanghai"
+        let all = try await index.search(query, continuation: nil, scope: scope, permit: permit, allPeople: true)
+        let any = try await index.search(query, continuation: nil, scope: scope, permit: permit)
+        #expect(all.assets.map(\.id) == [one])
+        #expect(Set(any.assets.map(\.id)) == [one, two])
+        let batch = try await index.peopleBatch(after: "", generation: status.generation, scope: scope, permit: permit)
+        #expect(batch.first { $0.0 == one }?.1 == [a, b])
+        let choices = try await index.choices(scope: scope, permit: permit, query: query)
+        #expect(choices[.city] == ["Beijing", "Shanghai"])
+    }
+
     /// 安全的SDK错误保留状态区别，不把鉴权失败或非法条件伪装成空结果。
     @Test(arguments: [NativeSearchError.unauthorized, .forbidden, .invalidQuery, .unsupportedExtension])
     @MainActor func distinguishesAuthenticationPermissionAndRequestErrors(_ error: NativeSearchError) async {

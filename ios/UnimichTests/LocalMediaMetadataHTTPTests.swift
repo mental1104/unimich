@@ -6,6 +6,19 @@ import Testing
 /// 真实LibraryMutationClient/URLSession字节边界；只替换HTTP协议来源，不复制decoder或绕过鉴权/请求构造。
 @Suite("Local media metadata HTTP sequence")
 @MainActor struct LocalMediaMetadataHTTPTests {
+    @Test func pairDecisionsUseCanonicalKeysAndRejectSelfLinks() async throws {
+        let fixture = LocalMetadataHTTPFixture([.init(status: 204)])
+        defer { fixture.close() }
+        try await fixture.client.setGraphPair(metadataHTTPAssetB, metadataHTTPAssetA, decision: "confirmed")
+        await #expect(throws: LibraryWriteError.self) {
+            try await fixture.client.setGraphPair(metadataHTTPAssetA, metadataHTTPAssetA, decision: "confirmed")
+        }
+        let requests = await fixture.script.requests
+        #expect(requests.map(\.method) == ["PATCH"])
+        let body = try JSONDecoder().decode([String: String].self, from: #require(requests.first?.body))
+        #expect(body == [[metadataHTTPAssetA, metadataHTTPAssetB].sorted().joined(separator: ":"): "confirmed"])
+    }
+
     @Test func graphBuildIsNotAnEmptyGraph() async throws {
         let fixture = LocalMetadataHTTPFixture([.init(status: 202), .ack(), .init(status: 204), .init(status: 403)])
         defer { fixture.close() }

@@ -5,7 +5,7 @@ nonisolated struct LocalSearchSQL {
     let predicate: String
     let arguments: [String]
 
-    init(_ query: NativeSearchQuery, tagPaths _: [String: String]) throws {
+    init(_ query: NativeSearchQuery, tagPaths _: [String: String], allPeople: Bool = false) throws {
         var conditions = ["json_extract(doc,'$.visibility') = ?", "coalesce(json_extract(doc,'$.isTrashed'),1) = 0"]
         var values = [query.archivedOnly ? "archive" : "timeline"]
         func add(_ sql: String, _ args: [String] = []) {
@@ -58,7 +58,14 @@ nonisolated struct LocalSearchSQL {
         }
         if !query.personIDs.isEmpty {
             guard query.personIDs.allSatisfy({ UUID(uuidString: $0) != nil }) else { throw NativeSearchError.invalidQuery }
-            add("EXISTS (SELECT 1 FROM json_each(doc,'$.people') p WHERE json_extract(p.value,'$.id') IN (" + query.personIDs.map { _ in "?" }.joined(separator: ",") + "))", query.personIDs)
+            let ids = Set(query.personIDs.map { $0.lowercased() }).sorted()
+            let placeholders = ids.map { _ in "?" }.joined(separator: ",")
+            let matches = "FROM json_each(doc,'$.people') p WHERE lower(json_extract(p.value,'$.id')) IN (\(placeholders))"
+            if allPeople {
+                add("(SELECT count(DISTINCT lower(json_extract(p.value,'$.id'))) \(matches)) = \(ids.count)", ids)
+            } else {
+                add("EXISTS (SELECT 1 \(matches))", ids)
+            }
         }
         if let has = query.hasAlbums {
             add(has ? "albumCount > 0" : "albumCount = 0")

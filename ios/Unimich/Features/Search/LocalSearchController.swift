@@ -27,13 +27,32 @@ import Observation
         self.scope = scope; self.client = client; self.owner = owner; syncing = false; rowsSynced = 0; error = nil
     }
 
-    func reader(cloud: ImmichTimelineRepository?) -> (any NativeSearchReading)? {
+    func choices(_ query: NativeSearchQuery) async throws -> [NativeSearchSuggestionKind: [String]] {
+        guard let scope else { throw LocalSearchFailure.unavailable }
+        return try await index.choices(scope: scope, permit: permit, query: query)
+    }
+
+    func fillPeople(in store: SQLiteLibraryIndexStore, account: MediaAccountScope, after: String, generation: UUID) async throws -> String? {
+        guard scope == account else { throw CancellationError() }
+        let rows = try await index.peopleBatch(after: after, generation: generation, scope: account, permit: permit)
+        try Task.checkCancellation()
+        guard scope == account, status?.generation == generation else { throw CancellationError() }
+        try await store.fillPeople(Dictionary(uniqueKeysWithValues: rows), scope: account)
+        return rows.count == 1000 ? rows.last?.0 : nil
+    }
+
+    func tags() async throws -> [NativeSearchTag] {
+        guard let scope else { throw LocalSearchFailure.unavailable }
+        return try await index.tags(scope: scope, permit: permit)
+    }
+
+    func reader(cloud: ImmichTimelineRepository?, allPeople: Bool = false) -> (any NativeSearchReading)? {
         guard let scope else { return nil }
-        return LocalSearchReader(scope: scope, index: index, permit: permit, cloud: cloud)
+        return LocalSearchReader(scope: scope, index: index, permit: permit, cloud: cloud, allPeople: allPeople)
     }
 
     /// Cached local results remain usable during refresh and while disconnected.
-    func prepare(force: Bool = false) async {
+    func prepare(force: Bool = false, readOnly: Bool = false) async {
         guard let scope else { return }
         let owner = owner, permit = permit
         do {
@@ -46,6 +65,7 @@ import Observation
             }
         }
         guard self.owner == owner, self.scope == scope, !Task.isCancelled else { return }
+        if readOnly { return }
         if !force, let status, Date().timeIntervalSince(status.updatedAt) < 900 {
             return
         }
@@ -239,7 +259,8 @@ import Observation
                 syncing = false; task = nil; writeDiagnostics()
             }
         }
-        task = work; await work.value
+        task = work
+        await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
     }
 
     private func reportOCRIndexing(_ owner: UUID, client: LibraryMutationClient) throws {
@@ -269,12 +290,14 @@ private final nonisolated class LocalSearchReader: NativeSearchReading, NativeSe
     let index: LocalSearchIndex
     let permit: LocalMediaSavePermit
     let cloud: ImmichTimelineRepository?
-    init(scope: MediaAccountScope, index: LocalSearchIndex, permit: LocalMediaSavePermit, cloud: ImmichTimelineRepository?) {
+    let allPeople: Bool
+    init(scope: MediaAccountScope, index: LocalSearchIndex, permit: LocalMediaSavePermit, cloud: ImmichTimelineRepository?, allPeople: Bool) {
+        self.allPeople = allPeople
         self.scope = scope; self.index = index; self.permit = permit; self.cloud = cloud
     }
 
     func search(_ query: NativeSearchQuery, continuation: NativeSearchContinuation?) async throws -> NativeSearchPage {
-        try await index.search(query, continuation: continuation, scope: scope, permit: permit)
+        try await index.search(query, continuation: continuation, scope: scope, permit: permit, allPeople: allPeople)
     }
 
     func supplement(_ query: NativeSearchQuery) async throws -> [TimelineAssetSummary] {

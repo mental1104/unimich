@@ -3090,3 +3090,33 @@ extension MediaLibraryController {
         return result
     }
 }
+
+extension MediaLibraryController {
+    func cityGroup(anchor: LibraryMapPoint, known: LibraryMapGroup?) async throws -> LibraryMapGroup {
+        if let known { return known }
+        var points = [LibraryMapPoint]()
+        if let scope { points = try await libraryIndexStore.libraryMapPoints(scope: scope) }
+        points.removeAll { $0.id == anchor.id }
+        points.append(anchor)
+        if let url = OfflineAtlas.boundaries {
+            let distribution = try await LibraryCityDistribution.build(points, url: url, chinese: L10n.language.resolvedCode() == "zh-Hans")
+            if let city = distribution.cities.first(where: { $0.points.contains { $0.id == anchor.id } }) { return city }
+        }
+        let matches = anchor.place?.city == nil ? [anchor] : points.filter { $0.place == anchor.place }
+        return .init(id: anchor.id, name: anchor.place?.city, coordinate: anchor.coordinate, points: matches)
+    }
+
+    func offlineCoverage() async throws -> OfflineCoverage? {
+        guard let scope else { return nil }
+        let coverage = try await libraryIndexStore.offlineCoverage(scope: scope)
+        guard self.scope == scope else { throw CancellationError() }
+        return coverage
+    }
+
+    func cityItems(_ group: LibraryMapGroup, anchor: LibraryMapPoint?, person: String?) async throws -> ([CityVisit], [LibraryPerson]) {
+        guard let scope else { return ([], []) }
+        let result = try await libraryIndexStore.cityItems(group, anchor: anchor, person: person, scope: scope)
+        guard self.scope == scope else { throw CancellationError() }
+        return result
+    }
+}

@@ -161,7 +161,7 @@ actor LocalSearchIndex {
         return .init(generation: gen, count: count, updatedAt: Date(timeIntervalSince1970: seconds))
     }
 
-    func search(_ query: NativeSearchQuery, continuation: NativeSearchContinuation?, scope: MediaAccountScope, permit: LocalMediaSavePermit) throws -> NativeSearchPage {
+    func search(_ query: NativeSearchQuery, continuation: NativeSearchContinuation?, scope: MediaAccountScope, permit: LocalMediaSavePermit, allPeople: Bool = false) throws -> NativeSearchPage {
         try Task.checkCancellation(); try current(permit)
         guard FileManager.default.fileExists(atPath: file(scope).path) else { throw LocalSearchFailure.unavailable }
         let db = try LocalSearchDatabase(file(scope), create: false), accepted = try status(db)
@@ -174,7 +174,7 @@ actor LocalSearchIndex {
         }
         let tags = try db.rows("SELECT id,value FROM tags")
         let paths = Dictionary(uniqueKeysWithValues: tags.map { ($0[0], $0[1]) })
-        let sql = try LocalSearchSQL(query, tagPaths: paths)
+        let sql = try LocalSearchSQL(query, tagPaths: paths, allPeople: allPeople)
         let rows = try db.rows("SELECT summary FROM assets WHERE \(sql.predicate) ORDER BY capture DESC,id LIMIT 101 OFFSET ?", sql.arguments + [String(offset)])
         let assets = try rows.prefix(100).map { try JSONDecoder().decode(TimelineAssetSummary.self, from: Data($0[0].utf8)) }
         try current(permit); try Task.checkCancellation()
@@ -232,5 +232,56 @@ private final nonisolated class LocalSearchDatabase {
             guard code == SQLITE_OK else { sqlite3_finalize(statement); throw LocalSearchFailure.database }
         }
         return statement
+    }
+}
+
+extension LocalSearchIndex {
+    func peopleBatch(after: String, generation: UUID, scope: MediaAccountScope, permit: LocalMediaSavePermit) throws -> [(String, [String])] {
+        try current(permit)
+        let db = try LocalSearchDatabase(file(scope), create: false)
+        guard try status(db).generation == generation else { throw CancellationError() }
+        let rows = try db.rows("""
+        SELECT id,(SELECT json_group_array(lower(json_extract(p.value,'$.id')))
+                   FROM json_each(doc,'$.people') p WHERE coalesce(json_extract(p.value,'$.isHidden'),0)=0)
+        FROM assets WHERE id>? AND json_type(doc,'$.people')='array' ORDER BY id LIMIT 1000
+        """, [after])
+        try current(permit)
+        return try rows.map { row in
+            let ids = try JSONDecoder().decode([String].self, from: Data(row[1].utf8))
+            return (row[0], ids.filter { UUID(uuidString: $0) != nil })
+        }
+    }
+
+    func choices(scope: MediaAccountScope, permit: LocalMediaSavePermit, query: NativeSearchQuery) throws -> [NativeSearchSuggestionKind: [String]] {
+        try current(permit)
+        let db = try LocalSearchDatabase(file(scope), create: false)
+        _ = try status(db)
+        var result = [NativeSearchSuggestionKind: [String]]()
+        let keys: [(NativeSearchSuggestionKind, String)] = [(.country, "country"), (.state, "state"), (.city, "city"),
+                                                            (.cameraMake, "make"), (.cameraModel, "model"), (.cameraLensModel, "lensModel")]
+        for (kind, key) in keys {
+            var filter = NativeSearchQuery()
+            filter.archivedOnly = query.archivedOnly
+            filter.media = query.media
+            filter.personIDs = query.personIDs
+            if kind == .city || kind == .state { filter.country = query.country }
+            if kind == .city { filter.state = query.state }
+            if kind == .cameraModel || kind == .cameraLensModel { filter.cameraMake = query.cameraMake }
+            if kind == .cameraLensModel { filter.cameraModel = query.cameraModel }
+            let sql = try LocalSearchSQL(filter, tagPaths: [:])
+            let value = "json_extract(doc,'$.exifInfo.\(key)')"
+            result[kind] = try db.rows("SELECT DISTINCT \(value) FROM assets WHERE \(sql.predicate) AND trim(\(value)) <> '' ORDER BY 1 COLLATE NOCASE", sql.arguments).map { $0[0] }
+        }
+        try current(permit)
+        return result
+    }
+
+    func tags(scope: MediaAccountScope, permit: LocalMediaSavePermit) throws -> [NativeSearchTag] {
+        try current(permit)
+        let db = try LocalSearchDatabase(file(scope), create: false)
+        _ = try status(db)
+        let rows = try db.rows("SELECT id,value FROM tags ORDER BY value COLLATE NOCASE")
+        try current(permit)
+        return rows.map { .init(id: $0[0], value: $0[1]) }
     }
 }

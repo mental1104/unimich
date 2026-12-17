@@ -2265,7 +2265,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
                     .optionalInt64(exposureTimeID), .optionalDouble(detail.latitude),
                     .optionalDouble(detail.longitude), .optionalInt64(cityID),
                     .optionalInt64(stateID), .optionalInt64(countryID), .date(Date()),
-                    .optionalText(whiteBalance), .optionalText(detail.people.isEmpty ? nil : try Self.encode(detail.people.map(\.id))),
+                    .optionalText(whiteBalance), .text(try Self.encode(detail.people.map(\.id))),
                 ]
             )
             try reconcilePlaceAsset(detail.id, coordinate: PlaceCoordinate(latitude: detail.latitude, longitude: detail.longitude), scope: scope, database: database)
@@ -3983,5 +3983,105 @@ extension SQLiteLibraryIndexStore {
         }
         try Task.checkCancellation()
         return rows.compactMap(\.self)
+    }
+}
+
+extension SQLiteLibraryIndexStore {
+    func cityItems(_ group: LibraryMapGroup, anchor: LibraryMapPoint?, person: String?, scope: MediaAccountScope) throws -> ([CityVisit], [LibraryPerson]) {
+        guard try canRead(scope) else { return ([], []) }
+        let candidates = try anchor == nil ? group.points : libraryMapPoints(scope: scope)
+        let points = candidates.filter { point in
+            guard let anchor else { return true }
+            return CityVisit.near(point.coordinate, anchor.coordinate)
+        }
+        guard let minY = points.map(\.coordinate.latitude).min(), let maxY = points.map(\.coordinate.latitude).max(),
+              let minX = points.map(\.coordinate.longitude).min(), let maxX = points.map(\.coordinate.longitude).max(),
+              let bounds = LibraryMapArea(south: minY, north: maxY, west: minX, east: maxX) else { return ([], []) }
+        var assets = try libraryMapAssets(in: bounds, scope: scope, members: Set(points.map(\.id)))
+        let db = try preparedDatabase(scope: scope)
+        let allowed = try collectionPayload(GraphSnapshot.self, key: GraphSnapshot.key, scope: scope)?.visible ?? []
+        let directory = try collectionPayload([LibraryPerson].self, key: LibraryIndexCard.people.rawValue, scope: scope) ?? []
+        let rows = try db.query("""
+        SELECT d.asset_id,p.value FROM json_each(?) ids
+        JOIN cache.asset_details d ON d.scope=? AND d.asset_id=ids.value
+        JOIN json_each(d.person_ids) p
+        UNION
+        SELECT c.asset_id,substr(c.catalog_key,8) FROM json_each(?1) ids
+        JOIN library_assets c ON c.scope=?2 AND c.asset_id=ids.value AND c.catalog_key LIKE 'person:%'
+        """, [.text(Self.encode(assets.map(\.id))), .text(scope.cacheNamespace)]) { ($0.text(0), $0.text(1)) }
+        if let person {
+            let matches = Set(rows.filter { $0.1 == person && allowed.contains(person) }.map(\.0))
+            assets.removeAll { !matches.contains($0.id) }
+        }
+        let present = Set(rows.map(\.1)).intersection(allowed)
+        return (CityVisit.group(assets), directory.filter { present.contains($0.id) })
+    }
+}
+
+extension SQLiteLibraryIndexStore {
+    func updatePair(_ a: String, _ b: String, decision: String, scope: MediaAccountScope) throws {
+        guard let snapshot = try collectionPayload(GraphSnapshot.self, key: GraphSnapshot.key, scope: scope),
+              snapshot.visible.contains(a), snapshot.visible.contains(b) else { throw TimelineReadError.invalidResponse }
+        var preferences = snapshot.preferences
+        preferences[PeopleGraph.pair(a, b)] = decision.isEmpty ? nil : decision
+        try saveCollectionPayload(GraphSnapshot(visible: snapshot.visible, preferences: preferences, evidence: snapshot.evidence),
+                                  key: GraphSnapshot.key, scope: scope)
+    }
+
+    /// 语义卡片和图谱证据只保存引用；重新打开时必须按已接受代际核对删除、归档和归属。
+    func acceptedAssets(_ ids: [String], scope: MediaAccountScope) throws -> [TimelineAssetSummary] {
+        guard !ids.isEmpty, try canRead(scope) else { return [] }
+        let db = try preparedDatabase(scope: scope)
+        return try db.query("""
+        SELECT a.asset_id,a.owner_id,a.captured_at,a.uploaded_at,a.local_offset_hours,
+               a.kind,a.duration_ms,a.aspect_ratio,a.is_favorite,a.live_photo_video_id,
+               a.stack_id,a.stack_asset_count,a.projection_type,a.thumbhash,a.updated_at
+        FROM json_each(?) ids JOIN assets a ON a.asset_id=ids.value
+        JOIN sync_state s ON s.scope=a.scope AND s.accepted_generation=a.generation
+        WHERE a.scope=? AND a.owner_id=? AND a.tombstone=0 AND a.is_trashed=0
+          AND a.visibility='timeline' AND a.kind IN ('image','video') ORDER BY ids.key
+        """, [.text(Self.encode(ids)), .text(scope.cacheNamespace), .text(scope.userID)]) { row in
+            try Task.checkCancellation()
+            return TimelineAssetSummary(id: row.text(0), ownerID: row.text(1), capturedAt: row.date(2), uploadedAt: row.date(3),
+                                        localOffsetHours: row.double(4), mediaKind: row.text(5) == "video" ? .video : .image,
+                                        durationMilliseconds: row.optionalInt(6), aspectRatio: row.double(7), isFavorite: row.bool(8),
+                                        visibility: .timeline, livePhotoVideoID: row.optionalText(9),
+                                        stack: row.optionalText(10).map { .init(id: $0, assetCount: max(1, row.optionalInt(11) ?? 1)) },
+                                        projectionType: row.optionalText(12), thumbhash: row.optionalText(13), thumbnailRevision: row.date(14))
+        }
+    }
+}
+
+nonisolated struct OfflineCoverage: Sendable {
+    let total: Int
+    let details: Int
+    let people: Int
+}
+
+extension SQLiteLibraryIndexStore {
+    func offlineCoverage(scope: MediaAccountScope) throws -> OfflineCoverage? {
+        guard try canRead(scope) else { return nil }
+        let db = try preparedDatabase(scope: scope)
+        return try db.queryOne("""
+        SELECT count(*),count(d.asset_id),count(d.person_ids)
+        FROM assets a JOIN sync_state s ON s.scope=a.scope AND s.accepted_generation=a.generation
+        LEFT JOIN cache.asset_details d ON d.scope=a.scope AND d.asset_id=a.asset_id
+        WHERE a.scope=? AND a.owner_id=? AND a.tombstone=0 AND a.is_trashed=0
+          AND a.visibility='timeline' AND a.kind IN ('image','video')
+        """, [.text(scope.cacheNamespace), .text(scope.userID)]) { row in
+            OfflineCoverage(total: row.int(0), details: row.int(1), people: row.int(2))
+        }
+    }
+
+    // 只补旧缓存缺失的关联，避免覆盖更新的详情或由浏览触发逐张下载。
+    func fillPeople(_ values: [String: [String]], scope: MediaAccountScope) throws {
+        guard try canRead(scope), !values.isEmpty else { return }
+        let db = try preparedDatabase(scope: scope)
+        try db.transaction {
+            try db.execute("""
+            UPDATE cache.asset_details AS d SET person_ids=p.value
+            FROM json_each(?) p WHERE d.scope=? AND d.asset_id=p.key AND d.person_ids IS NULL
+            """, [.text(Self.encode(values)), .text(scope.cacheNamespace)])
+        }
     }
 }

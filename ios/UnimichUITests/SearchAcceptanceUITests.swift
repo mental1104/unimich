@@ -71,6 +71,19 @@ final class SearchAcceptanceUITests: XCTestCase {
         let title = app.staticTexts["graph-focus"]
         XCTAssertEqual(title.label, "Alex")
         capture("live-graph", app: app)
+        app.buttons["Network"].firstMatch.tap()
+        XCTAssertTrue(app.buttons.matching(identifier: "network-node").firstMatch.waitForExistence(timeout: 8))
+        capture("live-network", app: app)
+        app.buttons["Person"].firstMatch.tap()
+        let pair = app.buttons.matching(identifier: "graph-pair").firstMatch
+        XCTAssertTrue(pair.waitForExistence(timeout: 6))
+        if !pair.isHittable { app.swipeUp() }
+        pair.tap()
+        let done = app.buttons["pair-done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 6))
+        capture("live-pair", app: app)
+        done.tap()
+        if !neighbor.isHittable { app.swipeDown() }
         neighbor.tap()
         XCTAssertTrue(title.wait(for: \.label, toEqual: "Robin", timeout: 6))
         capture("live-refocus", app: app)
@@ -81,6 +94,13 @@ final class SearchAcceptanceUITests: XCTestCase {
         XCTAssertTrue(people.firstMatch.isHittable)
         XCTAssertTrue(app.frame.contains(location.frame))
         capture("live-returned", app: app)
+        location.tap()
+        XCTAssertTrue(app.staticTexts["city-title"].firstMatch.waitForExistence(timeout: 8))
+        sleep(2)
+        capture("live-city", app: app)
+        app.buttons["Within 1 km"].firstMatch.tap()
+        app.buttons["city-done"].firstMatch.tap()
+        XCTAssertTrue(people.firstMatch.waitForExistence(timeout: 6))
     }
 
     @MainActor func testPhotoDetails() {

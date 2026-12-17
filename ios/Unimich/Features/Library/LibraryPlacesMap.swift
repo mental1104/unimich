@@ -55,7 +55,10 @@ struct LibraryPlacesMap: View {
         mode == .photos || mode == .counts || (mode == .heat && (viewport?.zoom ?? 0) >= 13)
     }
 
+    @AppStorage("map-use-online-base") private var online = false
+
     private var styleURL: URL? {
+        if !online || failed || locations?.mapStyles == nil { return OfflineAtlas.styleURL }
         guard let styles = locations?.mapStyles, styles.enabled else { return nil }
         return colorScheme == .dark ? styles.dark : styles.light
     }
@@ -67,8 +70,9 @@ struct LibraryPlacesMap: View {
                 NativeLibraryPlacesMap(styleURL: styleURL, snapshot: snapshot, place: place, animated: !reduceMotion,
                                        mode: mode, cityFocus: cityFocus, cities: cityMode ? distribution : nil, onGroup: onGroup,
                                        cameraChanged: { viewport = $0 },
-                                       didLoadStyle: { failed = false }, didFail: { failed = true },
+                                       didLoadStyle: { if styleURL != OfflineAtlas.styleURL { failed = false } }, didFail: { failed = true },
                                        visible: { visibleArea = $0 }, tapped: { onArea?($0, false) })
+                    .id(styleURL)
             }
             if let viewport, !failed, styleURL != nil {
                 if showsPins {
@@ -81,7 +85,7 @@ struct LibraryPlacesMap: View {
                     }
                 }
             }
-            if failed || locations?.mapStyles?.enabled == false {
+            if failed || (online && locations?.mapStyles?.enabled == false) {
                 Text("Map Unavailable")
                     .font(.caption)
                     .padding(8)
@@ -191,7 +195,24 @@ struct LibraryPlacesMap: View {
                 }
             }
         }
-        .task(id: locations?.mapEndpoint) {
+        .overlay(alignment: .topTrailing) {
+            Button {
+                failed = false
+                online.toggle()
+            } label: {
+                Label(online ? studio("在线底图", "Online") : studio("离线市界", "Offline"),
+                      systemImage: online ? "globe" : "map")
+                    .font(.caption.bold()).padding(10).background(.regularMaterial, in: Capsule())
+            }.padding(8).accessibilityIdentifier("map-base")
+        }
+        .overlay(alignment: .bottomLeading) {
+            if styleURL == OfflineAtlas.styleURL {
+                Button("CTAmap 2.0") { showsAttribution = true }
+                    .font(.caption2).padding(5).background(.regularMaterial, in: Capsule()).padding(5)
+            }
+        }
+        .task(id: online ? locations?.mapEndpoint : nil) {
+            guard online else { return }
             do {
                 try await locations?.loadMapStyles()
             } catch {
@@ -200,7 +221,7 @@ struct LibraryPlacesMap: View {
                 }
             }
         }
-        .onChange(of: styleURL) { failed = false }
+        .onChange(of: online) { failed = false }
     }
 
     private func cityLabels(_ data: LibraryCityDistribution, _ viewport: LibraryMapViewport) -> [LibraryMapGroup] {
@@ -380,6 +401,7 @@ private struct NativeLibraryPlacesMap: UIViewRepresentable {
         }
 
         func mapView(_ view: MLNMapView, didFinishLoading style: MLNStyle) {
+            if value?.styleURL == OfflineAtlas.styleURL { OfflineAtlas.install(in: style) }
             let source = MLNShapeSource(identifier: "remmich-places", shape: nil, options: nil)
             let overview = Self.heatmap("remmich-places-overview", source: source, radiusStops: [0, 8, 22, 52])
             let detail = Self.heatmap("remmich-places-detail", source: source, radiusStops: [0, 2, 4, 4, 8, 7, 12, 12, 16, 18])
@@ -556,5 +578,24 @@ nonisolated enum LibraryPlacesMapBounds {
             sw: .init(latitude: max(-mercatorLatitudeLimit, south - latitudePadding), longitude: west - longitudePadding),
             ne: .init(latitude: min(mercatorLatitudeLimit, north + latitudePadding), longitude: east + longitudePadding)
         )
+    }
+}
+
+/// 内置市界只依赖 App 包内资源，不使用远端样式、字体、瓦片或设备定位。
+enum OfflineAtlas {
+    static let styleURL = Bundle.main.url(forResource: "UnimichOffline", withExtension: "json")
+    static let boundaries = Bundle.main.url(forResource: "china-cities", withExtension: "json")
+
+    static func install(in style: MLNStyle) {
+        guard let boundaries, style.source(withIdentifier: "local-cities") == nil else { return }
+        let source = MLNShapeSource(identifier: "local-cities", url: boundaries, options: nil)
+        style.addSource(source)
+        let fill = MLNFillStyleLayer(identifier: "local-land", source: source)
+        fill.fillColor = NSExpression(forConstantValue: UIColor(red: 0.17, green: 0.29, blue: 0.35, alpha: 1))
+        style.addLayer(fill)
+        let borders = MLNLineStyleLayer(identifier: "local-borders", source: source)
+        borders.lineWidth = NSExpression(forConstantValue: 0.9)
+        borders.lineColor = NSExpression(forConstantValue: UIColor.white.withAlphaComponent(0.38))
+        style.addLayer(borders)
     }
 }

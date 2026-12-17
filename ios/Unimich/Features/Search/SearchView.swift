@@ -22,6 +22,8 @@ struct SearchView: View {
         private var searchCompletion: ((NativeSearchQuery) -> Void)?
         private var presetManagerOverride: LibraryManagementController?
     #endif
+    @State private var cloudSearch = false
+    @State private var allPeople = false
     @State private var query = NativeSearchQuery()
     /// 搜索展示与查询、请求分开持有；退出只恢复导航控件，不完成请求或切换账号。
     @State private var isSearchPresented = false
@@ -87,8 +89,10 @@ struct SearchView: View {
                 return source
             }
         #endif
-        guard media.localSearch.status != nil else { return source }
-        return media.localSearch.reader(cloud: source)
+        if cloudSearch { return source }
+        guard query.queryAssetID == nil else { return nil }
+        guard media.localSearch.status != nil else { return nil }
+        return media.localSearch.reader(cloud: nil, allPeople: allPeople)
     }
 
     /// 正常/发布搜索始终使用当前媒体账号管理器，只有明确DEBUG宿主能注入隔离会话。
@@ -230,6 +234,9 @@ struct SearchView: View {
                                 .disabled(loadingTags)
                         }
                         DisclosureGroup("People") {
+                            if !cloudSearch && query.personIDs.count > 1 {
+                                Toggle(studio("全部人物同框", "All selected people together"), isOn: $allPeople)
+                            }
                             if let peopleError {
                                 Text(peopleError).font(.caption)
                             }
@@ -274,7 +281,11 @@ struct SearchView: View {
                 LazyVGrid(columns: [.init(.adaptive(minimum: 100, maximum: 180), spacing: 2)], spacing: 2) {
                     ForEach(store.assets) { asset in
                         Button { open(asset) } label: {
-                            SearchResultCover(assetID: asset.id, revision: asset.thumbnailRevision, media: media)
+                            if cloudSearch || searchReader != nil {
+                                SearchResultCover(assetID: asset.id, revision: asset.thumbnailRevision, media: media)
+                            } else {
+                                LocalCover(asset: asset, media: media)
+                            }
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(L10n.string(asset.mediaKind == .video ? "Open video" : "Open photo"))
@@ -318,8 +329,13 @@ struct SearchView: View {
             #if DEBUG
                 guard presetManagerOverride == nil else { return }
             #endif
-            await media.localSearch.prepare()
+            await media.localSearch.prepare(readOnly: true)
         }
+        .onChange(of: cloudSearch) {
+            people = []; suggestions = [:]; devices = []; tagChoices = []
+            searchRequestRevision = UUID()
+        }
+        .onChange(of: allPeople) { searchRequestRevision = UUID() }
         .onChange(of: media.localSearch.status?.generation) { _, _ in searchRequestRevision = UUID() }
         .task(id: SearchExecutionKey(query: query, revision: searchRequestRevision)) { await search() }
         .task(id: sidebarRequest?.id) {
@@ -345,6 +361,8 @@ struct SearchView: View {
             handledSidebarRequest = nil
             presetExpansionRequest = nil
             isSearchPresented = false
+            cloudSearch = false
+            allPeople = false
             people = []
             peopleError = nil
             tagChoices = []
@@ -392,8 +410,19 @@ struct SearchView: View {
         }
     }
 
+    @State private var coverage: OfflineCoverage?
+
     private var localIndexStatus: some View {
         VStack(alignment: .leading, spacing: 6) {
+            Picker("", selection: $cloudSearch) {
+                Text(studio("本机索引", "On device")).tag(false)
+                Text(studio("云端搜索", "Cloud search")).tag(true)
+            }.pickerStyle(.segmented).accessibilityIdentifier("search-source")
+            if !cloudSearch, let coverage, coverage.total > 0 {
+                Text(studio("时间线 \(coverage.total) · 详情 \(coverage.details) · 已核对人物 \(coverage.people)",
+                            "Timeline \(coverage.total) · Details \(coverage.details) · People checked \(coverage.people)"))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if media.localSearch.syncing {
                 ProgressView(L10n.string(media.localSearch.progressMessage))
                 Text("\(media.localSearch.rowsSynced) items read").font(.caption)
@@ -402,8 +431,11 @@ struct SearchView: View {
                 Text("Local index: \(status.count) items").font(.caption)
                 Text(status.updatedAt, format: .dateTime).font(.caption).foregroundStyle(.secondary)
             }
-            if media.localSearch.status == nil, source != nil {
-                Text("The first local index is not ready. Search currently uses the server.")
+            if !cloudSearch, query.queryAssetID != nil {
+                Text(studio("以图搜图需要切换至云端搜索。", "Select cloud search to find similar photos."))
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if !cloudSearch, media.localSearch.status == nil, source != nil {
+                Text(studio("本机搜索索引尚未就绪，请先同步或选择云端搜索。", "Sync the local index first or select cloud search."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if store.cloudSupplementCount > 0 {
@@ -414,6 +446,11 @@ struct SearchView: View {
             }
             Button("Refresh local search index") { Task { await media.localSearch.prepare(force: true) } }
                 .disabled(media.localSearch.syncing)
+        }
+        .task(id: "\(media.management.generation)|\(String(describing: media.localSearch.status?.generation))") {
+            coverage = nil
+            let result = try? await media.offlineCoverage()
+            if !Task.isCancelled { coverage = result }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityIdentifier("local-search-index-status")
@@ -443,7 +480,7 @@ struct SearchView: View {
     private func referenceCard(_ assetID: String) -> some View {
         HStack {
             if let referencePreview, referencePreview.id == assetID {
-                LibraryAssetCover(assetID: assetID, revision: referencePreview.thumbnailRevision, media: media)
+                LocalCover(asset: referencePreview, media: media)
                     .frame(width: 56, height: 56).clipped().accessibilityHidden(true)
             } else {
                 Image(systemName: "photo.on.rectangle.angled").frame(width: 56, height: 56).accessibilityHidden(true)
@@ -471,7 +508,7 @@ struct SearchView: View {
     /// 加载当前账号官方标签，不清除所选条件；候选失败或跨账号迟到均不能变成另一账号的列表。
     private func loadTags() async {
         guard let source, !loadingTags else { return }
-        let owner = media.management.generation
+        let owner = media.management.generation, remote = cloudSearch
         loadingTags = true
         tagChoicesError = nil
         defer {
@@ -480,28 +517,28 @@ struct SearchView: View {
             }
         }
         do {
-            let values = try await source.searchTags()
+            let values = cloudSearch ? try await source.searchTags() : try await media.localSearch.tags()
             try Task.checkCancellation()
-            guard owner == media.management.generation else { return }
+            guard remote == cloudSearch, owner == media.management.generation else { return }
             tagChoices = values
         } catch {
-            guard owner == media.management.generation, !Task.isCancelled else { return }
+            guard remote == cloudSearch, owner == media.management.generation, !Task.isCancelled else { return }
             tagChoicesError = "Tags could not be loaded. Check permissions and connection. Your filter has been kept."
         }
     }
 
     /// 按当前账号加载人物；跨账号/端点的迟到候选不可发布，不把权限失败当作空列表。
     private func loadPeople() async {
-        let owner = media.management.generation
+        let owner = media.management.generation, remote = cloudSearch
         guard let source else { return }
         peopleError = nil
         do {
-            let values = try await source.libraryPeople()
+            let values = cloudSearch ? try await source.libraryPeople() : (try await source.indexedGraph()?.0.people ?? [])
             try Task.checkCancellation()
-            guard owner == media.management.generation else { return }
+            guard remote == cloudSearch, owner == media.management.generation else { return }
             people = values.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
         } catch {
-            guard owner == media.management.generation, !Task.isCancelled else { return }
+            guard remote == cloudSearch, owner == media.management.generation, !Task.isCancelled else { return }
             peopleError = "People could not be loaded. Check permissions and connection."
         }
     }
@@ -509,7 +546,7 @@ struct SearchView: View {
     /// 读取账号内全部型号再按产品别名分组；不沿用单相机厂商约束，迟到响应和取消均不得发布。
     private func loadDevices() async {
         guard let source, !loadingDevices else { return }
-        let owner = media.management.generation
+        let owner = media.management.generation, remote = cloudSearch
         loadingDevices = true
         deviceError = nil
         defer {
@@ -518,12 +555,12 @@ struct SearchView: View {
             }
         }
         do {
-            let values = try await source.searchSuggestions(.cameraModel, query: .init())
+            let values = cloudSearch ? try await source.searchSuggestions(.cameraModel, query: .init()) : (try await media.localSearch.choices(.init())[.cameraModel] ?? [])
             try Task.checkCancellation()
-            guard owner == media.management.generation else { return }
+            guard remote == cloudSearch, owner == media.management.generation else { return }
             devices = NativeCaptureDeviceCatalog.options(values)
         } catch {
-            guard owner == media.management.generation, !Task.isCancelled else { return }
+            guard remote == cloudSearch, owner == media.management.generation, !Task.isCancelled else { return }
             deviceError = "Capture devices could not be loaded. Check permissions and connection. Your selection has been kept."
         }
     }
@@ -531,7 +568,7 @@ struct SearchView: View {
     /// 读取当前账号候选；仅在账号/厂商/型号未变化时发布，不清空已选条件或访问公共地名服务。
     private func loadChoices() async {
         guard let source, !loadingSuggestions else { return }
-        let owner = media.management.generation
+        let owner = media.management.generation, remote = cloudSearch
         let requested = query
         loadingSuggestions = true
         suggestionError = nil
@@ -541,6 +578,12 @@ struct SearchView: View {
             }
         }
         do {
+            if !cloudSearch {
+                let local = try await media.localSearch.choices(requested)
+                guard !Task.isCancelled, owner == media.management.generation, !cloudSearch, requested == query else { return }
+                suggestions = local
+                return
+            }
             async let cities = source.searchSuggestions(.city, query: requested)
             async let countries = source.searchSuggestions(.country, query: requested)
             async let states = source.searchSuggestions(.state, query: requested)
@@ -549,10 +592,10 @@ struct SearchView: View {
             async let lenses = source.searchSuggestions(.cameraLensModel, query: requested)
             let values = try await (cities, makes, models, countries, states, lenses)
             try Task.checkCancellation()
-            guard owner == media.management.generation, requested.cameraMake == query.cameraMake, requested.cameraModel == query.cameraModel else { return }
+            guard remote == cloudSearch, owner == media.management.generation, requested.cameraMake == query.cameraMake, requested.cameraModel == query.cameraModel else { return }
             suggestions = [.city: values.0, .cameraMake: values.1, .cameraModel: values.2, .country: values.3, .state: values.4, .cameraLensModel: values.5]
         } catch {
-            guard owner == media.management.generation, !Task.isCancelled else { return }
+            guard remote == cloudSearch, owner == media.management.generation, !Task.isCancelled else { return }
             suggestionError = "Filter choices could not be loaded. You can still enter values manually."
         }
     }

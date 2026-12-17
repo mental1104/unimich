@@ -13,7 +13,7 @@ nonisolated enum LibraryMapMode: String, CaseIterable, Sendable {
     }
 }
 
-nonisolated struct LibraryMapPoint: Sendable {
+nonisolated struct LibraryMapPoint: Identifiable, Sendable {
     let id: String
     let revision: Date
     let coordinate: PlaceCoordinate

@@ -14,6 +14,8 @@ extension LibraryPerson {
 nonisolated struct GraphEvidence: Codable {
     let from, to, kind: String
     let count: Int
+    var photo: String?
+    var other: String?
 }
 
 nonisolated struct PeopleGraph {
@@ -26,6 +28,7 @@ nonisolated struct PeopleGraph {
 
     let people: [LibraryPerson]
     let me: String?
+    let decisions: [String: String]
     private let neighbors: [String: [Link]]
 
     func links(_ id: String) -> [Link] { neighbors[id] ?? [] }
@@ -33,6 +36,7 @@ nonisolated struct PeopleGraph {
     // 只投影当前可见的服务端证据，不在端侧推断关系。人工确认可以没有合照。
     init(people: [LibraryPerson], facts: [GraphEvidence], preferences: [String: String]) {
         self.people = people
+        decisions = preferences
         let directory = Dictionary(people.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         me = preferences["self"].flatMap { directory[$0]?.id }
         var pairs = [String: [GraphEvidence]]()
@@ -65,4 +69,33 @@ nonisolated struct GraphSnapshot: Codable, Sendable {
     let visible: Set<String>
     let preferences: [String: String]
     let evidence: [GraphEvidence]?
+}
+
+extension PeopleGraph {
+    nonisolated static func pair(_ a: String, _ b: String) -> String { [a, b].sorted().joined(separator: ":") }
+
+    func common(_ a: String, _ b: String) -> [LibraryPerson] {
+        let other = Set(links(b).map(\.id))
+        return links(a).filter { other.contains($0.id) }.map(\.person)
+    }
+
+    /// 只遍历已同步且未被排除的边，不将路径写回成直接关系。
+    func path(_ a: LibraryPerson, _ b: LibraryPerson) -> [LibraryPerson] {
+        var queue = [a], position = 0
+        var parents = [a.id: a]
+        while position < queue.count {
+            let current = queue[position]
+            position += 1
+            if current.id == b.id {
+                var route = [current]
+                while let last = route.last, last.id != a.id, let parent = parents[last.id] { route.append(parent) }
+                return route.reversed()
+            }
+            for next in links(current.id) where parents[next.id] == nil {
+                parents[next.id] = current
+                queue.append(next.person)
+            }
+        }
+        return []
+    }
 }

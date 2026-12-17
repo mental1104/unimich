@@ -7,6 +7,12 @@ struct LibraryMapDistributionTests {
         try .init(id: id, revision: .distantPast, coordinate: #require(PlaceCoordinate(latitude: lat, longitude: lon)), place: nil)
     }
 
+    @Test func localCityRadiusCrossesDateLine() throws {
+        let origin = try point("a", 0, 179.999).coordinate
+        #expect(try CityVisit.near(origin, point("b", 0, -179.999).coordinate))
+        #expect(try !CityVisit.near(origin, point("c", 0, -179.98).coordinate))
+    }
+
     @Test func groupsAcrossDateLineKeepCoincidentMembersAndRespectZoom() throws {
         let points = try [point("latest", 0, 179.99), point("same", 0, 179.99), point("near", 0, -179.99), point("outside", 0, 0)]
         let size = CGSize(width: 400, height: 300)

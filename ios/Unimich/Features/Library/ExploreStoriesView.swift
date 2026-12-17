@@ -62,13 +62,23 @@ struct ExploreStoriesView: View {
                 return Self.fixture(anchor)
             }
         #endif
-        if anchor == nil, refresh == 0, let cached = try await source.indexedLibraryValue([ExploreStory].self, key: "explore-stories") {
-            return cached
+        let cached = try await source.indexedLibraryValue([ExploreStory].self, key: "explore-stories") ?? []
+        let snapshot = try await source.indexedLibraryValue(ExploreOffline.self, key: ExploreOffline.key) ?? ExploreOffline()
+        let stories: [ExploreStory]
+        if let anchor {
+            let photos = snapshot.walks[anchor] ?? cached.first { $0.photos.contains { $0.id == anchor } }?.photos
+                ?? snapshot.walks.values.first { $0.contains { $0.id == anchor } } ?? []
+            stories = [.init(kind: "walk", zh: "", en: "", photos: photos.sorted { $0.id == anchor && $1.id != anchor })]
+        } else {
+            stories = refresh == 0 ? cached : cached.shuffled()
         }
-        guard let client = media.management.client, let scope = media.scope, scope == media.management.backupScope else { return [] }
-        let result = try await client.exploreStories(anchor: anchor)
-        guard media.management.client === client, scope == media.scope, scope == media.management.backupScope else { throw CancellationError() }
-        return result
+        let ids = Array(Set(stories.flatMap { $0.photos.map(\.id) }))
+        let visible = Set(try await source.indexedAssets(ids).map(\.id))
+        return stories.compactMap { story in
+            let photos = story.photos.filter { visible.contains($0.id) }
+            guard !photos.isEmpty else { return nil }
+            return ExploreStory(kind: story.kind, zh: story.zh, en: story.en, photos: photos)
+        }
     }
 
     private static func strip(_ photos: [ExploreStory.Photo], media: MediaLibraryController, select: @escaping (ExploreStory.Photo) -> Void) -> some View {
@@ -76,7 +86,7 @@ struct ExploreStoriesView: View {
             HStack(spacing: 10) {
                 ForEach(photos) { photo in
                     Button { select(photo) } label: {
-                        LibraryAssetCover(assetID: photo.id, revision: Date(timeIntervalSince1970: photo.revision), media: media)
+                        StoryCover(photo: photo, media: media, mode: .fill)
                             .frame(width: 156, height: 122)
                             .overlay(alignment: .bottomLeading) {
                                 Text(photo.day).font(.caption.bold()).monospacedDigit().foregroundStyle(.white)
@@ -107,8 +117,7 @@ struct ExploreStoriesView: View {
         var body: some View {
             NavigationStack {
                 VStack(spacing: 14) {
-                    ImmichThumbnail(descriptor: .init(assetID: photo.id, updatedAt: Date(timeIntervalSince1970: photo.revision),
-                                                      derivative: .preview, targetPixels: nil), media: media, contentMode: .fit)
+                    StoryCover(photo: photo, media: media, mode: .fit)
                         .id(photo.id)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     if failed {
@@ -156,7 +165,7 @@ struct ExploreStoriesView: View {
                     do {
                         let response = try await load(photo.id)
                         try Task.checkCancellation()
-                        results = Array((response.first?.photos ?? []).dropFirst())
+                        results = (response.first?.photos ?? []).filter { $0.id != photo.id }
                     } catch {
                         if !Task.isCancelled { failed = true }
                     }
@@ -175,4 +184,16 @@ struct ExploreStoriesView: View {
                     .init(kind: "outside", zh: "主题之外的旧照片", en: "Beyond the usual themes", photos: Array(photos.reversed()))]
         }
     #endif
+}
+
+private struct StoryCover: View {
+    let photo: ExploreStory.Photo
+    let media: MediaLibraryController
+    let mode: ContentMode
+    @Environment(\.displayScale) private var scale
+
+    var body: some View {
+        let descriptor = LibraryCollectionCardMetrics.coverDescriptor(.init(id: photo.id, revision: Date(timeIntervalSince1970: photo.revision)), scale: scale)
+        ImmichThumbnail(descriptor: descriptor, media: media, contentMode: mode, cacheOnly: true)
+    }
 }

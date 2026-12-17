@@ -52,6 +52,8 @@ struct ExploreTopicsView<Fallback: View>: View {
     let columns: [GridItem]
     @ViewBuilder let fallback: () -> Fallback
     @State private var deck: ExploreDeck?
+    @State private var localCovers: [String: TimelineAssetSummary] = [:]
+    @State private var requestedCloud = false
     @State private var expanded = false
     @State private var failed = false
     @State private var legacy = false
@@ -95,7 +97,7 @@ struct ExploreTopicsView<Fallback: View>: View {
             if legacy {
                 fallback()
             } else if failed {
-                Button(L10n.string("Retry")) { deck = nil; failed = false; retry += 1 }
+                Button(studio("从云端加载主题", "Load topics from cloud")) { requestedCloud = true; deck = nil; failed = false; retry += 1 }
             } else if let deck {
                 if deck.cards.isEmpty {
                     Text(exploreChinese ? "暂无照片主题" : "No photo topics yet").foregroundStyle(.secondary)
@@ -121,10 +123,15 @@ struct ExploreTopicsView<Fallback: View>: View {
                     return
                 }
             #endif
-            if let topics = try? await source.indexedLibraryValue(ExploreTopics.self, key: "explore-topics"), !Task.isCancelled {
+            if !requestedCloud, let topics = try? await source.indexedLibraryValue(ExploreTopics.self, key: "explore-topics"), !Task.isCancelled {
+                let ids = Set(topics.themes.values.flatMap(\.ids))
+                let assets = (try? await source.indexedAssets(Array(ids))) ?? []
+                guard !Task.isCancelled else { return }
+                localCovers = Dictionary(uniqueKeysWithValues: assets.map { ($0.id, $0) })
                 deck = ExploreDeck(topics)
                 return
             }
+            guard requestedCloud else { failed = true; return }
             guard let client = media.management.client, let scope = media.scope, scope == media.management.backupScope else {
                 legacy = true
                 return
@@ -153,9 +160,15 @@ struct ExploreTopicsView<Fallback: View>: View {
         } label: {
             Color.secondary.opacity(0.15)
                 .overlay {
-                    ImmichThumbnail(descriptor: .init(assetID: card.covers[0], updatedAt: .init(timeIntervalSince1970: 0),
-                                                      derivative: hero ? .preview : .thumbnail, targetPixels: nil),
-                                    media: media, contentMode: .fill)
+                    if requestedCloud {
+                        ImmichThumbnail(descriptor: .init(assetID: card.covers[0], updatedAt: .init(timeIntervalSince1970: 0),
+                                                          derivative: hero ? .preview : .thumbnail, targetPixels: nil),
+                                        media: media, contentMode: .fill)
+                    } else if let asset = card.covers.compactMap({ localCovers[$0] }).first {
+                        LocalCover(asset: asset, media: media).scaledToFill()
+                    } else {
+                        Image(systemName: "photo").foregroundStyle(.secondary)
+                    }
                 }
                 .overlay(LinearGradient(colors: [.clear, .black.opacity(0.72)], startPoint: .top, endPoint: .bottom))
                 .overlay(alignment: .bottomLeading) {
@@ -202,6 +215,7 @@ struct ExploreThemeGallery: View {
     let title: String
     let anchor: String?
     @State private var pages = ExplorePages()
+    @State private var cloud = false
     @State private var failed = false
     @State private var selection: RandomPhotoSelection?
     @Namespace private var namespace
@@ -213,8 +227,10 @@ struct ExploreThemeGallery: View {
                     Button {
                         selection = RandomPhotoSelection(assetID: asset.id, assets: pages.assets, contentName: title)
                     } label: {
-                        LibraryAssetCover(assetID: asset.id, revision: asset.thumbnailRevision, media: media)
-                            .aspectRatio(1, contentMode: .fit).clipped().contentShape(.rect)
+                        if cloud {
+                            LibraryAssetCover(assetID: asset.id, revision: asset.thumbnailRevision, media: media)
+                                .aspectRatio(1, contentMode: .fit).clipped().contentShape(.rect)
+                        } else { LocalCover(asset: asset, media: media) }
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(asset.capturedAt.formatted())
@@ -223,7 +239,7 @@ struct ExploreThemeGallery: View {
                 if failed {
                     Button(L10n.string("Retry")) { failed = false }
                 } else if pages.needsPage {
-                    ProgressView().task(id: pages.after) { await load() }
+                    ProgressView().task(id: "\(pages.seed)|\(pages.after ?? "")") { await load() }
                 }
             }
             if !pages.needsPage && pages.assets.isEmpty {
@@ -234,6 +250,13 @@ struct ExploreThemeGallery: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
+                Button {
+                    cloud.toggle()
+                    failed = false
+                    pages = ExplorePages()
+                } label: {
+                    Image(systemName: cloud ? "icloud.fill" : "internaldrive")
+                }.accessibilityLabel(cloud ? studio("查看本机", "View local") : studio("查看云端全部结果", "View all cloud results"))
                 Button("Shuffle", systemImage: "shuffle") {
                     failed = false
                     pages = ExplorePages()
@@ -256,6 +279,19 @@ struct ExploreThemeGallery: View {
                     return
                 }
             #endif
+            if !cloud {
+                let snapshot = try await source.indexedLibraryValue(ExploreOffline.self, key: ExploreOffline.key) ?? ExploreOffline()
+                let topics = try await source.indexedLibraryValue(ExploreTopics.self, key: "explore-topics")
+                let stories = try await source.indexedLibraryValue([ExploreStory].self, key: "explore-stories") ?? []
+                let ids = snapshot.members(theme: theme, anchor: anchor, topics: topics, stories: stories)
+                let assets = try await source.indexedAssets(ids)
+                guard !Task.isCancelled, seed == pages.seed else { return }
+                try pages.append(anchor == nil ? assets.shuffled() : assets, total: assets.count, next: nil)
+                if let anchor, assets.first?.id == anchor {
+                    selection = RandomPhotoSelection(assetID: anchor, assets: assets, contentName: title)
+                }
+                return
+            }
             guard let client = media.management.client, let scope = media.scope, scope == media.management.backupScope else {
                 throw LibraryWriteError.unavailable
             }

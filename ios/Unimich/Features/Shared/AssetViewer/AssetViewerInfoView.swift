@@ -187,6 +187,7 @@ struct AssetViewerInfoView: View {
     var mapInteractionEnabled = false
     var mapInteractionRegionChanged: (CGRect?) -> Void = { _ in }
     var scrollDismissalBlockedChanged: (Bool) -> Void = { _ in }
+    @State private var cityAnchor: LibraryMapPoint?
     @State private var scrollAwayFromTop = false
     @State private var scrollInteractionActive = false
 
@@ -342,10 +343,23 @@ struct AssetViewerInfoView: View {
                 let coordinate = PlaceCoordinate(latitude: detail.latitude, longitude: detail.longitude)
                 if let address = locationSummary(for: detail) ?? coordinate.map(AssetMapCoordinateFormatting.string) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Label(address, systemImage: "mappin.and.ellipse")
-                            .font(.subheadline.weight(.medium))
-                            .textSelection(.enabled)
-                            .accessibilityIdentifier("asset-viewer-location")
+                        Button {
+                            guard let coordinate else { return }
+                            cityAnchor = LibraryMapPoint(id: asset.id, revision: asset.thumbnailRevision, coordinate: coordinate,
+                                                         place: TimelinePlace(city: detail.city, country: detail.country))
+                        } label: {
+                            HStack {
+                                Label(address, systemImage: "mappin.and.ellipse")
+                                Spacer()
+                                if coordinate != nil { Image(systemName: "chevron.right").foregroundStyle(.secondary) }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .disabled(coordinate == nil)
+                        .buttonStyle(.plain)
+                        .font(.subheadline.weight(.medium))
+                        .accessibilityIdentifier("asset-viewer-location")
+                        .sheet(item: $cityAnchor) { anchor in CityJournal(media: media, anchor: anchor) }
                         if showsMap, let coordinate {
                             AssetLocationMapView(coordinate: coordinate, place: place, viewportSize: viewportSize,
                                                  isSelected: mapIsSelected, interactionEnabled: mapInteractionEnabled,
@@ -353,8 +367,10 @@ struct AssetViewerInfoView: View {
                                                  interactionRegionChanged: mapInteractionRegionChanged)
                                 .environment(\.assetLocations, media.permitsCloudInfo(asset) ? locations : nil)
                                 .id(locations?.namespace)
-                            Link("Place data © OpenStreetMap · Photon", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
-                                .font(.caption2).foregroundStyle(.secondary)
+                            if media.permitsCloudInfo(asset) {
+                                Link("Place data © OpenStreetMap · Photon", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
                         }
                     }
                     .padding(12)

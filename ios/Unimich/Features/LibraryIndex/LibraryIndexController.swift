@@ -224,6 +224,7 @@ final class LibraryIndexController {
         } else {
             .off
         }
+        collections.localSearch = media?.localSearch
         locations?.preferencesDidChange = { [weak self] in self?.refreshPlaces() }
     }
 

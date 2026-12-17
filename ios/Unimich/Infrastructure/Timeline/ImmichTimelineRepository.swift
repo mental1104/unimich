@@ -1380,3 +1380,25 @@ extension ImmichTimelineRepository {
         try await collectionStore.saveCollectionPayload(snapshot, key: GraphSnapshot.key, scope: .init(session: session))
     }
 }
+
+extension ImmichTimelineRepository {
+    func updateGraphPair(_ a: String, _ b: String, decision: String, client: LibraryMutationClient) async throws {
+        let (_, owner) = try requestContext()
+        guard let session, let collectionStore, client.userID == session.userID, client.apiURL == activeEndpoint else {
+            throw TimelineReadError.routeUnavailable
+        }
+        let scope = MediaAccountScope(session: session)
+        try await client.setGraphPair(a, b, decision: decision)
+        try requireCurrent(owner)
+        try await collectionStore.updatePair(a, b, decision: decision, scope: scope)
+        try requireCurrent(owner)
+    }
+
+    func indexedAssets(_ ids: [String]) async throws -> [TimelineAssetSummary] {
+        guard let session, let collectionStore else { return [] }
+        let owner = generation
+        let result = try await collectionStore.acceptedAssets(ids, scope: .init(session: session))
+        try requireCurrent(owner)
+        return result
+    }
+}

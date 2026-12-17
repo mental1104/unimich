@@ -1,3 +1,12 @@
+2026-12-17 | 原生离线城市足迹、人物关系与探索搜索
+- 来源 dev 15c719997，沿用 Immich v3.4.2、Remmich 86410ce84，未同步上游。仅修改 ios 原生客户端与验证记录，保留 Go、自定义探索和图谱偏好接口，不改 Web、SDK、API、生产数据库和已发布迁移。
+- LibraryPlacesMap、AssetLocationMapView 默认复用内置市界，在线底图可选。LibraryDirectoryView 和 AssetViewerInfoView 进入 CityJournal，按拍摄地日期分段、年份、人物和跨市界一公里筛选。离线底图限中国市界，不含街道，未同步地点不计入时间线。
+- PeopleGraph、NetworkAtlas、PeopleGraphView 支持全局分页、最短路径、共同联系人、关联照片及确认、排除和重置。LibraryMutationClient 复用账号偏好，写入需联网。SQLiteLibraryIndexStore 核对可见代际、归属与删除状态。LibraryCollectionIndexController 轮换主题首页和漫游样本，ExploreTopicsView、ExploreStoriesView 读取同步引用，不下发 CLIP 向量，不运行端侧模型。
+- SearchView、LocalSearchController、LocalSearchIndex 和 LocalSearchQuery 默认本机查询，支持人物交集、地点与标签候选、覆盖计数。搜索完整快照独立更新，人物缺项按代际分批从已发布快照补齐。保留主动云端搜索。联网审计与例外见 ios/docs/web-mobile-parity.md。未缓存封面可能为空，搜索变更可能滞后。旧版可忽略新增缓存键和空人物数组。
+- Unimich 0.7.1 (5)，Xcode 27.2，13 组 174 项测试通过。包含真实 SQLite 搜索快照中多人同框、同一人物多次出现、跨城市筛选和候选，图谱偏好 HTTP 替身、路径、共同联系人、主题轮换、连续拍摄日、跨日期线半径及隐藏、回收站和非本人条目过滤。额外在独立内存库执行人物补齐与目录并集 SQL，旧值、跨账号和去重检查通过。
+- iPhone 17e 和 iPad Pro 13 英寸 M5 模拟器合成数据实测通过，打开照片信息、图谱全局与个人切换、人物对与共同联系人、跳转和回退、城市页和附近切换。修正 iPad 列表复用、地址空白区点击与城市页对比度。城市及关联照片为空状态，真实大图库、全进程断网抓包、生产关系写入、真机及官方客户端未验证。
+- 隔离 arm64 Debug 源码摘要 187b49dbc88c，签名校验、暂存代码与签名来源比对通过。保留 148 MiB 安装包与测试证据，清理本轮 4 个过期包约 592 MiB 及约 2.7 GiB 临时签名工作区缓存。iPhone 15 Pro 与 iPad Pro 11 英寸第四代均无法通过安装前检查，CoreDevice 4016，未更新真机。出现跨账号显示、浏览意外联网或同步异常时回退本次提交并恢复上版客户端，保留本机图库，已写回的关系需通过原偏好接口恢复。
+
 2026-12-17 | 原生人物图谱与本机照片信息读取
 - 来源 dev 9744e1abc，沿用 Immich v3.4.2、Remmich 86410ce84，未同步上游。新增 PeopleGraph、PeopleGraphView，从照片人物和人物目录可进入原生人物页、按头像切换中心、返回上一级、按名字选择、查看已同步照片。保留显式本人绑定和人物管理。实线表示用户确认，虚线区分同框、同相簿先后拍摄和时间相邻的线索；排除隐藏、忽略及已否决关系。图面最多六人，完整一度关系列于下方。未覆盖 Web 全局、多跳及逐条关系编辑。
 - LibraryCollectionIndexController 在既有账户合集同步中读取人物目录、偏好、服务端图谱和探索主题与故事。ImmichClient 复用人物生日，SQLiteLibraryIndexStore 按账号缓存；本机详情仅新增可空 person_ids 列，存 ID 不存姓名，旧缓存无须重建。旧详情在自然刷新前人物覆盖可能不完整。未增加模型、原始向量、服务端或 OpenAPI 变更。探索首页优先使用同步结果，未命中、主动换一批、深入探索与管理仍用原有服务端请求。

@@ -35,6 +35,7 @@ struct AssetLocationMapView: View {
     let viewportSize: CGSize
     let isSelected: Bool
     let interactionEnabled: Bool
+    var standalone = false
     var interactionBottomInset: CGFloat = 0
     var interactionRegionChanged: (CGRect?) -> Void = { _ in }
     @State private var position = MapPosition(scroll: .zero, global: .zero)
@@ -45,8 +46,15 @@ struct AssetLocationMapView: View {
         AssetMapViewport(frame: position.scroll, size: viewportSize, bottomInset: interactionBottomInset)
     }
 
+    private var styleURL: URL? {
+        if let styles = locations?.mapStyles, styles.enabled, !failed {
+            return colorScheme == .dark ? styles.dark : styles.light
+        }
+        return OfflineAtlas.styleURL
+    }
+
     private var interactionFrame: CGRect? {
-        interactionEnabled && viewport.fullyVisible && !failed && locations?.mapStyles?.enabled == true
+        interactionEnabled && (standalone || viewport.fullyVisible) && styleURL != nil
             ? position.global : nil
     }
 
@@ -55,13 +63,13 @@ struct AssetLocationMapView: View {
             Color(uiColor: .secondarySystemBackground)
             // Keep the renderer mounted for exactly as long as this Info page.
             // Neither paging selection nor vertical visibility replaces it.
-            if !failed, let styles = locations?.mapStyles, styles.enabled {
+            if let styleURL {
                 NativeAssetMap(coordinate: coordinate,
-                               styleURL: colorScheme == .dark ? styles.dark : styles.light,
+                               styleURL: styleURL,
                                language: place?.language ?? .english,
                                interactive: interactionFrame != nil,
                                title: place?.title ?? "Photo location",
-                               loadFailed: { failed = true })
+                               loadFailed: { failed = true }).id(styleURL)
             } else {
                 VStack(spacing: 8) {
                     Image(systemName: "map")
@@ -74,7 +82,11 @@ struct AssetLocationMapView: View {
         }
         .frame(height: Self.height)
         .overlay(alignment: .bottomTrailing) {
-            if failed || locations?.mapStyles?.enabled != true {
+            if styleURL == OfflineAtlas.styleURL {
+                Text("CTAmap 2.0 · CC BY 4.0").font(.caption2).padding(4)
+                    .background(.regularMaterial, in: Capsule()).padding(.bottom, 32).padding(.trailing, 8)
+            }
+            if styleURL == nil {
                 Text(AssetMapCoordinateFormatting.string(coordinate))
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.primary)
@@ -186,10 +198,12 @@ private struct NativeAssetMap: UIViewRepresentable {
                 coordinateLabel.text = AssetMapCoordinateFormatting.string(value.coordinate)
                 coordinateLabel.accessibilityValue = coordinateLabel.text
                 pin.coordinate = CLLocationCoordinate2D(latitude: value.coordinate.latitude, longitude: value.coordinate.longitude)
-                if view.annotations?.isEmpty != false {
+                if value.styleURL == OfflineAtlas.styleURL {
+                    if let style = view.style, style.source(withIdentifier: "local-cities") != nil { showLocation(in: style) }
+                } else if view.annotations?.isEmpty != false {
                     view.addAnnotation(pin)
                 }
-                view.setCenter(pin.coordinate, zoomLevel: 13, animated: false)
+                view.setCenter(pin.coordinate, zoomLevel: value.styleURL == OfflineAtlas.styleURL ? 7 : 13, animated: false)
             }
             pin.title = value.title
             if language != value.language {
@@ -200,7 +214,29 @@ private struct NativeAssetMap: UIViewRepresentable {
             }
         }
 
-        func mapView(_: MLNMapView, didFinishLoading style: MLNStyle) {
+        private func showLocation(in style: MLNStyle) {
+            guard coordinate != nil else { return }
+            let point = MLNPointFeature()
+            point.coordinate = pin.coordinate
+            if let source = style.source(withIdentifier: "capture-location") as? MLNShapeSource {
+                source.shape = point
+                return
+            }
+            let source = MLNShapeSource(identifier: "capture-location", shape: point, options: nil)
+            style.addSource(source)
+            let dot = MLNCircleStyleLayer(identifier: "capture-pin", source: source)
+            dot.circleRadius = NSExpression(forConstantValue: 7)
+            dot.circleColor = NSExpression(forConstantValue: UIColor.systemOrange)
+            dot.circleStrokeWidth = NSExpression(forConstantValue: 2)
+            dot.circleStrokeColor = NSExpression(forConstantValue: UIColor.white)
+            style.addLayer(dot)
+        }
+
+        func mapView(_ view: MLNMapView, didFinishLoading style: MLNStyle) {
+            if view.styleURL == OfflineAtlas.styleURL {
+                OfflineAtlas.install(in: style)
+                showLocation(in: style)
+            }
             originals = [:]
             localize(style)
         }

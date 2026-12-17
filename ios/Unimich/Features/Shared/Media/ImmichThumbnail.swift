@@ -20,6 +20,7 @@ struct ImmichThumbnail: View {
     let descriptor: MediaRequestDescriptor
     let media: MediaLibraryController
     var contentMode: ContentMode = .fill
+    var cacheOnly = false
     var showsBackground = true
     var backgroundOpacity = 1.0
     var imageCornerRadius: CGFloat = 0
@@ -37,7 +38,7 @@ struct ImmichThumbnail: View {
     @State private var pendingSourceRetries = 0
 
     var body: some View {
-        if loadingPresentation == .clear {
+        if loadingPresentation == .clear && !cacheOnly {
             NativeGridThumbnail(assetID: descriptor.assetID, request: media.imageRequest(for: descriptor, priority: priority),
                                 pipeline: media.pipeline ?? .shared, contentMode: contentMode,
                                 cornerRadius: imageCornerRadius, imageScale: imageScale,
@@ -55,7 +56,11 @@ struct ImmichThumbnail: View {
     }
 
     @ViewBuilder private var lazyBody: some View {
-        let request = media.imageRequest(for: descriptor, priority: priority)
+        let request: ImageRequest? = {
+            var value = media.imageRequest(for: descriptor, priority: priority)
+            if cacheOnly { value?.options.insert(.returnCacheDataDontLoad) }
+            return value
+        }()
         let isCacheOnly = request?.options.contains(.returnCacheDataDontLoad) == true
         LazyImage(
             request: request,

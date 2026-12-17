@@ -9,6 +9,26 @@ import UIKit
     private let region = #"{"kind":"af_box","referenceWidth":800,"referenceHeight":400,"centerX":200,"centerY":150,"width":100,"height":100}"#
 
     /// 从生成客户端返回的合成响应读取，确保账号缓存回读地点时保留在线分析，同时不持久化直方图。
+    @Test func offlinePlanRotatesAndRemovesRetiredThemes() {
+        let topic = ExploreTopics.Topic(zh: nil, en: nil, ids: ["2", "3"], total: 3)
+        let topics = ExploreTopics(themes: ["a": topic, "b": topic, "c": topic], themesUnavailable: false)
+        var snapshot = ExploreOffline(themes: ["old": ["4"], "a": ["1", "2"]])
+        let first = snapshot.plan(topics, budget: 2)
+        let next = snapshot.plan(topics, budget: 2)
+        #expect(first == ["a", "b"] && next == ["c", "a"])
+        #expect(snapshot.themes["old"] == nil)
+        #expect(snapshot.members(theme: "a", anchor: nil, topics: topics, stories: []) == ["1", "2", "3"])
+    }
+
+    @Test func graphFindsSharedNeighborsWithoutRestoringRejectedLinks() {
+        let people = ["a", "b", "c", "d"].map { LibraryPerson(id: $0, name: $0, updatedAt: .distantPast) }
+        let graph = PeopleGraph(people: people, facts: [.init(from: "a", to: "c", kind: "near", count: 8)],
+                                preferences: ["a:b": "confirmed", "b:c": "confirmed", "a:c": "rejected"])
+        #expect(graph.path(people[0], people[2]).map(\.id) == ["a", "b", "c"])
+        #expect(graph.common("c", "a").map(\.id) == ["b"])
+        #expect(graph.path(people[0], people[3]).isEmpty)
+    }
+
     @Test func readsCaptureAndHistogram() async throws {
         let histogram = histogramJSON()
         let detail = try await readDetail(exif: """

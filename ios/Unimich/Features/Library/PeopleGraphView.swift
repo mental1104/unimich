@@ -17,6 +17,8 @@ struct PeopleGraphView: View {
     @State private var revision = 0
     @State private var search = ""
     @State private var choosing = false
+    @State private var overview = false
+    @State private var comparison: LibraryPerson?
     @State private var managing = false
     @State private var confirmSelf = false
     @State private var saving = false
@@ -30,20 +32,30 @@ struct PeopleGraphView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: 16) {
-                    if let person = center {
+                    if let graph, !graph.people.isEmpty {
+                        Picker("", selection: $overview) {
+                            Text(studio("个人", "Person")).tag(false)
+                            Text(studio("全局", "Network")).tag(true)
+                        }.pickerStyle(.segmented).accessibilityIdentifier("graph-mode")
+                        if overview {
+                            NetworkAtlas(graph: graph, media: media, focus: center, select: select, compare: { comparison = $0 })
+                        }
+                    }
+                    if !overview, let person = center {
                         header(person)
                         if !links.isEmpty {
                             diagram(person, shown: Array(links.prefix(6)))
                             rows
                         }
                     }
-                    status
+                    if !overview { status }
                 }
                 .frame(maxWidth: 640)
                 .padding()
                 .frame(maxWidth: .infinity)
             }
-            .id(center?.id)
+            // 两种视图使用相同人物 ID，切换时让惰性列表丢弃旧行与点击动作。
+            .id("\(center?.id ?? "")|\(overview)")
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle(studio("人物关系图谱", "People graph"))
             .navigationBarTitleDisplayMode(.inline)
@@ -60,6 +72,13 @@ struct PeopleGraphView: View {
                     Button { choosing = true } label: { Image(systemName: "person.crop.circle.badge.magnifyingglass") }
                         .accessibilityLabel(studio("切换人物", "Choose person"))
                         .disabled(graph == nil)
+                }
+            }
+            .sheet(item: $comparison) { person in
+                if let graph, let center {
+                    PairInspector(graph: graph, first: center, second: person, source: source, media: media,
+                                  select: { select($0); comparison = nil },
+                                  changed: { comparison = nil; revision += 1 })
                 }
             }
             .sheet(isPresented: $choosing) { picker }
@@ -161,7 +180,7 @@ struct PeopleGraphView: View {
     private var rows: some View {
         Section {
             ForEach(links) { link in
-                Button { select(link.person) } label: {
+                Button { comparison = link.person } label: {
                     HStack(spacing: 12) {
                         portrait(link.person, 42)
                         VStack(alignment: .leading, spacing: 4) {
@@ -185,7 +204,7 @@ struct PeopleGraphView: View {
                         Image(systemName: "chevron.right").foregroundStyle(.secondary)
                     }
                     .padding(12).background(.background, in: .rect(cornerRadius: 16))
-                }.buttonStyle(.plain)
+                }.buttonStyle(.plain).accessibilityIdentifier("graph-pair")
             }
         } header: {
             HStack {
@@ -237,6 +256,7 @@ struct PeopleGraphView: View {
     }
 
     private func select(_ person: LibraryPerson) {
+        overview = false
         guard person.id != center?.id else { return }
         if let center { history.append(center) }
         focus = person
@@ -305,35 +325,30 @@ struct PeopleGraphView: View {
             let people = ["Alex", "Robin", "Sam", "Kai", "June", "Lou", "Mia"].enumerated().map {
                 LibraryPerson(id: "10000000-0000-4000-8000-00000000000\($0.offset + 1)", name: $0.element, updatedAt: .distantPast)
             }
-            let facts = people.dropFirst().enumerated().map {
+            var facts = people.dropFirst().enumerated().map {
                 GraphEvidence(from: people[0].id, to: $0.element.id, kind: ["together", "near", "time"][$0.offset % 3], count: 12 - $0.offset)
             }
+            facts.append(GraphEvidence(from: people[1].id, to: people[4].id, kind: "together", count: 3))
+            facts.append(GraphEvidence(from: people[3].id, to: people[5].id, kind: "near", count: 2))
             return Self(people: people, facts: facts, preferences: ["self": people[0].id, people[0].id + ":" + people[1].id: "confirmed"])
         }
     }
 #endif
 
-private struct IndexedPersonPhotos: View {
+struct IndexedPersonPhotos: View {
     let person: LibraryPerson
     let assets: [TimelineAssetSummary]
     let media: MediaLibraryController
     let source: ImmichTimelineRepository
     @State private var selection: RandomPhotoSelection?
     @Namespace private var namespace
-    @Environment(\.displayScale) private var scale
 
     var body: some View {
         ScrollView {
             LazyVGrid(columns: [.init(.adaptive(minimum: 104, maximum: 180), spacing: 2)], spacing: 2) {
                 ForEach(assets) { asset in
                     Button { selection = RandomPhotoSelection(assetID: asset.id, assets: assets) } label: {
-                        Color.secondary.opacity(0.1).aspectRatio(1, contentMode: .fit).overlay {
-                            LazyImage(request: thumbnail(asset)) { state in
-                                if let image = state.image { image.resizable().scaledToFill() }
-                                else { Image(systemName: "photo") }
-                            }
-                            .pipeline(media.pipeline ?? .shared)
-                        }.clipped().contentShape(.rect)
+                        LocalCover(asset: asset, media: media)
                     }
                     .accessibilityLabel("Open photo")
                 }
@@ -344,6 +359,23 @@ private struct IndexedPersonPhotos: View {
             AssetViewerView(route: selected.route, store: selected.timeline, media: media, assetDetails: source,
                             opensFromSource: false, namespace: namespace, close: { selection = nil }, visibilityChanged: { _ in })
         }
+    }
+
+}
+
+struct LocalCover: View {
+    let asset: TimelineAssetSummary
+    let media: MediaLibraryController
+    @Environment(\.displayScale) private var scale
+
+    var body: some View {
+        Color.secondary.opacity(0.1).aspectRatio(1, contentMode: .fit).overlay {
+            LazyImage(request: thumbnail(asset)) { state in
+                if let image = state.image { image.resizable().scaledToFill() }
+                else { Image(systemName: asset.mediaKind == .video ? "video" : "photo") }
+            }
+            .pipeline(media.pipeline ?? .shared)
+        }.clipped().contentShape(.rect)
     }
 
     private func thumbnail(_ asset: TimelineAssetSummary) -> ImageRequest? {

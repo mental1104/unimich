@@ -1,0 +1,8 @@
+{
+  "version": 8,
+  "name": "Unimich · Offline",
+  "sources": {},
+  "layers": [
+    { "id": "water", "type": "background", "paint": { "background-color": "#142c40" } }
+  ]
+}

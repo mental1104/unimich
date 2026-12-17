@@ -25,6 +25,7 @@ final class LibraryCollectionIndexController {
 
     private let source: ImmichTimelineRepository?
     private let store: SQLiteLibraryIndexStore
+    weak var localSearch: LocalSearchController?
     private let defaults: UserDefaults
     private let shouldYieldToBrowsing: @MainActor () -> Bool
     private var scope: MediaAccountScope?
@@ -187,16 +188,7 @@ final class LibraryCollectionIndexController {
                     try check(request)
                     if card == .recentlyTaken || card == .places {
                         let client = try await source.collectionSyncClient(scope: scope)
-                        if let topics = try? await client.exploreTopics(seed: .random(in: .min ... .max)), topics.themesUnavailable != true {
-                            try await source.requireCollectionAccount(scope)
-                            try check(request)
-                            try await store.saveCollectionPayload(topics, key: "explore-topics", scope: scope)
-                        }
-                        if let stories = try? await client.exploreStories(anchor: nil) {
-                            try await source.requireCollectionAccount(scope)
-                            try check(request)
-                            try await store.saveCollectionPayload(stories, key: "explore-stories", scope: scope)
-                        }
+                        try await syncExplore(source: source, client: client, scope: scope, request: request, automatic: automatic)
                         // Both projections read the same accepted owner-only months.
                         pass?.completed.formUnion([.recentlyTaken, .places])
                     } else {
@@ -219,6 +211,28 @@ final class LibraryCollectionIndexController {
             try check(request)
             publicationRevision &+= 1
             if failures.isEmpty {
+                if let localSearch {
+                    try await waitForBrowsing(request, automatic: automatic)
+                    await localSearch.prepare(readOnly: true)
+                    // 高级搜索是独立完整快照，不在浏览或每次增量时重建。
+                    if !automatic || localSearch.status == nil {
+                        await localSearch.prepare(force: !automatic)
+                    }
+                    try check(request)
+                    if let generation = localSearch.status?.generation {
+                        let token = key("people-cursor", scope)
+                        let prefix = generation.uuidString + "|"
+                        let saved = defaults.string(forKey: token) ?? ""
+                        var cursor = saved.hasPrefix(prefix) ? String(saved.dropFirst(prefix.count)) : ""
+                        // 每次自动同步有上限。手动同步完成整代，切换快照后从头核对。
+                        for _ in 0 ..< (automatic ? 4 : 1001) where cursor != "done" {
+                            try await waitForBrowsing(request, automatic: automatic)
+                            cursor = try await localSearch.fillPeople(in: store, account: scope, after: cursor, generation: generation) ?? "done"
+                            try check(request)
+                            defaults.set(prefix + cursor, forKey: token)
+                        }
+                    }
+                }
                 let completedAt = Date.now
                 lastSyncedAt = completedAt
                 defaults.set(completedAt, forKey: key("success", scope))
@@ -360,5 +374,70 @@ final class LibraryCollectionIndexController {
 
     private func key(_ name: String, _ scope: MediaAccountScope) -> String {
         "collection-index-\(name)-\(scope.cacheNamespace)"
+    }
+}
+
+/// 限制每轮拉取量。只同步服务端返回的主题成员及漫游顺序，不传模型或向量。
+nonisolated struct ExploreOffline: Codable {
+    static let key = "explore-offline-v1"
+    var themes: [String: [String]] = [:]
+    var rotation = 0
+    var walks: [String: [ExploreStory.Photo]] = [:]
+
+    mutating func plan(_ topics: ExploreTopics, budget: Int = 6) -> [String] {
+        let keys = topics.themes.keys.sorted().filter { topics.themes[$0]?.total ?? 0 > 0 }
+        themes = themes.filter { keys.contains($0.key) }
+        guard !keys.isEmpty else { return [] }
+        let batch = (0 ..< min(keys.count, budget)).map { keys[(rotation + $0) % keys.count] }
+        rotation = (rotation + batch.count) % keys.count
+        return batch
+    }
+
+    func members(theme: String, anchor: String?, topics: ExploreTopics?, stories: [ExploreStory]) -> [String] {
+        var ids: [String] = []
+        if let anchor {
+            ids = [anchor] + (walks[anchor] ?? stories.first(where: { $0.photos.contains { $0.id == anchor } })?.photos
+                ?? walks.values.first(where: { $0.contains { $0.id == anchor } }) ?? []).map(\.id)
+        } else if theme == "all" {
+            ids = themes.keys.sorted().flatMap { themes[$0] ?? [] }
+        } else {
+            ids = (themes[theme] ?? []) + (topics?.themes[theme]?.ids ?? [])
+        }
+        var seen = Set<String>()
+        return ids.filter { seen.insert($0).inserted }
+    }
+}
+
+extension LibraryCollectionIndexController {
+    private func syncExplore(source: ImmichTimelineRepository, client: LibraryMutationClient, scope: MediaAccountScope,
+                             request: UUID, automatic: Bool) async throws {
+        var snapshot = try await source.indexedLibraryValue(ExploreOffline.self, key: ExploreOffline.key) ?? ExploreOffline()
+        if let topics = try? await client.exploreTopics(seed: .random(in: .min ... .max)), topics.themesUnavailable != true {
+            try await source.requireCollectionAccount(scope)
+            try check(request)
+            try await store.saveCollectionPayload(topics, key: "explore-topics", scope: scope)
+            for theme in snapshot.plan(topics) {
+                try await waitForBrowsing(request, automatic: automatic)
+                if let page = try? await source.explorePage(client: client, theme: theme, seed: .random(in: .min ... .max), anchor: nil, after: nil) {
+                    snapshot.themes[theme] = page.items.map(\.id)
+                }
+            }
+        }
+        if let stories = try? await client.exploreStories(anchor: nil) {
+            try await source.requireCollectionAccount(scope)
+            try check(request)
+            try await store.saveCollectionPayload(stories, key: "explore-stories", scope: scope)
+            let anchors = Set(stories.flatMap { $0.photos.map(\.id) })
+            snapshot.walks = snapshot.walks.filter { anchors.contains($0.key) }
+            for anchor in stories.compactMap({ $0.photos.first?.id }).prefix(3) {
+                try await waitForBrowsing(request, automatic: automatic)
+                if let walk = try? await client.exploreStories(anchor: anchor).first, walk.photos.first?.id == anchor {
+                    snapshot.walks[anchor] = walk.photos
+                }
+            }
+        }
+        try await source.requireCollectionAccount(scope)
+        try check(request)
+        try await store.saveCollectionPayload(snapshot, key: ExploreOffline.key, scope: scope)
     }
 }

@@ -4,6 +4,12 @@ import Testing
 
 @Suite("Native asset viewer session")
 struct AssetViewerSessionTests {
+    @Test func cityVisitsSplitAtMissingShootingDays() {
+        let photos = [asset("a", at: "2026-01-01T23:59:00Z"), asset("c", at: "2026-01-04T00:01:00Z", mediaKind: .video),
+                      asset("b", at: "2026-01-02T00:00:00Z")]
+        #expect(CityVisit.group(photos).map { $0.items.map(\.id) } == [["c"], ["b", "a"]])
+    }
+
     @Test func orderedUniqueKeepsNewestFirstAndDropsDuplicateIDs() {
         let older = asset("older", at: "2026-09-01T10:00:00Z")
         let newer = asset("newer", at: "2026-10-01T10:00:00Z")

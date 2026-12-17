@@ -2205,3 +2205,13 @@ extension LibraryMutationClient {
         }
     }
 }
+
+extension LibraryMutationClient {
+    func setGraphPair(_ first: String, _ second: String, decision: String) async throws {
+        let a = try validID(first), b = try validID(second)
+        guard a != b, ["confirmed", "rejected", ""].contains(decision) else { throw LibraryWriteError.malformedResponse }
+        let patch = [PeopleGraph.pair(a, b): decision]
+        _ = try await send("PATCH", ["fork", "browse-preferences", "people-graph"], body: JSONEncoder().encode(patch),
+                           query: [.init(name: "userId", value: userID)], expectedStatus: 204)
+    }
+}
