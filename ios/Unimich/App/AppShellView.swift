@@ -822,6 +822,7 @@ struct AppShellView: View {
                         return
                     }
                     // 实机调试复用正常登录、鉴权和数据源，仅改变本次启动的初始页。
+                    if ProcessInfo.processInfo.arguments.contains("-ui-start-sync") { showsSync = true }
                     if ProcessInfo.processInfo.arguments.contains("-ui-start-albums") {
                         tabSelectionState.selection = .albums
                         return

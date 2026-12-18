@@ -29,6 +29,20 @@ actor LocalSearchIndex {
         directory.appending(path: scope.cacheNamespace, directoryHint: .isDirectory).appending(path: "search.sqlite")
     }
 
+    // 文件夹只取本账号的直接子项，共享结果没有原始路径。
+    static func folderAssets(at url: URL, path: String) throws -> [TimelineAssetSummary] {
+        let db = try LocalSearchDatabase(url, create: false)
+        let prefix = path + "/"
+        let rows = try db.rows("""
+        SELECT summary FROM assets
+        WHERE substr(json_extract(doc,'$.originalPath'),1,length(?))=?
+          AND instr(substr(json_extract(doc,'$.originalPath'),length(?)+1),'/')=0
+          AND json_extract(doc,'$.visibility')='timeline' AND json_extract(doc,'$.isTrashed')=0
+        ORDER BY capture DESC,id
+        """, [prefix, prefix, prefix])
+        return try rows.map { try JSONDecoder().decode(TimelineAssetSummary.self, from: Data($0[0].utf8)) }
+    }
+
     private func current(_ permit: LocalMediaSavePermit) throws {
         guard try permit.writeIfCurrent({}) else { throw CancellationError() }
     }
@@ -161,6 +175,24 @@ actor LocalSearchIndex {
         return .init(generation: gen, count: count, updatedAt: Date(timeIntervalSince1970: seconds))
     }
 
+    // 使用实时成员关系，撤销共享后不能等到下一次重建搜索库才隐藏。
+    private func browsingSource(_ db: LocalSearchDatabase, scope: MediaAccountScope) throws -> String {
+        let catalog = file(scope).deletingLastPathComponent().appending(path: "catalog.sqlite")
+        guard FileManager.default.fileExists(atPath: catalog.path) else { return "assets" }
+        try db.execute("ATTACH DATABASE ? AS library", [catalog.path])
+        guard try !db.rows("SELECT 1 FROM library.sqlite_master WHERE type='view' AND name='shared_visible'").isEmpty else { return "assets" }
+        try db.execute("""
+        CREATE TEMP VIEW browsable AS SELECT * FROM main.assets
+        UNION ALL
+        SELECT v.asset_id,json_object('visibility','timeline','isTrashed',0,'type',upper(v.kind),
+          'exifInfo',json(v.doc),'people',(SELECT json_group_array(json_object('id',p.value)) FROM json_each(v.doc,'$.people') p)),
+          v.payload,v.captured_at,v.captured_at+3600*v.local_offset_hours,NULL,'',1
+        FROM library.shared_visible v
+        WHERE NOT EXISTS(SELECT 1 FROM main.assets a WHERE a.id=v.asset_id)
+        """)
+        return "browsable AS assets"
+    }
+
     func search(_ query: NativeSearchQuery, continuation: NativeSearchContinuation?, scope: MediaAccountScope, permit: LocalMediaSavePermit, allPeople: Bool = false) throws -> NativeSearchPage {
         try Task.checkCancellation(); try current(permit)
         guard FileManager.default.fileExists(atPath: file(scope).path) else { throw LocalSearchFailure.unavailable }
@@ -172,10 +204,11 @@ actor LocalSearchIndex {
             guard parts.count == 3, parts[0] == "local", parts[1] == Substring(accepted.generation.uuidString), let next = Int(parts[2]), next >= 0 else { throw LocalSearchFailure.changedSnapshot }
             offset = next
         }
+        let source = try browsingSource(db, scope: scope)
         let tags = try db.rows("SELECT id,value FROM tags")
         let paths = Dictionary(uniqueKeysWithValues: tags.map { ($0[0], $0[1]) })
         let sql = try LocalSearchSQL(query, tagPaths: paths, allPeople: allPeople)
-        let rows = try db.rows("SELECT summary FROM assets WHERE \(sql.predicate) ORDER BY capture DESC,id LIMIT 101 OFFSET ?", sql.arguments + [String(offset)])
+        let rows = try db.rows("SELECT summary FROM \(source) WHERE \(sql.predicate) ORDER BY capture DESC,id LIMIT 101 OFFSET ?", sql.arguments + [String(offset)])
         let assets = try rows.prefix(100).map { try JSONDecoder().decode(TimelineAssetSummary.self, from: Data($0[0].utf8)) }
         try current(permit); try Task.checkCancellation()
         return .init(assets: assets, continuation: rows.count > 100 ? .cursor("local:\(accepted.generation.uuidString):\(offset + 100)") : nil)
@@ -256,6 +289,7 @@ extension LocalSearchIndex {
         try current(permit)
         let db = try LocalSearchDatabase(file(scope), create: false)
         _ = try status(db)
+        let source = try browsingSource(db, scope: scope)
         var result = [NativeSearchSuggestionKind: [String]]()
         let keys: [(NativeSearchSuggestionKind, String)] = [(.country, "country"), (.state, "state"), (.city, "city"),
                                                             (.cameraMake, "make"), (.cameraModel, "model"), (.cameraLensModel, "lensModel")]
@@ -270,7 +304,7 @@ extension LocalSearchIndex {
             if kind == .cameraLensModel { filter.cameraModel = query.cameraModel }
             let sql = try LocalSearchSQL(filter, tagPaths: [:])
             let value = "json_extract(doc,'$.exifInfo.\(key)')"
-            result[kind] = try db.rows("SELECT DISTINCT \(value) FROM assets WHERE \(sql.predicate) AND trim(\(value)) <> '' ORDER BY 1 COLLATE NOCASE", sql.arguments).map { $0[0] }
+            result[kind] = try db.rows("SELECT DISTINCT \(value) FROM \(source) WHERE \(sql.predicate) AND trim(\(value)) <> '' ORDER BY 1 COLLATE NOCASE", sql.arguments).map { $0[0] }
         }
         try current(permit)
         return result

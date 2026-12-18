@@ -26,6 +26,9 @@ final class AlbumIndexController {
     private let preferences: UserDefaults
     private var scope: MediaAccountScope?
     private var task: Task<Void, Never>?
+    private(set) var publication = 0
+    private(set) var pendingRules = 0
+    private(set) var sharedCount = 0
     private var generation = 0
 
     init(source: (any AlbumReading & TimelineReading)?, store: any AlbumCatalogStoring,
@@ -67,6 +70,8 @@ final class AlbumIndexController {
         guard self.scope != scope else { return }
         suspend()
         self.scope = scope
+        pendingRules = 0
+        sharedCount = 0
         albumCount = 0
         indexedAlbumCount = 0
         membershipCount = 0
@@ -95,8 +100,10 @@ final class AlbumIndexController {
             let statistics = try? await store.albumStorageStatistics(scope: scope, refresh: false)
             guard self.scope == scope, generation == request, task == nil else { return }
             applyStorageStatistics(statistics, scope: scope)
+            let count = try await (store as? SQLiteLibraryIndexStore)?.sharedIndexCount(scope: scope)
             let summary = try await store.albumIndexSummary(scope: scope)
             guard !Task.isCancelled, self.scope == scope, generation == request, task == nil else { return }
+            sharedCount = count ?? 0
             guard let summary else {
                 lastUpdatedAt = nil
                 completedElapsed = nil
@@ -117,9 +124,9 @@ final class AlbumIndexController {
         }
     }
 
-    func start(automatic: Bool = true, rebuild: Bool = false) {
+    func start(automatic: Bool = true, rebuild: Bool = false, refreshDirectory: Bool = false) {
         guard let scope, let source, task == nil, !isPaused else { return }
-        if automatic, !rebuild, status == .upToDate, let lastUpdatedAt, Date().timeIntervalSince(lastUpdatedAt) < 900 {
+        if automatic, !refreshDirectory, !rebuild, status == .upToDate, let lastUpdatedAt, Date().timeIntervalSince(lastUpdatedAt) < 900 {
             return
         }
         generation &+= 1
@@ -146,6 +153,39 @@ final class AlbumIndexController {
                 try Task.checkCancellation()
                 guard self.scope == scope, generation == request else { return }
                 try await store.saveAlbumList(albums, scope: scope)
+                publication &+= 1
+                var rules: [SmartAlbumRule] = []
+                if let local = store as? SQLiteLibraryIndexStore, let repository = source as? ImmichTimelineRepository {
+                    do {
+                        let directory = try await source.forkAlbumDirectory(partitionsOnly: false)
+                        try await repository.requireCollectionAccount(scope)
+                        try Task.checkCancellation()
+                        try await local.saveCollectionPayload(directory, key: "album-directory", scope: scope)
+                    } catch {
+                        try Task.checkCancellation()
+                        failures.append("Album directory")
+                    }
+                    do {
+                        let client = try await repository.collectionSyncClient(scope: scope)
+                        let catalog = try await client.smartAlbumCatalog()
+                        try await repository.requireCollectionAccount(scope)
+                        try Task.checkCancellation()
+                        let missing = try await local.saveSmartDirectory(catalog, scope: scope)
+                        pendingRules = automatic ? missing.count : catalog.rules.count
+                        rules = automatic && !missing.isEmpty ? missing : catalog.rules
+                        if automatic, !rules.isEmpty {
+                            let key = "smart-album-cursor-" + scope.cacheNamespace
+                            let offset = preferences.integer(forKey: key) % rules.count
+                            rules = Array(rules.dropFirst(offset)) + rules.prefix(offset)
+                            preferences.set((offset + min(8, rules.count)) % rules.count, forKey: key)
+                        }
+                    } catch {
+                        try Task.checkCancellation()
+                        failures.append("Smart album directory")
+                    }
+                    guard generation == request else { return }
+                    publication &+= 1
+                }
                 albumCount = albums.count
                 indexedAlbumCount = 0
                 membershipCount = 0
@@ -198,6 +238,56 @@ final class AlbumIndexController {
                     }
                 }
                 guard generation == request else { return }
+                publication &+= 1
+                if let repository = source as? ImmichTimelineRepository, let local = store as? SQLiteLibraryIndexStore {
+                    let client = try await repository.collectionSyncClient(scope: scope)
+                    do {
+                        let ids = try await local.sharedMemberIDs(scope: scope)
+                        for offset in stride(from: 0, to: ids.count, by: 2000) {
+                            try Task.checkCancellation()
+                            let batch = Array(ids[offset ..< min(offset + 2000, ids.count)])
+                            let rows = try await client.sharedIndex(batch)
+                            try await repository.requireCollectionAccount(scope)
+                            try Task.checkCancellation()
+                            guard generation == request else { return }
+                            try await local.saveSharedIndex(rows, requested: batch, scope: scope)
+                        }
+                        let count = try await local.sharedIndexCount(scope: scope)
+                        guard generation == request else { return }
+                        sharedCount = count
+                        publication &+= 1
+                    } catch {
+                        try Task.checkCancellation()
+                        failures.append("Shared metadata")
+                    }
+                    // 自动同步分批填充，手动同步重算成员。完整读到末页才原子替换。
+                    for rule in rules.prefix(automatic ? 8 : rules.count) {
+                        try Task.checkCancellation()
+                        currentAlbum = rule.name
+                        do {
+                            var members: [TimelineAssetSummary] = []
+                            var seen = Set<String>(), cursors = Set<String>()
+                            var cursor: String?
+                            repeat {
+                                let page = try await client.smartAlbumPage(rule, cursor: cursor)
+                                try await repository.requireCollectionAccount(scope)
+                                try Task.checkCancellation()
+                                guard generation == request else { return }
+                                members += page.assets.filter { seen.insert($0.id).inserted }
+                                cursor = page.cursor
+                                if let cursor {
+                                    guard !page.assets.isEmpty, cursors.insert(cursor).inserted, cursors.count < 10000 else { throw TimelineReadError.invalidResponse }
+                                }
+                            } while cursor != nil
+                            try await local.saveSmartMembers(members, rule: rule, scope: scope)
+                            pendingRules = max(0, pendingRules - 1)
+                        } catch {
+                            try Task.checkCancellation()
+                            failures.append("Smart album")
+                        }
+                    }
+                    publication &+= 1
+                }
                 let statistics = try? await store.albumStorageStatistics(scope: scope, refresh: true)
                 guard generation == request else { return }
                 applyStorageStatistics(statistics, scope: scope)
@@ -262,6 +352,7 @@ final class AlbumIndexController {
     func clear() {
         suspend()
         scope = nil
+        sharedCount = 0
         albumCount = 0
         indexedAlbumCount = 0
         membershipCount = 0
@@ -281,8 +372,9 @@ final class AlbumIndexController {
     }
 
     func removePreferences(namespace: String) {
+        preferences.removeObject(forKey: "smart-album-cursor-" + namespace)
         preferences.removeObject(forKey: "album-index-paused-\(namespace)")
-        preferences.removeObject(forKey: "album-index-success-\(namespace)")
+        preferences.removeObject(forKey: "album-index-success-v2-\(namespace)")
         preferences.removeObject(forKey: "album-index-elapsed-\(namespace)")
     }
 
@@ -291,7 +383,7 @@ final class AlbumIndexController {
     }
 
     private func successKey(_ scope: MediaAccountScope) -> String {
-        "album-index-success-\(scope.cacheNamespace)"
+        "album-index-success-v2-\(scope.cacheNamespace)"
     }
 
     private func elapsedKey(_ scope: MediaAccountScope) -> String {

@@ -1302,6 +1302,15 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
         try db.transaction {
             try db.execute("INSERT OR IGNORE INTO album_lists(scope) VALUES(?)", [.text(scope.cacheNamespace)])
             for (position, album) in albums.enumerated() {
+                // 共享相簿成员变更时先收回旧快照，部分失败不能重新开放旧成员。
+                if album.isShared, !album.isOwned(by: scope.userID) {
+                    let keys: [SQLiteValue] = [.text(scope.cacheNamespace), .text(album.id)]
+                    if let previous = try db.scalarText("SELECT json_extract(payload,'$.revision') FROM album_catalogs WHERE scope=? AND album_id=?", keys),
+                       previous != album.catalogRevision {
+                        try db.execute("DELETE FROM album_assets WHERE scope=? AND album_id=?", keys)
+                        try db.execute("DELETE FROM album_catalogs WHERE scope=? AND album_id=?", keys)
+                    }
+                }
                 try db.execute("""
                 INSERT INTO albums(scope,album_id,payload,position) VALUES(?,?,?,?)
                 ON CONFLICT(scope,album_id) DO UPDATE SET payload=excluded.payload,position=excluded.position
@@ -2130,8 +2139,8 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
         SELECT d.latitude, d.longitude
         FROM assets a
         JOIN sync_state s ON s.scope = a.scope AND s.accepted_generation = a.generation
-        JOIN cache.asset_details d ON d.scope = a.scope AND d.asset_id = a.asset_id
-        WHERE a.scope = ? AND a.owner_id = ? AND a.tombstone = 0 AND a.is_trashed = 0
+        JOIN map_details d ON d.scope = a.scope AND d.asset_id = a.asset_id
+        WHERE a.scope = ? AND ((a.owner_id = ? AND d.owner IS NULL) OR a.owner_id = d.owner) AND a.tombstone = 0 AND a.is_trashed = 0
           AND a.visibility = 'timeline' AND a.kind IN ('image', 'video')
           AND d.latitude BETWEEN -85 AND 85 AND d.longitude BETWEEN -180 AND 180
         ORDER BY a.asset_id
@@ -2146,13 +2155,13 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
         guard try canRead(scope) else { return [] }
         let database = try preparedDatabase(scope: scope)
         let rows = try database.query("""
-        SELECT city.value, country.value, d.latitude, d.longitude, a.asset_id, a.updated_at
+        SELECT coalesce(city.value,json_extract(d.doc,'$.city')), coalesce(country.value,json_extract(d.doc,'$.country')), d.latitude, d.longitude, a.asset_id, a.updated_at
         FROM assets a
         JOIN sync_state s ON s.scope = a.scope AND s.accepted_generation = a.generation
-        JOIN cache.asset_details d ON d.scope = a.scope AND d.asset_id = a.asset_id
+        JOIN map_details d ON d.scope = a.scope AND d.asset_id = a.asset_id
         LEFT JOIN cache.asset_detail_strings city ON city.scope = d.scope AND city.id = d.city_id
         LEFT JOIN cache.asset_detail_strings country ON country.scope = d.scope AND country.id = d.country_id
-        WHERE a.scope = ? AND a.owner_id = ? AND a.tombstone = 0 AND a.is_trashed = 0
+        WHERE a.scope = ? AND ((a.owner_id = ? AND d.owner IS NULL) OR a.owner_id = d.owner) AND a.tombstone = 0 AND a.is_trashed = 0
           AND a.visibility = 'timeline' AND a.kind IN ('image', 'video')
           AND d.latitude BETWEEN -85 AND 85 AND d.longitude BETWEEN -180 AND 180
         ORDER BY a.captured_at DESC, a.asset_id DESC
@@ -2372,7 +2381,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     func indexedPersonAssets(_ id: String, scope: MediaAccountScope) throws -> [TimelineAssetSummary] {
         guard try canRead(scope), UUID(uuidString: id) != nil else { return [] }
         let db = try preparedDatabase(scope: scope)
-        return try db.query("""
+        let owned = try db.query("""
         SELECT a.payload FROM library_assets m JOIN catalog_assets a ON a.scope=m.scope AND a.asset_id=m.asset_id
         LEFT JOIN cache.asset_details d ON d.scope=a.scope AND d.asset_id=a.asset_id
         WHERE m.scope=? AND m.catalog_key=? AND (
@@ -2382,6 +2391,15 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
         """, [.text(scope.cacheNamespace), .text(LibraryIndexCard.recentlyTaken.rawValue), .text("person:" + id), .text(id)]) {
             try Self.decode(TimelineAssetSummary.self, from: $0.text(0))
         }
+        let shared = try db.query("""
+        SELECT v.payload FROM shared_visible v WHERE v.scope=?
+        AND EXISTS(SELECT 1 FROM json_each(v.doc,'$.people') WHERE value=?)
+        ORDER BY v.captured_at DESC
+        """, [.text(scope.cacheNamespace), .text(id)]) {
+            try Self.decode(TimelineAssetSummary.self, from: $0.text(0))
+        }
+        var seen = Set<String>()
+        return (owned.filter { $0.ownerID == scope.userID } + shared).filter { seen.insert($0.id).inserted }
     }
 
     func cachedAssetMetadata(id: String, scope: MediaAccountScope) async throws -> AssetDetail? {
@@ -2806,7 +2824,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
         // Called after sync/maintenance or a throttled visible-page refresh,
         // never directly from scrolling or UI rendering.
         let tables = ["assets": ["catalog_assets"], "timeline": ["assets", "grouped_catalogs", "generations", "sync_state"],
-                      "albums": ["albums", "album_lists", "album_catalogs", "album_assets"],
+                      "albums": ["albums", "album_lists", "album_catalogs", "album_assets", "smart_members", "shared_metadata"],
                       "library": ["library_timelines", "library_months", "library_assets", "library_directories"]]
         for feature in features {
             guard let names = tables[feature] else { continue }
@@ -3055,6 +3073,40 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
             }
         }
         try prepareCacheSchema(opened)
+        try opened.execute("""
+        CREATE TABLE IF NOT EXISTS smart_members(
+            scope TEXT NOT NULL REFERENCES scopes(scope) ON DELETE CASCADE,
+            rule TEXT NOT NULL, position INTEGER NOT NULL, payload TEXT NOT NULL,
+            PRIMARY KEY(scope,rule,position)
+        ) WITHOUT ROWID
+        """)
+        try opened.execute("""
+        CREATE TABLE IF NOT EXISTS shared_metadata(
+            scope TEXT NOT NULL, asset_id TEXT NOT NULL, owner_id TEXT NOT NULL, doc TEXT NOT NULL,
+            PRIMARY KEY(scope,asset_id),
+            FOREIGN KEY(scope,asset_id) REFERENCES catalog_assets(scope,asset_id) ON DELETE CASCADE
+        ) WITHOUT ROWID
+        """)
+        try opened.execute("""
+        CREATE TRIGGER IF NOT EXISTS forget_shared_metadata AFTER DELETE ON album_assets
+        WHEN NOT EXISTS(SELECT 1 FROM album_assets WHERE scope=OLD.scope AND asset_id=OLD.asset_id)
+        BEGIN DELETE FROM shared_metadata WHERE scope=OLD.scope AND asset_id=OLD.asset_id; END
+        """)
+        try opened.execute("""
+        CREATE VIEW IF NOT EXISTS shared_visible AS
+        SELECT x.*,a.kind,a.captured_at,a.local_offset_hours,c.payload FROM shared_metadata x
+        JOIN sync_state s ON s.scope=x.scope
+        JOIN assets a ON a.scope=x.scope AND a.asset_id=x.asset_id AND a.generation=s.accepted_generation AND a.owner_id=x.owner_id
+        JOIN catalog_assets c ON c.scope=x.scope AND c.asset_id=x.asset_id
+        WHERE a.tombstone=0 AND a.is_trashed=0 AND a.visibility='timeline' AND a.kind IN ('image','video')
+        AND EXISTS(SELECT 1 FROM album_assets m WHERE m.scope=x.scope AND m.asset_id=x.asset_id)
+        """)
+        try opened.execute("""
+        CREATE TEMP VIEW map_details AS
+        SELECT scope,asset_id,latitude,longitude,city_id,country_id,NULL AS owner,NULL AS doc FROM cache.asset_details
+        UNION ALL SELECT scope,asset_id,json_extract(doc,'$.latitude'),json_extract(doc,'$.longitude'),NULL,NULL,owner_id,doc
+        FROM shared_metadata
+        """)
         connection = opened
         detailUpdatesSincePrune = 0
         activeNamespace = namespace
@@ -3961,8 +4013,8 @@ extension SQLiteLibraryIndexStore {
                a.stack_id, a.stack_asset_count, a.projection_type, a.thumbhash, a.updated_at
         FROM assets a
         JOIN sync_state s ON s.scope = a.scope AND s.accepted_generation = a.generation
-        JOIN cache.asset_details d ON d.scope = a.scope AND d.asset_id = a.asset_id
-        WHERE a.scope = ? AND a.owner_id = ? AND a.tombstone = 0 AND a.is_trashed = 0
+        JOIN map_details d ON d.scope = a.scope AND d.asset_id = a.asset_id
+        WHERE a.scope = ? AND ((a.owner_id = ? AND d.owner IS NULL) OR a.owner_id = d.owner) AND a.tombstone = 0 AND a.is_trashed = 0
           AND a.visibility = 'timeline' AND a.kind IN ('image', 'video')
           AND d.latitude BETWEEN ? AND ? AND d.longitude BETWEEN -180 AND 180
           AND \(longitude)
@@ -4029,18 +4081,18 @@ extension SQLiteLibraryIndexStore {
     }
 
     /// 语义卡片和图谱证据只保存引用；重新打开时必须按已接受代际核对删除、归档和归属。
-    func acceptedAssets(_ ids: [String], scope: MediaAccountScope) throws -> [TimelineAssetSummary] {
+    func acceptedAssets(_ ids: [String], scope: MediaAccountScope, shared: Bool = false) throws -> [TimelineAssetSummary] {
         guard !ids.isEmpty, try canRead(scope) else { return [] }
         let db = try preparedDatabase(scope: scope)
         return try db.query("""
         SELECT a.asset_id,a.owner_id,a.captured_at,a.uploaded_at,a.local_offset_hours,
                a.kind,a.duration_ms,a.aspect_ratio,a.is_favorite,a.live_photo_video_id,
                a.stack_id,a.stack_asset_count,a.projection_type,a.thumbhash,a.updated_at
-        FROM json_each(?) ids JOIN assets a ON a.asset_id=ids.value
+        FROM json_each(?) ids CROSS JOIN assets a ON a.asset_id=ids.value
         JOIN sync_state s ON s.scope=a.scope AND s.accepted_generation=a.generation
-        WHERE a.scope=? AND a.owner_id=? AND a.tombstone=0 AND a.is_trashed=0
+        WHERE a.scope=? AND (a.owner_id=? OR (?=1 AND EXISTS(SELECT 1 FROM shared_metadata x WHERE x.scope=a.scope AND x.asset_id=a.asset_id AND x.owner_id=a.owner_id))) AND a.tombstone=0 AND a.is_trashed=0
           AND a.visibility='timeline' AND a.kind IN ('image','video') ORDER BY ids.key
-        """, [.text(Self.encode(ids)), .text(scope.cacheNamespace), .text(scope.userID)]) { row in
+        """, [.text(Self.encode(ids)), .text(scope.cacheNamespace), .text(scope.userID), .int(shared ? 1 : 0)]) { row in
             try Task.checkCancellation()
             return TimelineAssetSummary(id: row.text(0), ownerID: row.text(1), capturedAt: row.date(2), uploadedAt: row.date(3),
                                         localOffsetHours: row.double(4), mediaKind: row.text(5) == "video" ? .video : .image,
@@ -4083,5 +4135,118 @@ extension SQLiteLibraryIndexStore {
             FROM json_each(?) p WHERE d.scope=? AND d.asset_id=p.key AND d.person_ids IS NULL
             """, [.text(Self.encode(values)), .text(scope.cacheNamespace)])
         }
+    }
+}
+
+extension SQLiteLibraryIndexStore {
+    // 规则目录和已同步版本分开保存，空相簿与尚未完成同步不能混淆。
+    func saveSmartDirectory(_ value: SmartAlbumCatalog, scope: MediaAccountScope) throws -> [SmartAlbumRule] {
+        let db = try preparedDatabase(scope: scope)
+        let namespace = SQLiteValue.text(scope.cacheNamespace)
+        let revisions = try db.query("SELECT rule,payload FROM smart_members WHERE scope=? AND position=-1", [namespace]) {
+            ($0.text(0), $0.text(1))
+        }
+        let current = Dictionary(uniqueKeysWithValues: revisions)
+        let wanted = Dictionary(uniqueKeysWithValues: try value.rules.map { ($0.id, try Self.encode($0.updatedAt)) })
+        try db.transaction {
+            try writeCollectionPayload(Self.encode(value), key: "smart-directory", scope: scope, database: db)
+            for (id, revision) in revisions where wanted[id] != revision {
+                try db.execute("DELETE FROM smart_members WHERE scope=? AND rule=?", [namespace, .text(id)])
+            }
+            try Task.checkCancellation()
+        }
+        return value.rules.filter { current[$0.id] != wanted[$0.id] }
+    }
+
+    func saveSmartMembers(_ values: [TimelineAssetSummary], rule: SmartAlbumRule, scope: MediaAccountScope) throws {
+        let db = try preparedDatabase(scope: scope)
+        let keys: [SQLiteValue] = [.text(scope.cacheNamespace), .text(rule.id)]
+        try db.transaction {
+            try db.execute("DELETE FROM smart_members WHERE scope=? AND rule=?", keys)
+            let sql = "INSERT INTO smart_members(scope,rule,position,payload) VALUES(?,?,?,?)"
+            try db.execute(sql, keys + [.int(-1), .text(Self.encode(rule.updatedAt))])
+            for (position, asset) in values.enumerated() {
+                try Task.checkCancellation()
+                guard asset.ownerID == scope.userID, asset.visibility == .timeline || asset.visibility == .archive else {
+                    throw TimelineReadError.invalidResponse
+                }
+                try db.execute(sql, keys + [.int(position), .text(Self.encode(asset))])
+            }
+        }
+    }
+
+    func smartPage(_ rule: SmartAlbumRule, offset: Int, scope: MediaAccountScope) throws -> (assets: [TimelineAssetSummary], cursor: String?) {
+        let db = try preparedDatabase(scope: scope)
+        let keys: [SQLiteValue] = [.text(scope.cacheNamespace), .text(rule.id)]
+        guard offset >= 0, try db.scalarText("SELECT payload FROM smart_members WHERE scope=? AND rule=? AND position=-1", keys) == Self.encode(rule.updatedAt) else {
+            throw TimelineReadError.routeUnavailable
+        }
+        let rows = try db.query("SELECT payload FROM smart_members WHERE scope=? AND rule=? AND position>=? ORDER BY position LIMIT 101",
+                                keys + [.int(offset)]) { try Self.decode(TimelineAssetSummary.self, from: $0.text(0)) }
+        return (Array(rows.prefix(100)), rows.count > 100 ? String(offset + 100) : nil)
+    }
+}
+
+extension SQLiteLibraryIndexStore {
+    func sharedIndexCount(scope: MediaAccountScope) throws -> Int {
+        guard try canRead(scope) else { return 0 }
+        return Int(try preparedDatabase(scope: scope).scalarInt64("SELECT COUNT(*) FROM shared_visible WHERE scope=?", [.text(scope.cacheNamespace)]) ?? 0)
+    }
+
+    func randomImages(scope: MediaAccountScope) throws -> [TimelineAssetSummary] {
+        guard try canRead(scope) else { return [] }
+        let ids = try preparedDatabase(scope: scope).query("""
+        SELECT a.asset_id FROM assets a JOIN sync_state s ON a.scope=s.scope AND a.generation=s.accepted_generation
+        WHERE a.scope=? AND a.owner_id=? AND a.kind='image' AND a.visibility='timeline' AND a.tombstone=0 AND a.is_trashed=0
+        ORDER BY random() LIMIT 60
+        """, [.text(scope.cacheNamespace), .text(scope.userID)]) { $0.text(0) }
+        return try acceptedAssets(ids, scope: scope)
+    }
+
+    func sharedMemberIDs(scope: MediaAccountScope) throws -> [String] {
+        guard try canRead(scope) else { throw CancellationError() }
+        return try preparedDatabase(scope: scope).query("""
+        SELECT c.asset_id FROM catalog_assets c WHERE c.scope=? AND json_extract(c.payload,'$.ownerID')<>?
+        AND EXISTS(SELECT 1 FROM album_assets m WHERE m.scope=c.scope AND m.asset_id=c.asset_id)
+        ORDER BY c.asset_id
+        """, [.text(scope.cacheNamespace), .text(scope.userID)]) { $0.text(0) }
+    }
+
+    func saveSharedIndex(_ items: [SharedIndexItem], requested: [String], scope: MediaAccountScope) throws {
+        guard try canRead(scope) else { throw CancellationError() }
+        let db = try preparedDatabase(scope: scope)
+        let key = SQLiteValue.text(scope.cacheNamespace)
+        try db.transaction {
+            try db.execute("DELETE FROM shared_metadata WHERE scope=? AND asset_id IN (SELECT value FROM json_each(?))",
+                           [key, .text(Self.encode(requested))])
+            try db.execute("""
+            INSERT INTO shared_metadata(scope,asset_id,owner_id,doc)
+            SELECT c.scope,c.asset_id,json_extract(j.value,'$.owner'),j.value
+            FROM json_each(?) j CROSS JOIN catalog_assets c ON c.scope=? AND c.asset_id=json_extract(j.value,'$.id')
+            WHERE json_extract(j.value,'$.owner')=json_extract(c.payload,'$.ownerID')
+            AND json_extract(j.value,'$.owner')<>?
+            AND EXISTS(SELECT 1 FROM album_assets m WHERE m.scope=c.scope AND m.asset_id=c.asset_id)
+            """, [.text(Self.encode(items)), key, .text(scope.userID)])
+        }
+    }
+
+    func sharedThemes(scope: MediaAccountScope, detail: String?) throws -> [String: ExploreTopics.Topic] {
+        guard try canRead(scope) else { return [:] }
+        let labels = ["mountains":"山峰", "snow_covered_mountains":"雪山", "forest":"森林", "lake":"湖泊",
+                      "waterfall":"瀑布", "blue_sky":"蓝天", "sunset":"日落", "starry_sky":"星空",
+                      "milky_way":"银河", "moon":"月亮", "golden_sunlit_snow_peaks":"日照金山"]
+        let rows = try preparedDatabase(scope: scope).query("""
+        SELECT t.value,v.asset_id FROM shared_visible v, json_each(v.doc,'$.themes') t WHERE v.scope=?
+        ORDER BY v.captured_at DESC,v.asset_id
+        """, [.text(scope.cacheNamespace)]) { ($0.text(0), $0.text(1)) }
+        var result = [String: ExploreTopics.Topic]()
+        for (term, members) in Dictionary(grouping: rows, by: { $0.0 }) {
+            guard let label = labels[term] else { continue }
+            let key = "semantic:" + term
+            let count = detail == key || detail == "all" ? members.count : 8
+            result[key] = .init(zh: label, en: term.replacingOccurrences(of: "_", with: " ").capitalized,
+                                ids: members.prefix(count).map { $0.1 }, total: members.count)
+        }
+        return result
     }
 }

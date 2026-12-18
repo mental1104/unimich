@@ -54,12 +54,9 @@ private struct AlbumScopeCaptureKey: Equatable {
 
 /// 原生相簿总览保留卡片转场/搜索/scope状态，标题栏按当前窗口与字号适配，不更改相簿业务或服务器契约。
 struct AlbumsView: View {
-    private struct CatalogRequest: Equatable {
-        let generation: UUID
-        let revision: Int
-    }
-
+    @Environment(LibraryIndexController.self) private var index: LibraryIndexController?
     private struct LoadRequest: Equatable {
+        let publication: Int
         let choosingPartition: Bool
         let endpoint: URL?
     }
@@ -89,7 +86,12 @@ struct AlbumsView: View {
     @State private var contentScope: AlbumScope = .all
     @State private var query = ""
     @State private var showsAlbumManagement = false
-    @State private var forkCategory: String?
+    @State private var forkCategory: String? = {
+        #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-ui-default-albums") { return ForkAlbumDirectory.defaultCategory }
+        #endif
+        return nil
+    }()
     @State private var forkGroup: String?
     @State private var collapsedHeadings: Set<String> = []
     @State private var catalog = SmartAlbumCatalog()
@@ -263,12 +265,12 @@ struct AlbumsView: View {
     private func loadSmartAlbums() async {
         let manager = media.management
         let generation = manager.generation
-        guard let owner = accountScope, let client = manager.client,
-              owner == manager.backupScope, owner == media.scope else { return }
+        guard let owner = accountScope, let local = persistence as? SQLiteLibraryIndexStore,
+              owner == media.scope else { return }
         do {
-            let value = try await client.smartAlbumCatalog()
+            let value = try await local.collectionPayload(SmartAlbumCatalog.self, key: "smart-directory", scope: owner) ?? .init()
             guard forkCategory != nil, !Task.isCancelled, manager.generation == generation,
-                  manager.backupScope == owner, media.scope == owner else { return }
+                  media.scope == owner else { return }
             catalog = value
             catalogGeneration = generation
             catalogUnavailable = false
@@ -409,18 +411,12 @@ struct AlbumsView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
-        .task(id: tabSelectionState.selection == .albums ? LoadRequest(choosingPartition: forkCategory == nil, endpoint: activeEndpoint) : nil) {
+        .task(id: tabSelectionState.selection == .albums ? LoadRequest(publication: index?.albumIndex.publication ?? 0, choosingPartition: forkCategory == nil, endpoint: activeEndpoint) : nil) {
             guard tabSelectionState.selection == .albums else { return }
             if forkCategory == nil {
                 await store.loadPartitions()
             } else {
-                await store.load(fresh: media.management.revision > 0)
-            }
-        }
-        .task(id: tabSelectionState.selection == .albums && forkCategory != nil ? CatalogRequest(generation: media.management.generation,
-                                                                          revision: media.management.revision) : nil)
-        {
-            if tabSelectionState.selection == .albums, forkCategory != nil {
+                await store.load()
                 await loadSmartAlbums()
             }
         }
@@ -428,7 +424,7 @@ struct AlbumsView: View {
             Group {
                 if album.id.hasPrefix("smart:") {
                     if let scope = accountScope, let rule = currentCatalog.rules.first(where: { $0.id == album.id }) {
-                        SmartAlbumView(rule: rule, scope: scope, media: media, assetDetails: assetDetails)
+                        SmartAlbumView(rule: rule, scope: scope, media: media, assetDetails: assetDetails, local: persistence as? SQLiteLibraryIndexStore)
                             .id(rule)
                     } else {
                         ContentUnavailableView("Smart album unavailable", systemImage: "rectangle.stack")
@@ -449,7 +445,10 @@ struct AlbumsView: View {
             AlbumManagementView(controller: media.management, source: source, media: media)
         }
         .onChange(of: media.management.revision) { _, _ in
-            if tabSelectionState.selection == .albums { Task { await refreshDirectory() } }
+            if tabSelectionState.selection == .albums {
+                index?.albumIndex.start(refreshDirectory: true)
+                Task { await refreshDirectory() }
+            }
         }
         .accessibilityIdentifier("albums-root")
         .background { CardNavigationRootAnchor(root: navigationRoot).allowsHitTesting(false) }
@@ -1498,6 +1497,8 @@ private struct AlbumDetailView: View {
     let tabSelectionState: NativeTabSelectionState
     @Binding var tabBarTop: CGFloat
     let showAccount: () -> Void
+    @Environment(LibraryIndexController.self) private var index: LibraryIndexController?
+    @Environment(\.dismiss) private var dismiss
     @State private var detail: AlbumSummary
     @State private var store: PhotosTimelineStore
     @State private var reader: AlbumTimelineReader
@@ -1579,11 +1580,14 @@ private struct AlbumDetailView: View {
                 }
                 .presentationDetents([.medium, .large])
             }
-            .task(id: "\(activeEndpoint?.absoluteString ?? "")|\(metadataReload)") {
+            .task(id: "\(index?.albumIndex.publication ?? 0)|\(metadataReload)") {
                 await store.load()
                 guard !Task.isCancelled else { return }
                 do {
-                    let loaded = try await source.album(id: album.id)
+                    guard let loaded = try await reader.localSummary() else {
+                        if await reader.usesLocalCatalog, !Task.isCancelled { dismiss() }
+                        return
+                    }
                     guard !Task.isCancelled else { return }
                     detail = loaded
                     metadataError = nil

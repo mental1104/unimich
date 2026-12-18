@@ -459,7 +459,19 @@ struct LibraryDirectoryView: View {
         }
         .navigationDestination(item: $together) { ids in
             LibraryCollectionTimeline(title: L10n.string("Together"),
-                                      source: PeopleTogetherReader(source: source, ids: ids),
+                                      source: LibrarySelectionTimelineReader { [source] in
+                                          var result: [TimelineAssetSummary] = []
+                                          for (offset, id) in Set(ids).sorted().enumerated() {
+                                              let photos = try await source.indexedPersonAssets(id)
+                                              if offset == 0 { result = photos }
+                                              else {
+                                                  let matches = Set(photos.map(\.id))
+                                                  result.removeAll { !matches.contains($0.id) }
+                                              }
+                                              if result.isEmpty { break }
+                                          }
+                                          return result
+                                      },
                                       query: LibraryDirectoryStore.placeQuery, separatesMedia: true, media: media,
                                       assetDetails: assetDetails, tabSelectionState: context.tabSelectionState,
                                       viewerPresentations: context.viewerPresentations, tabBarTop: context.tabBarTop)
@@ -854,6 +866,10 @@ struct LibraryDirectoryView: View {
         }
         let sharedReads: LibraryOpeningBuckets = if place != nil {
             store.placeReader(source: source)
+        } else if let id = query.personID {
+            LibraryOpeningBuckets(source: LibrarySelectionTimelineReader { [source] in
+                try await source.indexedPersonAssets(id)
+            }, query: query)
         } else {
             LibraryOpeningBuckets(source: source, query: query)
         }

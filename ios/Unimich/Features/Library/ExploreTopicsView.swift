@@ -51,6 +51,7 @@ struct ExploreTopicsView<Fallback: View>: View {
     let active: Bool
     let columns: [GridItem]
     @ViewBuilder let fallback: () -> Fallback
+    @Environment(LibraryIndexController.self) private var index: LibraryIndexController?
     @State private var deck: ExploreDeck?
     @State private var localCovers: [String: TimelineAssetSummary] = [:]
     @State private var requestedCloud = false
@@ -111,6 +112,12 @@ struct ExploreTopicsView<Fallback: View>: View {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
+        .onChange(of: index?.albumIndex.publication) {
+            guard !requestedCloud else { return }
+            deck = nil
+            failed = false
+            retry += 1
+        }
         .task(id: active ? retry : nil) {
             guard active, deck == nil, !legacy, !failed else { return }
             #if DEBUG
@@ -123,7 +130,7 @@ struct ExploreTopicsView<Fallback: View>: View {
                     return
                 }
             #endif
-            if !requestedCloud, let topics = try? await source.indexedLibraryValue(ExploreTopics.self, key: "explore-topics"), !Task.isCancelled {
+            if !requestedCloud, let topics = try? await source.indexedTopics(), !Task.isCancelled {
                 let ids = Set(topics.themes.values.flatMap(\.ids))
                 let assets = (try? await source.indexedAssets(Array(ids))) ?? []
                 guard !Task.isCancelled else { return }
@@ -165,7 +172,7 @@ struct ExploreTopicsView<Fallback: View>: View {
                                                           derivative: hero ? .preview : .thumbnail, targetPixels: nil),
                                         media: media, contentMode: .fill)
                     } else if let asset = card.covers.compactMap({ localCovers[$0] }).first {
-                        LocalCover(asset: asset, media: media).scaledToFill()
+                        LibraryAssetCover(assetID: asset.id, revision: asset.thumbnailRevision, media: media).scaledToFill()
                     } else {
                         Image(systemName: "photo").foregroundStyle(.secondary)
                     }
@@ -227,10 +234,8 @@ struct ExploreThemeGallery: View {
                     Button {
                         selection = RandomPhotoSelection(assetID: asset.id, assets: pages.assets, contentName: title)
                     } label: {
-                        if cloud {
-                            LibraryAssetCover(assetID: asset.id, revision: asset.thumbnailRevision, media: media)
+                        LibraryAssetCover(assetID: asset.id, revision: asset.thumbnailRevision, media: media)
                                 .aspectRatio(1, contentMode: .fit).clipped().contentShape(.rect)
-                        } else { LocalCover(asset: asset, media: media) }
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(asset.capturedAt.formatted())
@@ -281,7 +286,7 @@ struct ExploreThemeGallery: View {
             #endif
             if !cloud {
                 let snapshot = try await source.indexedLibraryValue(ExploreOffline.self, key: ExploreOffline.key) ?? ExploreOffline()
-                let topics = try await source.indexedLibraryValue(ExploreTopics.self, key: "explore-topics")
+                let topics = try await source.indexedTopics(detail: theme)
                 let stories = try await source.indexedLibraryValue([ExploreStory].self, key: "explore-stories") ?? []
                 let ids = snapshot.members(theme: theme, anchor: anchor, topics: topics, stories: stories)
                 let assets = try await source.indexedAssets(ids)

@@ -210,29 +210,29 @@ final class LibraryCollectionIndexController {
             }
             try check(request)
             publicationRevision &+= 1
-            if failures.isEmpty {
-                if let localSearch {
-                    try await waitForBrowsing(request, automatic: automatic)
-                    await localSearch.prepare(readOnly: true)
-                    // 高级搜索是独立完整快照，不在浏览或每次增量时重建。
-                    if !automatic || localSearch.status == nil {
-                        await localSearch.prepare(force: !automatic)
-                    }
-                    try check(request)
-                    if let generation = localSearch.status?.generation {
-                        let token = key("people-cursor", scope)
-                        let prefix = generation.uuidString + "|"
-                        let saved = defaults.string(forKey: token) ?? ""
-                        var cursor = saved.hasPrefix(prefix) ? String(saved.dropFirst(prefix.count)) : ""
-                        // 每次自动同步有上限。手动同步完成整代，切换快照后从头核对。
-                        for _ in 0 ..< (automatic ? 4 : 1001) where cursor != "done" {
-                            try await waitForBrowsing(request, automatic: automatic)
-                            cursor = try await localSearch.fillPeople(in: store, account: scope, after: cursor, generation: generation) ?? "done"
-                            try check(request)
-                            defaults.set(prefix + cursor, forKey: token)
-                        }
+            if let localSearch {
+                try await waitForBrowsing(request, automatic: automatic)
+                await localSearch.prepare(readOnly: true)
+                // 高级搜索是独立完整快照，不在浏览或每次增量时重建。
+                if !automatic || localSearch.status == nil {
+                    await localSearch.prepare(force: !automatic)
+                }
+                try check(request)
+                if let generation = localSearch.status?.generation {
+                    let token = key("people-cursor", scope)
+                    let prefix = generation.uuidString + "|"
+                    let saved = defaults.string(forKey: token) ?? ""
+                    var cursor = saved.hasPrefix(prefix) ? String(saved.dropFirst(prefix.count)) : ""
+                    // 每次自动同步有上限。手动同步完成整代，切换快照后从头核对。
+                    for _ in 0 ..< (automatic ? 4 : 1001) where cursor != "done" {
+                        try await waitForBrowsing(request, automatic: automatic)
+                        cursor = try await localSearch.fillPeople(in: store, account: scope, after: cursor, generation: generation) ?? "done"
+                        try check(request)
+                        defaults.set(prefix + cursor, forKey: token)
                     }
                 }
+            }
+            if failures.isEmpty {
                 let completedAt = Date.now
                 lastSyncedAt = completedAt
                 defaults.set(completedAt, forKey: key("success", scope))
@@ -400,6 +400,7 @@ nonisolated struct ExploreOffline: Codable {
                 ?? walks.values.first(where: { $0.contains { $0.id == anchor } }) ?? []).map(\.id)
         } else if theme == "all" {
             ids = themes.keys.sorted().flatMap { themes[$0] ?? [] }
+            ids += topics?.themes.values.flatMap { $0.ids } ?? []
         } else {
             ids = (themes[theme] ?? []) + (topics?.themes[theme]?.ids ?? [])
         }

@@ -91,6 +91,7 @@ func albumDTO(view domain.AlbumView) albumResponse {
 
 // albumRoutes 在 router 注册实际已实现的相册入口，权限名与原控制器保持一致。
 func (s *Server) albumRoutes(router chi.Router) {
+	s.route(router, "POST", "/api/fork/albums/shared-index", "album.read", false, s.sharedIndex)
 	s.route(router, "GET", "/api/albums", "album.read", false, s.listAlbums)
 	s.route(router, "POST", "/api/albums", "album.create", false, s.createAlbum)
 	s.route(router, "GET", "/api/albums/statistics", "album.statistics", false, s.albumStatistics)
@@ -461,5 +462,26 @@ func (s *Server) removeAlbumUser(w http.ResponseWriter, r *http.Request, actor d
 		return e
 	}
 	writeJSON(w, 204, nil)
+	return nil
+}
+
+func (s *Server) sharedIndex(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	var body struct {
+		IDs []string `json:"ids" required:"true"`
+	}
+	if e := decode(r, &body); e != nil {
+		return e
+	}
+	for _, id := range body.IDs {
+		if !validID(id) {
+			return invalidBody()
+		}
+	}
+	items, e := s.albums.SharedIndex(r.Context(), actor, body.IDs)
+	if e != nil {
+		return e
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeJSON(w, 200, items)
 	return nil
 }

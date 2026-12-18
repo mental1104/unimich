@@ -758,6 +758,16 @@ final class LibraryIndexController {
         run(fullReconciliation: false, restartTransferPass: true)
     }
 
+    /// 一个入口刷新浏览索引。同步不改变相册访问权限或自动备份开关。
+    var canSyncBrowsingData: Bool { scope != nil && endpoint != nil }
+
+    func syncBrowsingData() {
+        guard scope != nil, endpoint != nil else { return }
+        if !indexPaused { syncNow() }
+        albumIndex.start(automatic: false)
+        collections.start(automatic: false)
+    }
+
     func syncNow() {
         requestIndexSync(fullReconciliation: false)
     }

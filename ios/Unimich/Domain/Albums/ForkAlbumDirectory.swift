@@ -1,8 +1,8 @@
 import Foundation
 
 /// Fork目录独立于官方DTO；未启用扩展的服务器继续使用标准相簿列表。
-nonisolated struct ForkAlbumDirectory: Sendable {
-    struct Category: Decodable, Identifiable, Sendable {
+nonisolated struct ForkAlbumDirectory: Codable, Sendable {
+    struct Category: Codable, Identifiable, Sendable {
         let id: String
         let name: String
     }

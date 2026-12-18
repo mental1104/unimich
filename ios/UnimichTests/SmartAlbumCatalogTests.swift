@@ -14,6 +14,26 @@ struct SmartAlbumCatalogTests {
     ]}
     """
 
+    @Test @MainActor func offlineSmartAlbumDistinguishesEmptyFromUnsyncedAndRetiresDeletedRules() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "catalog.sqlite")
+        let store = SQLiteLibraryIndexStore(databaseURL: url)
+        let scope = MediaAccountScope(session: .fixture)
+        try await store.prepare(scope: scope)
+        let catalog = try SmartAlbumCatalog(data: Data(fixture.utf8))
+        let rule = try #require(catalog.rules.first)
+        #expect(try await store.saveSmartDirectory(catalog, scope: scope).count == 2)
+        try await store.saveSmartMembers([], rule: rule, scope: scope)
+        let reopened = SQLiteLibraryIndexStore(databaseURL: url)
+        #expect(try await reopened.smartPage(rule, offset: 0, scope: scope).assets.isEmpty)
+        #expect(try await reopened.saveSmartDirectory(catalog, scope: scope).count == 1)
+        _ = try await reopened.saveSmartDirectory(.init(), scope: scope)
+        await #expect(throws: TimelineReadError.routeUnavailable) {
+            _ = try await reopened.smartPage(rule, offset: 0, scope: scope)
+        }
+    }
+
     @Test func directoryHidesBoundMirrorsButOnlySharesActiveOnes() throws {
         let catalog = try SmartAlbumCatalog(data: Data(fixture.utf8))
         let state = try JSONDecoder().decode(ForkAlbumDirectory.State.self, from: Data("""

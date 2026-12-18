@@ -146,7 +146,7 @@ struct LibrarySharedLinksView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 16)
                     }
-                    .refreshable { await store.load(source: source, refresh: true) }
+                    .refreshable { await store.load(source: source, refresh: false) }
                 }
             } else if media.activeAPIURL == nil {
                 ContentUnavailableView("Unimich Is Unavailable", systemImage: "wifi.slash")
@@ -161,7 +161,6 @@ struct LibrarySharedLinksView: View {
         }
         .libraryPageHeader("Shared Links")
         .task(id: media.activeAPIURL) {
-            guard media.activeAPIURL != nil else { return }
             await store.load(source: source)
         }
     }

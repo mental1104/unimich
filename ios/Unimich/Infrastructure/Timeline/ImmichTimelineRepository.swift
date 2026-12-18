@@ -221,6 +221,7 @@ actor ImmichTimelineRepository: TimelineReading, VideoReading, AssetDetailReadin
             return saved
         }
         try requireCurrent(owner)
+        if collectionStore != nil, !refresh { throw TimelineReadError.routeUnavailable }
         return try await collectionNetworkValue(key, fetch: fetch)
     }
 
@@ -576,6 +577,7 @@ actor ImmichTimelineRepository: TimelineReading, VideoReading, AssetDetailReadin
             return Array(saved.dropFirst((page - 1) * size).prefix(size))
         }
         try requireCurrent(owner)
+        if collectionStore != nil, !refresh { throw TimelineReadError.routeUnavailable }
         return try await collectionNetworkValue("memories-\(page)-\(size)-\(includeTimelineAssets)") {
             try await self.fetchLibraryMemories(page: page, size: size, includeTimelineAssets: includeTimelineAssets)
         }
@@ -667,6 +669,12 @@ actor ImmichTimelineRepository: TimelineReading, VideoReading, AssetDetailReadin
             return saved
         }
         try requireCurrent(owner)
+        if let collectionStore, let scope, !refresh {
+            let file = await collectionStore.databaseFiles(scope: scope).catalog.deletingLastPathComponent().appending(path: "search.sqlite")
+            let assets = try LocalSearchIndex.folderAssets(at: file, path: path)
+            try requireCurrent(owner)
+            return assets
+        }
         let value = try await collectionNetworkValue(key) { try await self.fetchLibraryFolderAssets(path: path) }
         if let collectionStore, let scope {
             try? await collectionStore.saveCollectionMonth(value, key: key, bucket: bucket, scope: scope)
@@ -900,8 +908,14 @@ actor ImmichTimelineRepository: TimelineReading, VideoReading, AssetDetailReadin
         }
     }
 
-    /// 当前账号读取一批服务器随机照片；无分页位置，迟到响应在账号/端点变更后拒绝发布。
+    /// 仅从当前账号已接受的时间线抽样。
     func randomPhotos() async throws -> [TimelineAssetSummary] {
+        if let collectionStore, let session {
+            let owner = generation
+            let assets = try await collectionStore.randomImages(scope: .init(session: session))
+            try requireCurrent(owner)
+            return assets
+        }
         let (client, owner) = try requestContext()
         do {
             let values = try await client.randomPhotos(size: 60)
@@ -914,9 +928,16 @@ actor ImmichTimelineRepository: TimelineReading, VideoReading, AssetDetailReadin
         }
     }
 
-    /// 本人待整理使用真实前台相簿列表与Fork目录，不复用索引已完成GET；ownerID来自当前界面会话。
-    /// 缺扩展返回nil，错误原样抛出，两条读取都必须仍属于同一原repo代际。
     func pendingAlbums(ownerID: String) async throws -> [AlbumSummary]? {
+        if let collectionStore, let session {
+            let owner = generation
+            let scope = MediaAccountScope(session: session)
+            guard scope.userID == ownerID,
+                  let directory = try await collectionStore.collectionPayload(ForkAlbumDirectory.self, key: "album-directory", scope: scope),
+                  let albums = try await collectionStore.albumList(scope: scope) else { return nil }
+            try requireCurrent(owner)
+            return PendingAlbumSelection.select(albums, directory: directory, ownerID: ownerID)
+        }
         let (_, owner) = try requestContext()
         let client = try managementClient(owner: owner)
         do {
@@ -1394,10 +1415,24 @@ extension ImmichTimelineRepository {
         try requireCurrent(owner)
     }
 
+    func indexedTopics(detail: String? = nil) async throws -> ExploreTopics? {
+        guard let session, let collectionStore else { return nil }
+        let owner = generation
+        let scope = MediaAccountScope(session: session)
+        let base = try await collectionStore.collectionPayload(ExploreTopics.self, key: "explore-topics", scope: scope)
+        let shared = try await collectionStore.sharedThemes(scope: scope, detail: detail)
+        try requireCurrent(owner)
+        guard !shared.isEmpty else { return base }
+        let themes = (base?.themes ?? [:]).merging(shared) { a, b in
+            .init(zh: a.zh ?? b.zh, en: a.en ?? b.en, ids: b.ids + a.ids, total: a.total + b.total)
+        }
+        return .init(themes: themes, themesUnavailable: false)
+    }
+
     func indexedAssets(_ ids: [String]) async throws -> [TimelineAssetSummary] {
         guard let session, let collectionStore else { return [] }
         let owner = generation
-        let result = try await collectionStore.acceptedAssets(ids, scope: .init(session: session))
+        let result = try await collectionStore.acceptedAssets(ids, scope: .init(session: session), shared: true)
         try requireCurrent(owner)
         return result
     }

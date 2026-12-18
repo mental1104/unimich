@@ -1,7 +1,7 @@
 import Foundation
 
 /// 只读智能相簿不通过旧搜索编辑器编解码。保留所有未知字段，交给服务器的规则编译器验证。
-nonisolated struct SmartAlbumRule: Hashable, Sendable, Identifiable {
+nonisolated struct SmartAlbumRule: Codable, Hashable, Sendable, Identifiable {
     let id: String
     let name: String
     let group: String
@@ -167,7 +167,7 @@ nonisolated struct SmartAlbumRule: Hashable, Sendable, Identifiable {
     }
 }
 
-nonisolated struct SmartAlbumCatalog: Sendable {
+nonisolated struct SmartAlbumCatalog: Codable, Sendable {
     let rules: [SmartAlbumRule]
 
     init(rules: [SmartAlbumRule] = []) {

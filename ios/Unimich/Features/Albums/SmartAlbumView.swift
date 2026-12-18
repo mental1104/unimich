@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// 每次从已验证的当前地址读取规则结果。只将已载入的一页页结果交给查看器，不写普通相簿索引。
+/// 智能相簿分页只读同步器已发布的完整规则结果。
 struct SmartAlbumView: View {
     let rule: SmartAlbumRule
     let scope: MediaAccountScope
     let media: MediaLibraryController
     let assetDetails: any AssetDetailReading
+
+    let local: SQLiteLibraryIndexStore?
+    @Environment(LibraryIndexController.self) private var index: LibraryIndexController?
 
     private struct Selection: Identifiable {
         let id = UUID()
@@ -43,7 +46,7 @@ struct SmartAlbumView: View {
                     ContentUnavailableView {
                         Label("Smart album unavailable", systemImage: "exclamationmark.icloud")
                     } description: {
-                        Text("The complete rule could not be applied. No conditions were removed.")
+                        Text(studio("请在图库同步中更新智能相簿。", "Update smart albums in Library sync."))
                     } actions: {
                         Button("Retry") { Task { await read(restart: true) } }
                     }
@@ -57,8 +60,7 @@ struct SmartAlbumView: View {
         .navigationTitle(rule.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .task(id: media.management.generation) {
-            guard loadedGeneration != media.management.generation else { return }
+        .task(id: index?.albumIndex.publication) {
             selection = nil
             await read(restart: true)
         }
@@ -87,14 +89,14 @@ struct SmartAlbumView: View {
                 loading = false
             }
         }
-        guard let client = manager.client, manager.backupScope == scope, media.scope == scope else {
+        guard let local, media.scope == scope else {
             failed = true
             return
         }
         do {
-            let page = try await client.smartAlbumPage(rule, cursor: next)
+            let page = try await local.smartPage(rule, offset: next.flatMap(Int.init) ?? 0, scope: scope)
             guard !Task.isCancelled, generation == manager.generation, requestID == id,
-                  manager.backupScope == scope, media.scope == scope else { return }
+                  media.scope == scope else { return }
             var ids = Set(items.map(\.id))
             items.append(contentsOf: page.assets.filter { ids.insert($0.id).inserted })
             next = page.cursor
@@ -106,7 +108,7 @@ struct SmartAlbumView: View {
     }
 
     private func open(_ asset: TimelineAssetSummary) {
-        guard media.scope == scope, media.management.backupScope == scope else { return }
+        guard media.scope == scope else { return }
         let timeline = PhotosTimelineStore(reader: NativeSearchSnapshot(assets: items))
         timeline.bootstrap(.init(generation: 0, summaries: [.init(id: NativeSearchSnapshot.bucket, assetCount: items.count)],
                                  assetsByBucket: [NativeSearchSnapshot.bucket: items], groupedCatalogs: .init(), isComplete: true))

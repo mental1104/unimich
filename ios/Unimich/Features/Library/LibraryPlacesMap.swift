@@ -11,10 +11,11 @@ struct LibraryPlacesMapSource {
         let scope: MediaAccountScope
         let indexDate: Date?
         let metadataDate: Date?
+        let albums: Int
     }
 
     var revision: Revision {
-        .init(scope: scope, indexDate: index.lastUpdatedAt, metadataDate: index.thumbnailWarmingLastUpdatedAt)
+        .init(scope: scope, indexDate: index.lastUpdatedAt, metadataDate: index.thumbnailWarmingLastUpdatedAt, albums: index.albumIndex.publication)
     }
 }
 

@@ -424,3 +424,15 @@ func (s *Albums) MapMarkers(ctx context.Context, actor domain.Actor, id string) 
 	}
 	return s.store.AlbumMapMarkers(ctx, id)
 }
+
+// SharedIndex 不接受公开链接、API key 或调用方指定的接收账号。
+func (s *Albums) SharedIndex(ctx context.Context, actor domain.Actor, ids []string) ([]domain.SharedIndexItem, error) {
+	store, ok := s.store.(ports.SharedIndexStore)
+	if !ok || actor.Session == nil || actor.Key != nil || actor.SharedLink != nil {
+		return nil, fault(domain.Forbidden, "Login session required")
+	}
+	if len(ids) == 0 || len(ids) > 2000 {
+		return nil, fault(domain.Invalid, "Invalid shared index batch")
+	}
+	return store.SharedIndex(ctx, actor.User.ID, ids)
+}

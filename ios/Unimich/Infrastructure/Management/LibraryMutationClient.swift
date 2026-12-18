@@ -2215,3 +2215,21 @@ extension LibraryMutationClient {
                            query: [.init(name: "userId", value: userID)], expectedStatus: 204)
     }
 }
+
+nonisolated struct SharedIndexItem: Codable, Sendable {
+    let id, owner: String
+    let latitude, longitude: Double?
+    let city, state, country, make, model, lensModel: String?
+    let people, themes: [String]?
+}
+
+extension LibraryMutationClient {
+    func sharedIndex(_ ids: [String]) async throws -> [SharedIndexItem] {
+        let data = try await send("POST", ["fork", "albums", "shared-index"],
+                                  body: JSONEncoder().encode(["ids": ids]), expectedStatus: 200)
+        let items = try JSONDecoder().decode([SharedIndexItem].self, from: data)
+        var requested = Set(ids)
+        guard items.allSatisfy({ requested.remove($0.id) != nil }) else { throw TimelineReadError.invalidResponse }
+        return items
+    }
+}

@@ -175,7 +175,7 @@ private struct LibraryFoldersView: View {
             }
         }
         .task(id: media.activeAPIURL) {
-            guard store.tree == nil, media.activeAPIURL != nil else { return }
+            guard store.tree == nil else { return }
             await store.load(source: source)
         }
     }
@@ -208,7 +208,7 @@ private struct LibraryFoldersView: View {
                     .padding(16)
                 }
                 .refreshable {
-                    await store.load(source: source, refresh: true)
+                    await store.load(source: source, refresh: false)
                     await store.loadCovers(source: source)
                 }
             }
@@ -237,7 +237,7 @@ private struct LibraryFoldersView: View {
 
     private func folderTimeline(_ folder: LibraryFolder, title: String) -> some View {
         let reader = LibrarySelectionTimelineReader { [source] in
-            try await source.libraryFolderAssets(path: folder.path, refresh: true)
+            try await source.libraryFolderAssets(path: folder.path)
         }
         return LibraryCollectionTimeline(title: title, source: reader, query: .init(includesPartners: false),
                                          media: media, assetDetails: assetDetails, tabSelectionState: context.tabSelectionState,

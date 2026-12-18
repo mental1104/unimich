@@ -444,8 +444,7 @@ struct SearchView: View {
             if let error = media.localSearch.error {
                 Text(L10n.string(error)).font(.caption).foregroundStyle(.secondary)
             }
-            Button("Refresh local search index") { Task { await media.localSearch.prepare(force: true) } }
-                .disabled(media.localSearch.syncing)
+            Text(studio("在图库同步中更新搜索索引。", "Update the search index in Library sync.")).font(.caption).foregroundStyle(.secondary)
         }
         .task(id: "\(media.management.generation)|\(String(describing: media.localSearch.status?.generation))") {
             coverage = nil

@@ -48,7 +48,28 @@ final class AlbumsStore {
         await read.value
     }
 
+    // 分区和列表只消费本账号上次发布的目录，升级前的列表也能从默认分区打开。
+    private func readLocal() async -> Bool {
+        guard let store = persistence as? SQLiteLibraryIndexStore, let scope else { return false }
+        generation &+= 1
+        let request = generation
+        let cached = try? await store.cachedAlbumOverview(scope: scope)
+        let directory = try? await store.collectionPayload(ForkAlbumDirectory.self, key: "album-directory", scope: scope)
+        guard request == generation, !Task.isCancelled else { return true }
+        albums = cached?.albums ?? []
+        coverRevisions = cached?.coverRevisions ?? [:]
+        forkDirectory = directory
+        partitions = directory?.categories ?? []
+        partitionLoadFailed = false
+        hasLoaded = true
+        isLoading = false
+        errorMessage = nil
+        forkErrorMessage = nil
+        return true
+    }
+
     func loadPartitions() async {
+        if await readLocal() { return }
         generation &+= 1
         let request = generation
         cachedRead?.cancel()
@@ -72,6 +93,7 @@ final class AlbumsStore {
 
     /// fresh为true表示写入后明确重载；必须调用前台能力，缺失/失败时保留旧展示并显示错误，不伪造刷新。
     func load(fresh: Bool = false) async {
+        if await readLocal() { return }
         generation &+= 1
         let request = generation
         isLoading = true

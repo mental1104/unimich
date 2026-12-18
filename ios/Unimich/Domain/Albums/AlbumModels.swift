@@ -204,7 +204,7 @@ actor AlbumTimelineReader: CompleteTimelineCatalogReading {
         let started = Date()
         generation &+= 1
         let request = generation
-        if !hasServedCatalog, let persistence, let scope,
+        if let persistence, let scope,
            let saved = try? await persistence.albumCatalog(scope: scope, albumID: albumID)
         {
             let cached = try await saved.preparingGroups()
@@ -219,6 +219,7 @@ actor AlbumTimelineReader: CompleteTimelineCatalogReading {
             Self.logger.info("Album catalog loaded source=local buckets=\(cached.summaries.count) assets=\(cached.assetsByBucket.values.reduce(0) { $0 + $1.count }) elapsedMs=\(Int(Date().timeIntervalSince(started) * 1000))")
             return cached.summaries
         }
+        if persistence is SQLiteLibraryIndexStore { throw TimelineReadError.routeUnavailable }
         let query = scoped(query)
         let revision = expectedRevision
         let summaries = try await source.bucketSummaries(query: query)
@@ -248,6 +249,13 @@ actor AlbumTimelineReader: CompleteTimelineCatalogReading {
         }
         Self.logger.info("Album catalog loaded source=remote buckets=\(summaries.count) assets=\(complete.values.reduce(0) { $0 + $1.count }) elapsedMs=\(Int(Date().timeIntervalSince(started) * 1000))")
         return summaries
+    }
+
+    var usesLocalCatalog: Bool { persistence is SQLiteLibraryIndexStore }
+
+    func localSummary() async throws -> AlbumSummary? {
+        guard let scope, let persistence else { return nil }
+        return try await persistence.albumList(scope: scope)?.first { $0.id == albumID }
     }
 
     func needsRefresh(for revision: String) -> Bool {

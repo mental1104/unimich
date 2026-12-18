@@ -26,7 +26,7 @@ nonisolated struct LocalSearchSQL {
             case .description: [exif("description")]
             case .fullPath: ["json_extract(doc,'$.originalPath')"]
             case .ocr: ["ocr"]
-            case .smart: ["json_extract(doc,'$.originalFileName')", exif("description"), "json_extract(doc,'$.originalPath')", "ocr"]
+            case .smart: ["json_extract(doc,'$.originalFileName')", exif("description"), exif("city"), exif("country"), exif("model"), "json_extract(doc,'$.originalPath')", "ocr"]
             }
             add("(" + fields.map { "\($0) LIKE ? ESCAPE '\\'" }.joined(separator: " OR ") + ")", fields.map { _ in literal(text) })
         }

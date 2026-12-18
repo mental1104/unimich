@@ -60,3 +60,8 @@ type AlbumStore interface {
 	// AlbumMapMarkers 返回 albumID 中未删除且有完整坐标的实际资源标记，按拍摄日期倒序。
 	AlbumMapMarkers(ctx context.Context, albumID string) ([]domain.MapMarker, error)
 }
+
+// SharedIndexStore 仅查当前账号仍有成员资格的相簿资产。
+type SharedIndexStore interface {
+	SharedIndex(context.Context, string, []string) ([]domain.SharedIndexItem, error)
+}

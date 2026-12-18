@@ -1,3 +1,12 @@
+2026-12-18 | Unimich 账号离线图库、统一同步与共享相簿元数据
+- 来源 dev e65db3064，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。保留智能相簿分享快照、伙伴时间线与 HLS。Go API 按 ab46f0534 加已部署的 HLS 源码和本次变更构建，已比对 server/internal 一致。
+- iOS AlbumsStore、AlbumsView、AlbumTimelineReader、SmartAlbumView 从账号 SQLite 读取分区、列表、成员和智能规则。AlbumIndexController 自动分批刷新智能成员，手动同步核对全部规则，完整分页后发布。GallerySyncStatusView 将时间线、相簿、分类和搜索放到图库同步面板，尊重暂停设置。照片备份独立，浏览数据同步不申请系统照片权限。
+- SQLiteLibraryIndexStore 增加 smart_members、shared_metadata 及视图和触发器。地图、自然主题、搜索、人物与多人交集复用本地数据。文件夹按本人的搜索快照路径筛选，待整理和随机照片读取本地目录和时间线。相簿权限变更在设备下次成功同步时生效。离线期间无法得知远端撤权，媒体缓存遵循原策略。无服务器迁移。
+- POST /api/fork/albums/shared-index 仅登录会话、每次最多 2000 个 ID。逐项校验外部所有者、当前相簿访问及可见状态，仅投影拍摄位置、机型、镜头、自然主题白名单和单独授权的可见人物 ID。未改官方协议、SDK 或已部署 Web。NAS linux/amd64 unimich-api:shared-index-1218-r1 核对配置摘要、二进制、健康和匿名 401 通过。
+- Go 1.27.4 应用和 HTTP 定向测试通过。Postgres 适配器依赖 Linux 文件系统接口，macOS 原生编译不适用，已在隔离 linux/amd64 PostgreSQL 17 执行定向测试和共享授权、隐藏、撤销用例。Xcode 27.2，Unimich 0.7.1 (5)，iPhone 17e 模拟器 6 组 68 项通过，含共享撤销后地图、人物、搜索、主题移除及智能空相簿与失效规则。
+- iOS 27.2 iPhone 17 Pro 模拟器禁止系统照片权限，实际账号在线同步，切断服务器转发后冷启动检查相簿、地图、探索及同步面板。iPad Pro 11 M5 模拟器以合成数据检查同步侧栏。真机、全量自有智能规则、所有伙伴和管理操作、第三方客户端未验证。未缓存媒体和显式云端搜索仍需联网。
+- 若出现越权、目录或同步回归，回退本次代码及客户端并还原 unimich-api:uhd-1218-r1。新增本地表由账号数据清理机制管理，无需更改服务器数据。
+
 2026-12-18 | Pocket 3 云端 4K 原画 HLS 与 iOS 预播接力
 - 基于 dev ab46f0534 的独立服务端快照及同版 iOS 代码，沿用 Immich v3.4.2、Remmich 86410ce84，未同步上游。既有 Fork 播放清单接受可选 mobile-original，新档追加为 20，原标准和 mobile-hd 清单保持不变。API 仅为本人会话和符合索引条件的横向 Pocket 3 4K59.94 HEVC Main 10 SDR + AAC 原片提供原画。核对资产访问及会话绑定，排除分享链接和 API Key。无数据库迁移，不更改 Web、官方客户端、SDK 或已有 OpenAPI 定义。
 - server/internal/application/hls*、worker_hls*、postgres/hls.go 和 httpapi/hls.go 在原租约内按 240 帧复制封装，校验每片时长和 init 一致性，约两片组成一秒，保留最多 48 个已完成原画片段，回看按需重建。详见 server/docs/fork-hls-mobile.md。ForkHLSPlayback 与 VideoPlaybackSession 校验原画路径、禁止原画分支使用蜂窝网络，以高清起播，静音预播原画并精确定位，缓冲和对时达标才转移租约。保留旧服务降级、本机优先、低码率策略及自适应恢复。

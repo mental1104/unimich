@@ -228,6 +228,7 @@ struct GallerySyncToolbarButton: View {
 }
 
 struct GallerySyncPanel: View {
+    @Environment(LibraryIndexController.self) private var index: LibraryIndexController?
     let media: MediaLibraryController
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
@@ -275,7 +276,10 @@ struct GallerySyncPanel: View {
                 )
                 .id(scope)
             } else {
-                ProgressView("Loading Backup Queue")
+                VStack {
+                    if let index { OfflineLibrarySyncCard(index: index).padding() }
+                    ProgressView("Loading Backup Queue")
+                }
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             }
         }
@@ -424,6 +428,7 @@ struct GalleryUploadDashboard: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 15) {
+                if let index { OfflineLibrarySyncCard(index: index) }
                 summary
                 PhotoBackupQueuePanel(context: context, thumbnails: thumbnails)
                 preferences
@@ -596,6 +601,49 @@ private struct GalleryBackupSettings: View {
             guard context.isCurrent, context.controller.generation == generation else { return }
             failedSave = context.backup.transferSettings != settings
         }
+    }
+}
+
+private struct OfflineLibrarySyncCard: View {
+    let index: LibraryIndexController
+    private var chinese: Bool { L10n.language.resolvedCode() == "zh-Hans" }
+
+    var body: some View {
+        let albums = index.albumIndex
+        let collections = index.collections
+        let busy = albums.isRunning || collections.isRunning || index.status == .indexing
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label(chinese ? "Unimich 离线图库" : "Unimich offline library", systemImage: "internaldrive").font(.headline)
+                Spacer()
+                if busy { ProgressView().controlSize(.small) }
+                Button(chinese ? "立即同步" : "Sync now") { index.syncBrowsingData() }
+                    .buttonStyle(.borderedProminent).disabled(busy || !index.canSyncBrowsingData)
+                    .accessibilityIdentifier("sync-browsing-data")
+            }
+            Group {
+                LabeledContent(chinese ? "照片与视频" : "Photos and videos") { Text(index.indexedAssetCount, format: .number) }
+                LabeledContent(chinese ? "相簿" : "Albums") { Text("\(albums.indexedAlbumCount) / \(albums.albumCount)") }
+                if albums.pendingRules > 0 {
+                    LabeledContent(chinese ? "待同步智能相簿" : "Pending smart albums") { Text(albums.pendingRules, format: .number) }
+                }
+                LabeledContent(chinese ? "人物、地图与探索" : "People, map and explore") {
+                    Text("\(collections.indexedCardCount) / \(collections.cardCount ?? 0)")
+                }
+                LabeledContent(chinese ? "本地搜索" : "Local search") { Text((collections.localSearch?.status?.count ?? 0) + albums.sharedCount, format: .number) }
+            }.font(.subheadline).monospacedDigit()
+            if !index.canSyncBrowsingData {
+                Text(chinese ? "当前离线，可浏览已同步的内容。" : "Offline. Synced content is available.").foregroundStyle(.secondary)
+            } else if [index.status, albums.status, collections.status].contains(where: { if case .failed = $0 { true } else { false } }) {
+                Text(chinese ? "部分索引未更新，已保留上次同步的内容。" : "Some indexes could not refresh. Previous data is available.").foregroundStyle(.orange)
+            }
+            Text(chinese ? "同步浏览信息，不上传照片。未缓存的照片和视频需要联网打开。" : "Syncs browsing data without uploading photos. Uncached media requires a connection.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .task(id: collections.localSearch.map(ObjectIdentifier.init)) {
+            await collections.localSearch?.prepare(readOnly: true)
+        }
+        .padding().background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
     }
 }
 

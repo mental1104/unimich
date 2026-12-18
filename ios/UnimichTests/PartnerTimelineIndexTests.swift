@@ -1320,3 +1320,50 @@ private actor PartnerIndexGate {
         closed = true; observer?.resume(returning: false); observer = nil; release()
     }
 }
+
+extension PartnerTimelineIndexTests {
+    @Test @MainActor func sharedMetadataRequiresCurrentAlbumAndAcceptedTimeline() async throws {
+        let fixture = try PartnerIndexFixture()
+        defer { fixture.cleanup() }
+        let scope = fixture.scope
+        let buckets = try partnerIndexBuckets(partnerEnabled: true)
+        let source = PartnerIndexSource(scope: scope, buckets: buckets, enabled: true)
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        _ = try await LibraryIndexSynchronizer(source: source, store: store).fullSyncAndVerify(scope: scope)
+        let ids = [partnerIndexRemoteAsset]
+        let person = UUID().uuidString.lowercased()
+        let row = SharedIndexItem(id: ids[0], owner: partnerIndexPartner, latitude: 23, longitude: 110,
+                                  city: "Sample", state: nil, country: nil, make: nil, model: nil, lensModel: nil,
+                                  people: [person], themes: ["lake", "private"])
+        try await store.saveSharedIndex([row], requested: ids, scope: scope)
+        #expect(try await store.libraryMapPoints(scope: scope).isEmpty)
+        let album = try #require(try await PreviewAlbumReader().albums().first)
+        let bucket = TimelineBucketID(rawValue: partnerIndexOldMonth)
+        let members = try #require(buckets[partnerIndexOldMonth])
+        let catalog = AlbumCatalog(summaries: [.init(id: bucket, assetCount: 1)], assetsByBucket: [bucket: members],
+                                   revision: album.catalogRevision, fetchedAt: .now)
+        try await store.saveAlbumList([album], scope: scope)
+        try await store.saveAlbumCatalog(catalog, scope: scope, albumID: album.id)
+        #expect(try await store.sharedMemberIDs(scope: scope) == ids)
+        try await store.saveSharedIndex([row], requested: ids, scope: scope)
+        #expect(try await store.libraryMapPoints(scope: scope).map(\.id) == ids)
+        #expect(try await store.indexedPersonAssets(person, scope: scope).map(\.id) == ids)
+        #expect(try await store.sharedThemes(scope: scope, detail: nil).count == 1)
+        #expect(try await store.acceptedAssets(ids, scope: scope).isEmpty)
+        let search = LocalSearchIndex(directory: fixture.root.appending(path: "Accounts"))
+        let permit = LocalMediaSavePermit(), run = UUID()
+        try await search.begin(scope: scope, run: run, permit: permit)
+        for part in LocalSearchIndexSource.allCases { try await search.acceptSource(part, run: run) }
+        _ = try await search.publish(run: run)
+        var query = NativeSearchQuery()
+        query.city = "Sample"
+        query.personIDs = [person]
+        let page = try await search.search(query, continuation: nil, scope: scope, permit: permit)
+        #expect(page.assets.map(\.id) == ids)
+        try await store.saveAlbumList([], scope: scope)
+        #expect(try await store.libraryMapPoints(scope: scope).isEmpty)
+        #expect(try await store.indexedPersonAssets(person, scope: scope).isEmpty)
+        #expect(try await store.sharedThemes(scope: scope, detail: nil).isEmpty)
+        #expect(try await search.search(query, continuation: nil, scope: scope, permit: permit).assets.isEmpty)
+    }
+}
