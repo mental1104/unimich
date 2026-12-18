@@ -42,6 +42,7 @@ func (s *Server) searchPresetRoutes(r chi.Router) {
 	s.route(r, "PATCH", base+"/folders/{id}", "userPreference.update", false, s.presetFolderUpdate)
 	s.route(r, "DELETE", base+"/folders/{id}", "userPreference.update", false, s.presetFolderDelete)
 	s.route(r, "POST", base+"/{id}/share", "album.share", false, s.presetShare)
+	s.route(r, "POST", base+"/{id}/share/delta", "album.share", false, s.presetDelta)
 	s.route(r, "POST", base+"/{id}/correct-pending", "asset.update", false, s.correctPending)
 	s.route(r, "PATCH", base+"/{id}/cover", "userPreference.update", false, s.presetCover)
 	s.route(r, "PATCH", base+"/{id}/position", "userPreference.update", false, s.presetMove)

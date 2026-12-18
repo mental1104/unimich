@@ -147,3 +147,26 @@ func (s *Server) presetShare(w http.ResponseWriter, r *http.Request, actor domai
 	writeJSON(w, 200, map[string]string{"albumId": album})
 	return nil
 }
+
+func (s *Server) presetDelta(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	id, e := albumID(r)
+	if e != nil {
+		return e
+	}
+	var body struct {
+		AlbumID  string `json:"albumId" required:"true"`
+		Revision string `json:"revision"`
+	}
+	if e = decode(r, &body); e != nil {
+		return e
+	}
+	if !validID(body.AlbumID) || (body.Revision != "" && len(body.Revision) != 64) {
+		return invalidBody()
+	}
+	result, e := s.presets.ShareDelta(r.Context(), actor, id, body.AlbumID, body.Revision)
+	if e != nil {
+		return e
+	}
+	writeJSON(w, 200, result)
+	return nil
+}

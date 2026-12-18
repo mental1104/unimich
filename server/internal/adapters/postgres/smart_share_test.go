@@ -153,20 +153,49 @@ func TestSmartShareDatabase(t *testing.T) {
 	})
 	check(1)
 	exec(`INSERT INTO asset_exif VALUES(md5('2')::uuid,30,118); INSERT INTO album_asset SELECT id,md5('3')::uuid FROM album`)
-	if err = store.refreshShares(ctx); err != nil {
-		t.Fatal(err)
+	check(2)
+	preview := func(n int64) string {
+		t.Helper()
+		d, e := store.ShareDelta(ctx, owner, rule, album, "")
+		if e != nil || d.Count != n || len(d.Revision) != 64 {
+			t.Fatal(d, e)
+		}
+		return d.Revision
 	}
-	check(3)
-	exec(`UPDATE asset_exif SET latitude=40 WHERE "assetId"=md5('1')::uuid`)
+	if _, e := store.ShareDelta(ctx, editor, rule, album, ""); !errors.Is(e, ports.ErrNotFound) {
+		t.Fatal(e)
+	}
+	if _, e := store.ShareDelta(ctx, owner, rule, editor, ""); !errors.Is(e, ports.ErrNotFound) {
+		t.Fatal(e)
+	}
+	old := preview(1)
 	if aid, e := store.SharePreset(ctx, owner, rule); e != nil || aid != album {
 		t.Fatal(aid, e)
 	}
 	check(2)
-	// 1 和 5 分别命中不同组；2 时间和地点交叉，不应匹配。编辑者贡献 3 保留。
-	exec(`UPDATE fork_search_preset SET conditions='{"anyOf":[{"takenAfter":"2026-01-01","takenBefore":"2026-01-01","geo":[40,118,100]},{"takenAfter":"2026-01-02","takenBefore":"2026-01-02","geo":[30,118,100]},{"geo":[40,118,100]}]}'`)
-	if err = store.refreshShares(ctx); err != nil {
-		t.Fatal(err)
+	// 数量相同但资产被替换，旧确认不得生效。规则编辑也不得撤回已分享项目。
+	exec(`UPDATE asset_exif SET latitude=40 WHERE "assetId"=md5('1')::uuid`)
+
+	conditions := []byte(`{"anyOf":[{"takenAfter":"2026-01-01","takenBefore":"2026-01-01","geo":[40,118,100]},{"takenAfter":"2026-01-02","takenBefore":"2026-01-02","geo":[30,118,100]}]}`)
+	if _, e := store.UpdateSearchPreset(ctx, owner, rule, domain.SearchPresetInput{Name: "Travel", Conditions: conditions, SessionEdit: true}); e != nil {
+		t.Fatal(e)
 	}
+	if _, e := store.ShareDelta(ctx, owner, rule, album, old); e == nil {
+		t.Fatal("stale revision accepted")
+	}
+	check(2)
+	apply := func() {
+		t.Helper()
+		revision := preview(1)
+		if d, e := store.ShareDelta(ctx, owner, rule, album, revision); e != nil || d.Count != 1 {
+			t.Fatal(d, e)
+		}
+		preview(0)
+		if _, e := store.ShareDelta(ctx, owner, rule, album, revision); e == nil {
+			t.Fatal("replayed revision")
+		}
+	}
+	apply()
 	check(3)
 	var correct bool
 	if e := pool.QueryRow(ctx, `SELECT bool_and("assetId" IN (md5('1')::uuid,md5('3')::uuid,md5('5')::uuid)) FROM album_asset`).Scan(&correct); e != nil || !correct {
@@ -178,11 +207,9 @@ func TestSmartShareDatabase(t *testing.T) {
  UPDATE asset SET "originalPath"=CASE id WHEN md5('1')::uuid THEN '/a/sub/test' WHEN md5('2')::uuid THEN '/a/test' ELSE '/b/sub/test' END,
  "originalFileName"=CASE id WHEN md5('5')::uuid THEN 'b_1' ELSE 'a_1' END;
  UPDATE fork_search_preset SET conditions='{"anyOf":[{"directory":{"path":"/a","recursive":false},"fileName":{"operator":"startsWith","values":["a_","c_"]}},{"directory":{"path":"/b","recursive":true},"fileName":{"operator":"startsWith","values":["b_"]}}]}'`)
-	if err = store.refreshShares(ctx); err != nil {
-		t.Fatal(err)
-	}
-	check(3)
-	if e := pool.QueryRow(ctx, `SELECT bool_and("assetId" IN (md5('2')::uuid,md5('3')::uuid,md5('5')::uuid)) FROM album_asset`).Scan(&correct); e != nil || !correct {
+	apply()
+	check(4)
+	if e := pool.QueryRow(ctx, `SELECT bool_and("assetId" IN (md5('1')::uuid,md5('2')::uuid,md5('3')::uuid,md5('5')::uuid)) FROM album_asset`).Scan(&correct); e != nil || !correct {
 		t.Fatal(correct, e)
 	}
 	if _, e := store.UpdateSearchPreset(ctx, owner, rule, domain.SearchPresetInput{Name: "Bad", Conditions: []byte(`{"mediaType":"image"}`)}); e == nil {
@@ -192,8 +219,5 @@ func TestSmartShareDatabase(t *testing.T) {
 		t.Fatal("active share deleted")
 	}
 	exec(`DELETE FROM album_user WHERE role='editor'`)
-	if err = store.refreshShares(ctx); err != nil {
-		t.Fatal(err)
-	}
 	check(0)
 }

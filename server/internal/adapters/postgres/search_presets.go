@@ -180,8 +180,12 @@ func (s *MediaStore) UpdateSearchPreset(ctx context.Context, userID, id string, 
 	if e != nil {
 		return domain.SearchPreset{}, searchPresetError(e)
 	}
-	if _, e = s.applyShare(ctx, tx, userID, id, r.Name, r.Conditions, false, input.SessionEdit); e != nil {
-		return domain.SearchPreset{}, e
+	if !input.SessionEdit {
+		if _, err := sharedAlbum(ctx, tx, userID, id); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return domain.SearchPreset{}, err
+		} else if err == nil {
+			return domain.SearchPreset{}, &domain.Fault{Kind: domain.Forbidden, Message: "Login session required for shared rules"}
+		}
 	}
 	preset := searchPresetModel(r)
 	if e = savePresetOrganization(ctx, tx, userID, &preset, input.CountsAsOrganized); e != nil {

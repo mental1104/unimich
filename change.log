@@ -1,3 +1,8 @@
+2026-12-18 | 智能相簿共享快照与所有者确认增量
+- 从 dev 0569fe5ab 隔离构建，提交时保留并行 worker 变更。沿用 Immich v3.4.2，未同步上游。保留普通相簿、角色、共享链接和原资产引用，无迁移，不改官方 API、SDK 或 Swift。Go smart_share、search_presets 与 app/run 停止定时重算、编辑规则和重复分享引发的成员同步。旧相簿以上线时现有内容为准，资产编辑、删除依旧走原生命周期。普通相簿手动操作仍遵循原权限。
+- Web saved-searches 和 AlbumOptionsModal 中英文提示。新增 POST /api/fork/search-presets/{id}/share/delta，仅所有者会话可按绑定相簿预览，提交匹配的新增 ID 集合摘要才追加本人时间线内容。过期返回 409，未命中旧项及成员贡献保留。
+- Go HTTP 筛选测试、linux/amd64 隔离 PostgreSQL 17 TestSmartShareDatabase（含跨用户、同数换项、重放、规则编辑和分组条件）、Vite 生产构建通过。NAS share-snapshot-1218-r1 配置摘要、二进制、健康及 Web 文件校验通过，匿名增量请求 401。上线前后只读比对共享目录权限、项目计数一致。未在生产执行追加。
+- 上线前使用 Unimich 0.7.1 (5) iPhone 17 Pro / iOS 27.2 模拟器实测接收方照片、相簿列表、详情和人物。地图地点卡片可读但底图异常，探索部分主题为占位图。未验证浏览器所有者全流程、真机、iPad、官方客户端。若出现越权先停用共享入口并核对成员关系，恢复 Web 备份，旧 API 会自动扩权，须先禁用自动同步再回退。回退代码不能撤销已授权的追加。
 2026-12-18 | 移动端 HLS 每批首片无输出时提前重试
 - 基于 dev 0569fe5ab 的独立服务端快照，沿用 Immich v3.4.2，未同步上游。server/internal/application/worker_hls_encode.go 仅对移动 HEVC 720p/1080p 全硬件 QSV 的每批第一片设置 3 秒无输出检查，结束旧进程并清理临时目录后在原槽位重试一次。不延长整批 13 秒及请求 15 秒上限，保留发布后不切换编码器、预览及原回退路径。不改变 API、数据库、队列、SDK、Web、iOS 或原片。server/docs/fork-hls-mobile.md 记录原画封装的隔离实验，未上线新档位。
 - worker_hls_test.go 增加卡住后恢复和首片已发布后不打断两项覆盖，Mac mini Go 1.27.4 应用层 10 项 HLS 测试通过。隔离模拟第 8 片首次进程休眠 20 秒、第二次正常，采用同一 13 秒上限，旧版 13.00 秒失败，新版 3.02 秒成功。HTTP 包未匹配同名测试。NAS 隔离测试三条 4K60 HEVC/AAC 各 9 批，共约 72 秒/条，半秒关键帧切片得到连续音视频 DTS，尚未验证播放器原画切档。

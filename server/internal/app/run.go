@@ -522,7 +522,7 @@ func runOnce(ctx context.Context, cfg config.Config, probe bool) error {
 	if err := mediaStore.ConfigureUnifiedSearch(ctx); err != nil {
 		return err
 	}
-	mediaStore.StartSmartShares(ctx, func(raw []byte) (domain.StructuredSearch, error) { return httpapi.SmartShareFilter(raw) })
+	mediaStore.SetSmartShareFilter(func(raw []byte) (domain.StructuredSearch, error) { return httpapi.SmartShareFilter(raw) })
 	searchCache := jobqueue.NewSearchCache(cfg.RedisAddress, cfg.RedisUsername, cfg.RedisPassword, cfg.RedisDB)
 	defer searchCache.Close()
 	unifiedSearch := application.NewUnifiedSearch(ctx, smartSearch, mediaStore, searchCache)

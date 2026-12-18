@@ -79,7 +79,7 @@
       const list = await queryClient.fetchQuery(getAllAlbumsQuery());
       const album = list.find((item) => item.id === id);
       if (!album) throw new Error('Album missing');
-      if (requestedId === rule.id) await modalManager.show(AlbumOptionsModal, { album, smart: true });
+      if (requestedId === rule.id) await modalManager.show(AlbumOptionsModal, { album, smartPresetId: rule.id });
     } catch {
       shareError = true;
     } finally {
@@ -131,7 +131,7 @@
         <Button
           size="small"
           variant="ghost"
-          disabled={sharing || Boolean(unsupported)}
+          disabled={sharing || (!preset.sharedAlbumId && Boolean(unsupported))}
           title={$t(unsupported ? 'smart_share_unsupported' : 'smart_share_hint')}
           onclick={share}>{$t(preset.sharedAlbumId ? 'smart_share_manage' : 'share')}</Button
         >

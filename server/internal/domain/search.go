@@ -201,3 +201,9 @@ type ExploreStory struct {
 	EN     string         `json:"en"`
 	Photos []ExplorePhoto `json:"photos"`
 }
+
+// ShareDelta 将确认绑定到本次预览的相簿和新增资产集合。
+type ShareDelta struct {
+	Count    int64  `json:"count"`
+	Revision string `json:"revision"`
+}

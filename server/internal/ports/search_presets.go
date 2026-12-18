@@ -40,4 +40,5 @@ type SearchPresetStore interface {
 // SmartShareStore 仅允许为本人的智能相簿创建或刷新共享目录。
 type SmartShareStore interface {
 	SharePreset(context.Context, string, string) (string, error)
+	ShareDelta(context.Context, string, string, string, string) (domain.ShareDelta, error)
 }

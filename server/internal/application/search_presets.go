@@ -141,3 +141,13 @@ func (s *SearchPresets) Share(ctx context.Context, actor domain.Actor, id string
 	album, err := store.SharePreset(ctx, actor.User.ID, id)
 	return album, presetError(err, false)
 }
+
+// ShareDelta 仅允许所有者登录会话预览或确认追加。
+func (s *SearchPresets) ShareDelta(ctx context.Context, actor domain.Actor, id, album, revision string) (domain.ShareDelta, error) {
+	store, ok := s.store.(ports.SmartShareStore)
+	if !ok || actor.Session == nil || actor.SharedLink != nil || actor.Key != nil {
+		return domain.ShareDelta{}, fault(domain.Forbidden, "Login session required")
+	}
+	result, err := store.ShareDelta(ctx, actor.User.ID, id, album, revision)
+	return result, presetError(err, false)
+}

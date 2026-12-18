@@ -2,7 +2,7 @@
   import HeaderActionButton from '#lib/components/HeaderActionButton.svelte';
   import AlbumSharedLink from '#lib/components/album-page/AlbumSharedLink.svelte';
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
-  import { getAlbumQuery, updateAlbumInfoMutation } from '#lib/queries/album.query.ts';
+  import { albumsQueryKey, getAlbumQuery, updateAlbumInfoMutation } from '#lib/queries/album.query.ts';
   import { executeMutation, queryClient } from '#lib/queries/client.ts';
   import { getAllSharedLinksQuery } from '#lib/queries/shared-link.query.ts';
   import {
@@ -13,22 +13,23 @@
   import {
     AlbumUserRole,
     AssetOrder,
+    getBaseUrl,
     type AlbumResponseDto,
     type UpdateAlbumDto,
     type UserResponseDto,
   } from '@immich/sdk';
-  import { Field, HStack, Modal, ModalBody, Select, Stack, Switch, Text, type SelectOption } from '@immich/ui';
+  import { Button, Field, HStack, Modal, ModalBody, Select, Stack, Switch, Text, type SelectOption } from '@immich/ui';
   import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
   type Props = {
     album: AlbumResponseDto;
-    smart?: boolean;
+    smartPresetId?: string;
     readOnly?: boolean;
     onClose: () => void;
   };
 
-  let { album: initialAlbum, smart = false, readOnly = false, onClose }: Props = $props();
+  let { album: initialAlbum, smartPresetId, readOnly = false, onClose }: Props = $props();
 
   const query = createQuery(
     () => getAlbumQuery(initialAlbum.id),
@@ -55,12 +56,60 @@
     () => queryClient,
   );
   const sharedLinks = $derived(sharedLinksQuery.data ?? []);
+
+  let checking = $state(false);
+  let delta = $state<{ count: number; revision: string }>();
+  let message = $state<'smart_share_empty' | 'smart_share_changed' | 'smart_share_done' | 'smart_share_failed'>();
+  async function updateSnapshot(revision?: string) {
+    if (!smartPresetId || checking || readOnly) return;
+    checking = true;
+    message = undefined;
+    delta = undefined;
+    try {
+      const response = await fetch(getBaseUrl() + '/fork/search-presets/' + smartPresetId + '/share/delta', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ albumId: initialAlbum.id, revision }),
+      });
+      if (response.status === 409) {
+        message = 'smart_share_changed';
+        return;
+      }
+      if (!response.ok) throw new Error('Snapshot request failed');
+      const result = await response.json();
+      if (revision) {
+        message = 'smart_share_done';
+        await Promise.all([query.refetch(), queryClient.invalidateQueries({ queryKey: albumsQueryKey })]);
+      } else if (result.count > 0 && result.revision) {
+        delta = result;
+      } else message = 'smart_share_empty';
+    } catch {
+      message = 'smart_share_failed';
+    } finally {
+      checking = false;
+    }
+  }
 </script>
 
 <Modal title={readOnly ? $t('album') : $t('options')} {onClose} size="small">
   <ModalBody>
     <Stack gap={6}>
-      {#if smart}<Text size="small">{$t('smart_share_hint')}</Text>{/if}
+      {#if smartPresetId && !readOnly}
+        <Text size="small">{$t('smart_share_hint')}</Text>
+        <div aria-live="polite">
+          {#if delta}
+            <p>{$t('smart_share_confirm', { values: { count: delta.count } })}</p>
+            <Button size="small" onclick={() => updateSnapshot(delta?.revision)}>{$t('smart_share_append')}</Button>
+            <Button size="small" variant="ghost" onclick={() => (delta = undefined)}>{$t('cancel')}</Button>
+          {:else}
+            <Button size="small" disabled={checking} onclick={() => updateSnapshot()}
+              >{checking ? $t('smart_share_checking') : $t('smart_share_check')}</Button
+            >
+            {#if message}<p>{$t(message)}</p>{/if}
+          {/if}
+        </div>
+      {/if}
       <div>
         <Text size="medium" fontWeight="semi-bold">{$t('settings')}</Text>
         <div class="mt-2 grid gap-y-3 ps-2">
