@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -60,12 +61,17 @@ func mountResolve(args []string) error {
 	}
 	switch runtime.GOOS {
 	case "darwin":
+		// SSH 暂不可用时仍尝试恢复 SMB，避免影响已经在线的素材和音乐。
+		var nasErr error
+		if cfg.StartNAS {
+			nasErr = recoverNAS(func() (bool, error) { return selection.NASReady(ip) }, startNAS)
+		}
 		media, e1 := selection.MountResolveShare(home, ip, false)
 		root, e2 := selection.MountResolveShare(home, ip, true)
 		if e1 != nil || e2 != nil {
-			return errors.Join(e1, e2)
+			return errors.Join(nasErr, e1, e2)
 		}
-		return checkMountPaths(media, filepath.Join(root, "music"))
+		return errors.Join(nasErr, checkMountPaths(media, filepath.Join(root, "music")))
 	case "windows":
 		if len(args) != 1 {
 			return errors.New("missing SMB server name")
@@ -78,4 +84,36 @@ func mountResolve(args []string) error {
 		return checkMountPaths(filepath.Join(root, "UnimichMedia"), filepath.Join(root, "music"))
 	}
 	return errors.New("unsupported platform")
+}
+
+// 复用已授权的选片器助手和原有匿名管道。辅助进程的退出码不能替代 NAS 挂载检查。
+func recoverNAS(probe func() (bool, error), start func() error) error {
+	ready, err := probe()
+	if err != nil || ready {
+		return err
+	}
+	if err := start(); err != nil {
+		return err
+	}
+	ready, err = probe()
+	if err != nil {
+		return err
+	}
+	if !ready {
+		return errors.New("NAS UUID service did not start")
+	}
+	return nil
+}
+
+func startNAS() error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	helper := filepath.Join(filepath.Dir(exe), "desktop", "UnimichPicker.app", "Contents", "MacOS", "UnimichPicker")
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, helper, "resolve")
+	cmd.Env = append(os.Environ(), "UNIMICH_NAS_RECOVERY=1")
+	return cmd.Run()
 }

@@ -25,6 +25,25 @@ type Share struct {
 	ResolveAutoMount *bool
 }
 
+func nasCommand(ctx context.Context, ip netip.Addr, action string) *exec.Cmd {
+	return exec.CommandContext(ctx, "ssh", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=4", ip.String(), ".local/share/unimich-nasfs/nasfs "+action)
+}
+
+// 状态探测不传密钥。仅约定的缺失状态允许启动；网络失败、未知版本及其他挂载均不触发授权。
+func NASReady(ip netip.Addr) (bool, error) {
+	if !ip.Is4() || !ip.IsPrivate() {
+		return false, os.ErrInvalid
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	err := nasCommand(ctx, ip, "status").Run()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 3 {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 func (s Client) ResolveRoot() (string, error) {
 	resolveMount.Lock()
 	defer resolveMount.Unlock()
@@ -44,7 +63,7 @@ func (s Client) ResolveRoot() (string, error) {
 	if cfg.StartNAS {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, "ssh", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=4", cfg.Host, ".local/share/unimich-nasfs/nasfs ensure")
+		cmd := nasCommand(ctx, ip, "ensure")
 		cmd.Stdin = strings.NewReader(s.base + "\n" + s.key)
 		if cmd.Run() != nil {
 			return "", errors.New("NAS UUID 服务启动失败，请检查 SSH 连接")

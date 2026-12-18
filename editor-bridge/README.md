@@ -87,11 +87,13 @@ UNIMICH_BUILD_COMPONENT=editor-bridge GOOS=linux GOARCH=amd64 CGO_ENABLED=0 ../.
 
 在已有 FUSE 和个人 SMB home 共享的 NAS 上，以个人账号创建仅本人可访问的 `~/UnimichMedia/Originals` 空目录和 `~/.local/share/unimich-nasfs/`。后者放置 nasfs 可执行文件和单行 origin 文件，内容为可信 HTTPS 图库来源。保持父目录为 0700。挂载只读，目录 0500、文件 0400，内核按用户检查权限，允许 SMB 服务查询属性。此视图供同一私人账号使用，能按 UUID 打开该 API Key 有权下载的素材，不作为多人共享目录。缓存和预读由系统管理，不生成完整原片副本。
 
+升级时以原账号将构建产物传到同一目录的临时文件，核对 SHA-256、设置 0700 权限后原子替换 nasfs。保留原 origin 与旧版回退文件，不必停止健康挂载。运行 `nasfs status` 验证当前状态。新代码在下次启动服务时生效。仓库根目录的 `./unimich editor-bridge check` 也会执行 nasfs 测试和 Linux amd64 静态检查。
+
 ### 客户端
 
 Mac 与 Windows 都使用用户主目录下的 `.config/unimich/resolve.json`。例如 `{"Origin":"https://photos.example.org","Host":"192.168.1.10","StartNAS":false}`，Host 为可信 NAS 的局域网 IPv4。两端先用本人的 SMB 账号连接 home。Mac 将 home/UnimichMedia 只读挂载至 ~/NAS/UnimichUUID。先打开目标工程并选好素材箱。未授权时点「准备并切到 Resolve」，再执行「工作区 → 脚本 → Unimich」。若要一键导入，点击「设置一键导入…」，在 macOS 辅助功能中允许素材中心，必要时重新打开。授权后点击「导入 Resolve 当前素材箱」，程序会尝试调用中英文菜单中的 Unimich。已请求只表示菜单调用被接受，最终结果以媒体池为准。脚本会选中最后处理的素材。发送后保留勾选，点「清空」开始下一批。
 
-只有已经配置免交互 SSH 且核实主机密钥的受信任客户端可开启 StartNAS。开启后，通过 SSH 标准输入传递图库来源和只读 API Key，NAS 挂载进程在内存中持有凭据直至退出。已有挂载沿用启动它的凭据。NAS 重启后先打开启用 StartNAS 的素材中心再开工程。停用时先退出剪辑程序，在 NAS 以挂载用户执行 `fusermount -u "$(realpath ~/UnimichMedia/Originals)"`，再按需更换密钥或程序。
+只有已经配置免交互 SSH 且核实主机密钥的受信任客户端可开启 StartNAS。开启后，通过 SSH 标准输入传递图库来源和只读 API Key，NAS 挂载进程在内存中持有凭据直至退出。已有挂载沿用启动它的凭据。NAS 重启后，保持已配置 StartNAS 的 Mac 登录，选片器登录任务会自动检测并恢复 UUID 服务。详见[自动恢复与排障](resolve/auto-mount.md#nas-重启后)。停用时先关闭各端 StartNAS，再退出剪辑程序，在 NAS 以挂载用户执行 `fusermount -u "$(realpath ~/UnimichMedia/Originals)"`，再按需更换密钥或程序。
 
 ### Resolve 跨平台项目库
 

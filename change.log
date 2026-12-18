@@ -1,3 +1,8 @@
+2026-12-19 | 由 Mac 登录任务自动恢复 NAS UUID 服务
+- 基于 dev 9513aed47，沿用官方 v3.4.2，未同步上游。editor-bridge 的 mount、selection、main 与 macOS 助手在 StartNAS 启用时先无密钥探测，仅在缺失或断开时使用原钥匙串助手和 SSH 管道恢复，再次确认挂载。nasfs 增加 status、当前用户只读挂载识别、启动互斥和断开后普通卸载。保留 Fork 的内存授权与 Windows UNC 访问，未改 API、数据库或移动端。更新使用文档及统一检查入口。
+- Mac mini 的 ./unimich editor-bridge check、build、Linux amd64 构建和摘要校验通过。NAS 隔离目录实测并发启动、普通卸载后重启、进程异常退出后恢复与非空目录保护。原位更新 nasfs 及签名桥接，保留原授权助手和健康生产挂载。Mac 登录任务和助手后台验证返回 0，57/57 个引用首尾可读，Windows 10 抽读通过，Resolve 21.2.1 工程仍响应。未重启生产 NAS，未验证真实断电后的全链路。自动恢复要求 Mac 登录会话、钥匙串和 SSH 可用，未安装 NAS 管理员服务或持久化密钥。
+- 复用桥接构建缓存，清理隔离挂载、测试任务及临时文件，20261219-uuid-recovery 保留约 21 MiB 回退程序与检查记录。停用时关闭 StartNAS，必要时恢复 nasfs.before 与 bridge.before，保留活动挂载和工程引用。
+
 2026-12-19 | 选片器统一安装与维护 Resolve 自动挂载
 - 基于 dev 09e0f9042，沿用官方 v3.4.2，未同步上游。editor-bridge 的 mount.go 和 main.go 接管原独立命令。Mac install.sh 与 Windows install.cmd 沿用原任务名调度选片器内置模式，保留 SMB 验证、手动选片及项目路径映射，Windows 每次识别持久映射。resolve.json 可用 ResolveAutoMount=false 停用，未配置时跳过。新增 ./unimich editor-bridge windows 生成带文档的单包。无服务端、API、数据库或移动客户端变更。
 - ./unimich editor-bridge check、build、windows、Windows amd64 vet、WinForms check.cmd 和 ZIP 校验通过。Windows 10 实际安装包连续安装两次，协议保留，任务返回 0，Resolve 21.2.1 工程仍响应。Mac 保留运行中的选片器，原位更新签名桥接并单独执行集成安装器的任务注册步骤，重复注册和重试成功。未验证 Mac 全新安装或两机重启。移除已核验摘要的旧挂载程序及临时验证文件，沿用构建缓存。安装包和旧版备份在 20261219-picker，回退时还原旧桥接与上轮挂载任务，保留凭据和链接。

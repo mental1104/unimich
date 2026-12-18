@@ -4,6 +4,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -24,10 +25,11 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	dir, err := filepath.EvalSymlinks(filepath.Join(home, "UnimichMedia", "Originals"))
+	parent, err := filepath.EvalSymlinks(filepath.Join(home, "UnimichMedia"))
 	if err != nil {
 		return err
 	}
+	dir := filepath.Join(parent, "Originals")
 	origin, err := os.ReadFile(filepath.Join(home, ".local/share/unimich-nasfs/origin"))
 	if err != nil {
 		return err
@@ -40,14 +42,20 @@ func run() error {
 		return os.ErrInvalid
 	}
 	switch os.Args[1] {
-	case "ensure":
-		// 已挂载时沿用现有会话。校验来源后才从标准输入接收只读凭据。
-		var st syscall.Statfs_t
-		if err := syscall.Statfs(dir, &st); err != nil {
+	case "status":
+		ok, err := mounted(dir, false)
+		if errors.Is(err, syscall.ENOTCONN) || (err == nil && !ok) {
+			return os.ErrNotExist
+		}
+		if err != nil {
 			return err
 		}
-		if st.Type == 0x65735546 {
+		return nil
+	case "ensure":
+		if ready, err := mounted(dir, false); ready {
 			return nil
+		} else if err != nil && !errors.Is(err, syscall.ENOTCONN) {
+			return err
 		}
 		exe, err := os.Executable()
 		if err != nil {
@@ -61,7 +69,7 @@ func run() error {
 		}
 		for i := 0; i < 80; i++ {
 			time.Sleep(100 * time.Millisecond)
-			if syscall.Statfs(dir, &st) == nil && st.Type == 0x65735546 {
+			if ready, _ := mounted(dir, false); ready {
 				return nil
 			}
 		}
@@ -73,6 +81,24 @@ func run() error {
 		}
 		base, key, ok := strings.Cut(string(data), "\n")
 		if !ok || base != u.String() || strings.TrimSpace(key) == "" {
+			return os.ErrInvalid
+		}
+		lock, err := os.Open(parent)
+		if err != nil {
+			return err
+		}
+		defer lock.Close()
+		if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+			return err
+		}
+		if ready, err := mounted(dir, true); err != nil || ready {
+			return err
+		}
+		info, err := os.Lstat(dir)
+		if err != nil || !info.IsDir() {
+			return os.ErrInvalid
+		}
+		if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
 			return os.ErrInvalid
 		}
 		r := &root{origin: base, key: strings.TrimSpace(key), client: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
@@ -87,7 +113,10 @@ func run() error {
 	return os.ErrInvalid
 }
 func main() {
-	if run() != nil {
+	if err := run(); err != nil {
+		if len(os.Args) == 2 && os.Args[1] == "status" && err == os.ErrNotExist {
+			os.Exit(3)
+		}
 		fmt.Fprintln(os.Stderr, "NAS UUID mount unavailable")
 		os.Exit(1)
 	}

@@ -1,6 +1,7 @@
 import AppKit
 import Network
 import Security
+import LocalAuthentication
 
 // 仅全新安装使用。升级保留原授权助手，凭据只通过匿名管道交给同目录的 Bridge。
 struct Share: Codable {
@@ -8,9 +9,11 @@ struct Share: Codable {
   let StartNAS: Bool?
 }
 
+let recovering = ProcessInfo.processInfo.environment["UNIMICH_NAS_RECOVERY"] == "1"
 let application = NSApplication.shared
 application.setActivationPolicy(.accessory)
 func fail(_ message: String) -> Never {
+  if recovering { exit(1) }
   let alert = NSAlert()
   alert.messageText = "Unimich 素材中心"
   alert.informativeText = message
@@ -26,6 +29,7 @@ func setup() throws -> Share {
   if FileManager.default.fileExists(atPath: config.path) {
     return try JSONDecoder().decode(Share.self, from: Data(contentsOf: config))
   }
+  if recovering { exit(1) }
   let alert = NSAlert()
   alert.messageText = "连接 Unimich"
   alert.informativeText = "填写图库 HTTPS 地址与 NAS 的局域网 IPv4。请先在访达连接 NAS 的 home 共享。"
@@ -64,9 +68,15 @@ do {
     kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: share.Origin,
     kSecAttrService as String: "Unimich Bridge", kSecReturnData as String: true,
   ]
+  if recovering {
+    let context = LAContext()
+    context.interactionNotAllowed = true
+    query[kSecUseAuthenticationContext as String] = context
+  }
   var result: CFTypeRef?
   let status = SecItemCopyMatching(query as CFDictionary, &result)
   let key: Data
+  if recovering && status != errSecSuccess { exit(1) }
   if status == errSecItemNotFound {
     let alert = NSAlert()
     alert.messageText = "登录 " + share.Origin

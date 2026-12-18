@@ -73,3 +73,33 @@ func TestMountDisabledOrNotConfigured(t *testing.T) {
 		}
 	}
 }
+
+func TestNASRecovery(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		first, second      bool
+		probeErr, startErr error
+		starts             int
+		ok                 bool
+	}{
+		{"active", true, true, nil, nil, 0, true},
+		{"offline", false, false, os.ErrDeadlineExceeded, nil, 0, false},
+		{"conflict", false, false, os.ErrPermission, nil, 0, false},
+		{"locked", false, false, nil, os.ErrPermission, 1, false},
+		{"missing", false, false, nil, nil, 1, false},
+		{"recovered", false, true, nil, nil, 1, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			starts := 0
+			err := recoverNAS(func() (bool, error) {
+				if starts == 0 {
+					return tc.first, tc.probeErr
+				}
+				return tc.second, nil
+			}, func() error { starts++; return tc.startErr })
+			if starts != tc.starts || (err == nil) != tc.ok {
+				t.Fatal(starts, err)
+			}
+		})
+	}
+}

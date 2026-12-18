@@ -47,6 +47,10 @@ func run() error {
 			return err
 		}
 		if *browse {
+			if runtime.GOOS == "darwin" && *app == "resolve" && os.Getenv("UNIMICH_NAS_RECOVERY") == "1" {
+				_, err := client.ResolveRoot()
+				return err
+			}
 			// 恢复 NAS 挂载，允许重启后直接打开已有 Resolve 工程。发送时再次核验。
 			if *app == "resolve" && (*browser || runtime.GOOS != "darwin") {
 				go client.ResolveRoot()
