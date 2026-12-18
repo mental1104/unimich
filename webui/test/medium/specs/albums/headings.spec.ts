@@ -222,6 +222,9 @@ test('drags whole headings in covers and list while keeping unlabelled albums fi
       .locator('main [data-group-album-id]')
       .evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.groupAlbumId ?? ''));
   await expect.poll(order).toEqual(['North', 'South']);
+  // 使用稳定的标题顺序，避免复用的自定义偏好和异步照片日期改变组内顺序。
+  await page.getByRole('button', { name: /^sort_(recent|custom)$/ }).click();
+  await button('sort_title').click();
   await expect(page.locator('main [data-order-id]')).toHaveCount(0);
   const before = await ids();
   expect(before).toEqual([third, expect.any(String), expect.any(String), second]);
@@ -245,6 +248,8 @@ test('drags whole headings in covers and list while keeping unlabelled albums fi
   await nav.getByRole('button', { name: /album_all_groups/ }).click();
   await expect(card('Garden')).toBeVisible();
   await expect(handles).toHaveCount(0);
+  await button('sort_title').click();
+  await button('sort_recent').click();
   expect(orders).toEqual([
     { groupName: folder.name, headings: ['South', 'North'] },
     { groupName: folder.name, headings: ['North', 'South'] },

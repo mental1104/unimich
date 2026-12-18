@@ -1,3 +1,7 @@
+2026-12-18 | Web 默认分区直接拖动相簿排序
+- 来源 dev 13739aa01，沿用 Immich v3.4.2，未同步上游。AlbumsList 在默认分区的全部分组视图允许直接拖动卡片或列表行，普通与智能相簿按可见顺序换位，成功后才切换已有自定义排序。沿用按账号保存在浏览器的顺序，保留隐藏项位置、分组归属和选择模式限制。无 API、数据库或原生客户端变化。
+- custom-order.spec.ts 在旧线上页面复现自动排序下放手无变化，新增混排和刷新验证。headings.spec.ts 明确指定标题排序，隔离跨用例的偏好和异步照片日期。ESLint、tsc、Svelte 检查和 Vite 构建通过。Chromium 相簿 39 项通过，NAS web-default-drag-1218 上线后页面摘要、健康、匿名鉴权及 3 项排序回归通过，浏览器使用模拟 API。真实账号拖动和 Safari 未验证。
+- 若排序异常，恢复本次 NAS 部署 previous.tar.gz 和原入口，保留历史静态资源，用户可重新选择自动排序。隔离构建复用依赖，清理本次临时构建和重复传输包，保留摘要及测试记录。
 2026-12-18 | 字幕首段长静音校准及 Windows CUDA 验证
 - 基于 dev d0985514c，沿用官方 v3.4.2，未同步上游。server/cmd/video-speech 的 recognize.go 和 main_test.go 根据首个重叠语音段校正超过 500 毫秒的前导空白，预留 100 毫秒，不截断后续语音段。不改现有文件格式、API、客户端与数据库。
 - Go 单测、vet、Mac mini 内置盘 linux/amd64 和 windows/amd64 构建通过。原 NAS 和 Windows 输出均在合成样本的三秒静音起点提前出字幕。Windows 4070 Ti 更新后经 SSH 调用 CUDA 返回三段中文，首段由 0 调整到 2910 毫秒，检测人声在 3010 毫秒。真实视频只读抽样 CUDA 返回 8 段有效时间区间，未人工核验全文。NAS 原位更新后读取四条已有状态，未在新版 CPU 上重复合成音轨推理。Windows 保留 previous.exe，NAS 保留 speech.baseline 可回切。临时音频、测试程序和重复编译件已清理，保留验收记录。数据库字段草案仅在独立 PostgreSQL 17 测试，未更改生产库，未启动全量。

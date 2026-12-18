@@ -59,7 +59,7 @@ test('custom order moves albums in both directions and survives reload and filte
   await page.getByRole('button', { name: 'covers', exact: true }).click();
   await sort.click();
   await page.getByRole('button', { name: 'sort_title', exact: true }).click();
-  await expect(cards).toHaveCount(0);
+  await expect(cards).toHaveCount(4);
   await expect(page.getByRole('button', { name: 'sort_custom', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'sort_title', exact: true }).click();
   await page.getByRole('button', { name: 'sort_custom', exact: true }).click();
@@ -129,4 +129,35 @@ test('sorts regular and smart albums together and keeps missing dates last', asy
     await expect(cards.first()).toContainText(first);
   }
   expect(api.searchAssetStatistics).toHaveBeenCalledWith({ body: { visibility: 'timeline', make: 'Camera' } });
+});
+
+test('dragging in the default partition switches automatic sorting to the visible custom order', async ({
+  page,
+  context,
+  api,
+  data,
+}) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  data.addAlbums(['Zulu', 'Alpha'].map((albumName) => factory.album({ albumName })));
+  const preset = { id: crypto.randomUUID(), name: 'Middle', conditions: { make: 'Camera' } };
+  await context.route('**/api/fork/album-categories', (r) => r.fulfill({ json: { categories: [], groups: [] } }));
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({ json: { folders: [], presets: [preset] } }),
+  );
+  await page.goto(Route.albums());
+  await page.getByRole('button', { name: /^sort_(recent|custom)$/ }).click();
+  await page.getByRole('button', { name: 'sort_title', exact: true }).click();
+  const cards = page.locator('[data-group-album-id]');
+  const names = () =>
+    cards.evaluateAll((nodes) =>
+      nodes.map((n) => ['Alpha', 'Middle', 'Zulu'].find((name) => n.textContent?.includes(name))),
+    );
+  await expect.poll(names).toEqual(['Alpha', 'Middle', 'Zulu']);
+  await cards.nth(1).dragTo(cards.first());
+  await expect.poll(names).toEqual(['Middle', 'Alpha', 'Zulu']);
+  await expect(page.getByRole('button', { name: 'sort_custom', exact: true })).toBeVisible();
+  await page.reload();
+  await expect.poll(names).toEqual(['Middle', 'Alpha', 'Zulu']);
+  await page.getByRole('button', { name: 'sort_custom', exact: true }).click();
+  await page.getByRole('button', { name: 'sort_recent', exact: true }).click();
 });

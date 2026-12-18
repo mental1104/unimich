@@ -16,6 +16,7 @@
     AlbumSortBy,
     AlbumViewMode,
     SortOrder,
+    albumViewSettings,
     customAlbumOrders,
     locale,
     type AlbumViewSettings,
@@ -238,18 +239,27 @@
   const custom = $derived(
     userSettings.sortBy === AlbumSortBy.Custom && albumGroupOption === AlbumGroupBy.None ? customAlbumIds : undefined,
   );
+  const directDrag = $derived(
+    categoryId === '' && groupName === null && albumGroupOption === AlbumGroupBy.None && customAlbumIds,
+  );
   const savedOrder = $derived(
-    custom ? [...new Set([...($customAlbumOrders[authManager.user.id] ?? []), ...custom])] : [],
+    custom || directDrag
+      ? [...new Set([...($customAlbumOrders[authManager.user.id] ?? []), ...(customAlbumIds ?? [])])]
+      : [],
   );
   function reorder(source: string, target: string) {
     const section = sections.find(({ albums }) => albums.some((album) => album.id === source));
     if (!section) return;
-    $customAlbumOrders[authManager.user.id] = moveCard(
+    const next = moveCard(
       savedOrder,
       section.albums.map((a) => a.id),
       source,
       target,
     );
+    if (next === savedOrder) return;
+    // 按当前可见顺序换位，只有落到另一张卡片后才切换排序。
+    $customAlbumOrders[authManager.user.id] = next;
+    if (!custom) $albumViewSettings.sortBy = AlbumSortBy.Custom;
   }
   const metrics = createQuery(
     () =>
@@ -260,7 +270,7 @@
     () => queryClient,
   );
   const groupDrag = $derived(categoryId !== null && !selectionMode && !flat);
-  const onMove = $derived(custom && !selectionMode && !flat ? reorder : undefined);
+  const onMove = $derived((custom || directDrag) && !selectionMode && !flat ? reorder : undefined);
   const entries = $derived(
     mixedEntries(
       groupedAlbums[0]?.albums ?? [],
