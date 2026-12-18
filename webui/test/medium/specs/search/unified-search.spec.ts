@@ -1,6 +1,7 @@
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
+import { AssetTypeEnum } from '@immich/sdk';
 
 const response = (items: unknown[], nextCursor: string | null, phase = 'text', semanticStatus = 'pending') => ({
   albums: { items: [] },
@@ -220,4 +221,40 @@ test('expiry preserves photos until an explicit new search', async ({ page, cont
   await expect(page.locator(`[data-asset="${fresh.id}"]`)).toBeVisible();
   await expect(page.locator(`[data-asset="${old.id}"]`)).toHaveCount(0);
   expect(starts).toBe(2);
+});
+
+test('dialogue previews load more matches and seek once', async ({ page, context, data }) => {
+  const video = factory.asset({ ownerId: data.user.id, type: AssetTypeEnum.Video });
+  data.addAssets([video]);
+  const cue = { ordinal: 2, startMs: 3000, endMs: 4200, text: 'test dialogue' };
+  await context.route('**/api/fork/search/unified', (r) =>
+    r.fulfill({
+      json: { ...response([video], null, 'text', 'disabled'), speech: { [video.id]: { total: 2, cues: [cue] } } },
+    }),
+  );
+  await context.route('**/api/fork/search/transcript/' + video.id + '?after=2', (r) =>
+    r.fulfill({
+      json: { total: 1, cues: [{ ...cue, ordinal: 4, startMs: 12_340, endMs: 15_000, text: 'test again' }] },
+    }),
+  );
+  await page.goto(Route.photos());
+  const input = page.locator('#main-search-bar:visible');
+  await input.fill('test');
+  await input.press('Enter');
+  await expect(page.getByTitle('test dialogue')).toBeVisible();
+  await page.getByText('+1', { exact: true }).click();
+  await page.getByText('test again').click();
+  await expect(page).toHaveURL(/search\/photos\//);
+  const player = page.locator('video:visible,hls-video:visible').first();
+  await expect(player).toBeVisible();
+  await player.evaluate((el) => {
+    Object.defineProperty(el, 'currentTime', { value: 0, writable: true });
+    el.dispatchEvent(new Event('loadedmetadata'));
+  });
+  await expect.poll(() => player.evaluate((el) => (el as HTMLVideoElement).currentTime)).toBe(12.34);
+  await player.evaluate((el) => {
+    (el as HTMLVideoElement).currentTime = 20;
+    el.dispatchEvent(new Event('loadedmetadata'));
+  });
+  await expect.poll(() => player.evaluate((el) => (el as HTMLVideoElement).currentTime)).toBe(20);
 });

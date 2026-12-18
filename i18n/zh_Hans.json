@@ -1,5 +1,6 @@
 {
   "videoSpeech": {
+    "matches": "命中对白",
     "node": "视频语音与字幕",
     "hint": "检测首条音轨中的人声，按原片时间生成字幕。NAS 处理新增视频，Windows 处理历史视频。",
     "coverage": "已评估视频",

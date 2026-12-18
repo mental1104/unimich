@@ -19,6 +19,7 @@ type MediaStore struct {
 	exploreCache    exploreCache
 	smartFilter     func([]byte) (domain.StructuredSearch, error)
 	unifiedIndexed  bool
+	speechIndexed   bool
 	backup          config.IphoneBackup
 	pool            *pgxpool.Pool
 	backupLocks     *pgxpool.Pool

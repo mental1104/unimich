@@ -2,9 +2,11 @@ package httpapi
 
 import (
 	"encoding/json"
+	"github.com/go-chi/chi/v5"
 	"github.com/mental1104/immich/server/internal/domain"
 	"io"
 	"net/http"
+	"strconv"
 )
 
 func (s *Server) searchUnified(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
@@ -29,6 +31,25 @@ func (s *Server) searchUnified(w http.ResponseWriter, r *http.Request, actor dom
 		return e
 	}
 	q.Candidates = continuation.Candidates
+	if id := chi.URLParam(r, "id"); id != "" {
+		after := 0
+		if value := r.URL.Query().Get("after"); value != "" {
+			after, e = strconv.Atoi(value)
+		}
+		if !validID(id) || q.Query == nil || e != nil || after < 0 || after > 2147483647 {
+			return invalidBody()
+		}
+		hits, err := s.unifiedSearch.SpeechMatches(r.Context(), actor, q, []string{id}, after, 50)
+		if err != nil {
+			return futoIntegrationError(err, "Failed to search transcripts")
+		}
+		hit := hits[id]
+		if hit.Cues == nil {
+			hit.Cues = []domain.SpeechMatch{}
+		}
+		writeJSON(w, 200, hit)
+		return nil
+	}
 	unknown, known := semanticNames(q)
 	if q.Candidates && len(known) == 0 {
 		return invalidBody()
@@ -38,18 +59,27 @@ func (s *Server) searchUnified(w http.ResponseWriter, r *http.Request, actor dom
 		return futoIntegrationError(e, "Failed to search")
 	}
 	items := make([]any, 0, len(result.Page.Items))
+	var videoIDs []string
 	for _, row := range result.Page.Items {
+		if row.Type == "VIDEO" {
+			videoIDs = append(videoIDs, row.ID)
+		}
 		items = append(items, searchItemDTO(row, actor))
 	}
+	matches, err := s.unifiedSearch.SpeechMatches(r.Context(), actor, q, videoIDs, 0, 1)
+	if err != nil {
+		return futoIntegrationError(err, "Failed to search transcripts")
+	}
 	writeJSON(w, 200, struct {
-		Unindexed      []string             `json:"unindexed"`
-		Concepts       []string             `json:"concepts"`
-		Candidates     bool                 `json:"candidates"`
-		Albums         searchBucketResponse `json:"albums"`
-		Assets         searchAssetsResponse `json:"assets"`
-		Phase          string               `json:"phase"`
-		SemanticStatus string               `json:"semanticStatus"`
-	}{Unindexed: unknown, Concepts: known, Candidates: q.Candidates, Albums: searchBucketResponse{Items: []any{}, Facets: []string{}}, Assets: searchAssetsResponse{searchBucketResponse: searchBucketResponse{Total: len(items), Count: len(items), Items: items, Facets: []string{}}, NextCursor: result.NextCursor}, Phase: result.Phase, SemanticStatus: result.SemanticStatus})
+		Speech         map[string]domain.SpeechMatches `json:"speech,omitempty"`
+		Unindexed      []string                        `json:"unindexed"`
+		Concepts       []string                        `json:"concepts"`
+		Candidates     bool                            `json:"candidates"`
+		Albums         searchBucketResponse            `json:"albums"`
+		Assets         searchAssetsResponse            `json:"assets"`
+		Phase          string                          `json:"phase"`
+		SemanticStatus string                          `json:"semanticStatus"`
+	}{Speech: matches, Unindexed: unknown, Concepts: known, Candidates: q.Candidates, Albums: searchBucketResponse{Items: []any{}, Facets: []string{}}, Assets: searchAssetsResponse{searchBucketResponse: searchBucketResponse{Total: len(items), Count: len(items), Items: items, Facets: []string{}}, NextCursor: result.NextCursor}, Phase: result.Phase, SemanticStatus: result.SemanticStatus})
 	return nil
 }
 

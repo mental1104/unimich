@@ -28,12 +28,15 @@ func unifiedSize(q domain.SmartSearchRequest) int64 {
 // unifiedMatches 各渠道均为字面包含；百分号/下划线不变成通配符，OCR沿原入库分词形式匹配。
 // ConfigureUnifiedSearch只探测已安装的可选索引，不执行DDL。缺少时保留可工作的兼容查询。
 func (s *MediaStore) ConfigureUnifiedSearch(ctx context.Context) error {
+	if err := s.pool.QueryRow(ctx, `SELECT to_regclass('public.fork_video_transcript_current') IS NOT NULL`).Scan(&s.speechIndexed); err != nil {
+		return err
+	}
 	return s.pool.QueryRow(ctx, `SELECT to_regprocedure('public.fork_search_short_grams_v1(text)') IS NOT NULL AND (SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid WHERE i.indisvalid AND c.relname=ANY($1::text[]))=6`, []string{"fork_unified_description_trgm_idx", "fork_unified_path_trgm_idx", "fork_unified_description_short_idx", "fork_unified_filename_short_idx", "fork_unified_path_short_idx", "fork_unified_ocr_short_idx"}).Scan(&s.unifiedIndexed)
 }
 
 type unifiedRoute struct {
 	table, column, id, term string
-	short, ocr              bool
+	short, ocr, speech      bool
 }
 
 func (s *MediaStore) unifiedRoutes(ctx context.Context, text string) ([]unifiedRoute, error) {
@@ -46,6 +49,9 @@ func (s *MediaStore) unifiedRoutes(ctx context.Context, text string) ([]unifiedR
 		{table: "asset", column: `asset."originalFileName"`, id: "asset.id", term: normalized},
 		{table: "asset", column: `asset."originalPath"`, id: "asset.id", term: normalized},
 		{table: "ocr_search o", column: "o.text", id: `o."assetId"`, term: ocr, ocr: true},
+	}
+	if s.speechIndexed {
+		routes = append(routes, unifiedRoute{table: "fork_video_transcript_current vt", column: "vt.text", id: `vt."assetId"`, term: normalized, speech: true})
 	}
 	for i := range routes {
 		n := utf8.RuneCountInString(routes[i].term)
@@ -60,12 +66,20 @@ func (r unifiedRoute) predicate(b *searchSQL) string {
 	return b.lexicalContains(r.column, r.term)
 }
 func (r unifiedRoute) wrap(predicate string) string {
+	if r.speech {
+		return `EXISTS(SELECT 1 FROM fork_video_transcript_current vt WHERE vt."assetId"=asset.id AND ` + predicate + `)`
+	}
 	if r.ocr {
 		return `EXISTS(SELECT 1 FROM ocr_search o WHERE o."assetId"=asset.id AND ` + predicate + `)`
 	}
 	return predicate
 }
-func (r unifiedRoute) match(b *searchSQL) string { return r.wrap(r.predicate(b)) }
+func (r unifiedRoute) match(b *searchSQL) string {
+	if r.speech {
+		return r.scan(b)
+	}
+	return r.wrap(r.predicate(b))
+}
 
 // 热门词按资产ID有序读取到limit即止，不让GIN把数十万命中先读出再排序。
 func (r unifiedRoute) scan(b *searchSQL) string {

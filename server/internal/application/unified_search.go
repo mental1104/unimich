@@ -472,3 +472,18 @@ func (s *UnifiedSearch) prepareShuffle(ctx context.Context, j *domain.UnifiedSes
 	}
 	return s.cache.Advance(ctx, j.ID, lease, int64(len(ids)), true)
 }
+
+// 详情与首屏都重新应用当前账号、锁定范围、相簿权限和查询条件。
+func (s *UnifiedSearch) SpeechMatches(ctx context.Context, actor domain.Actor, q domain.SmartSearchRequest, ids []string, after, limit int) (map[string]domain.SpeechMatches, error) {
+	store, ok := s.store.(interface {
+		SpeechMatches(context.Context, string, bool, domain.SmartSearchRequest, []string, int, int) (map[string]domain.SpeechMatches, error)
+	})
+	if !ok || q.Query == nil || q.Candidates || len(ids) == 0 {
+		return nil, nil
+	}
+	scoped, err := s.scope(ctx, actor, q)
+	if err != nil {
+		return nil, err
+	}
+	return store.SpeechMatches(ctx, actor.User.ID, smartElevated(actor), scoped, ids, after, limit)
+}

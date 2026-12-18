@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
-	"strings"
+
 	"syscall"
 	"time"
 
@@ -19,11 +19,13 @@ import (
 )
 
 type asset struct {
-	key, path   string
-	incremental bool
+	key, path, id, state string
+	checksum             []byte
+	duration             int
+	incremental          bool
 }
 
-func inventory(ctx context.Context) ([]asset, error) {
+func inventory(ctx context.Context, bulk bool) ([]asset, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	conn, err := pgx.Connect(ctx, "default_transaction_read_only=on")
@@ -31,13 +33,24 @@ func inventory(ctx context.Context) ([]asset, error) {
 		return nil, err
 	}
 	defer conn.Close(ctx)
-	rows, err := conn.Query(ctx, `select a."ownerId"::text||'-'||a.id::text||'-'||encode(coalesce(v."fileSHA1",a."contentChecksum",a.checksum),'hex'),
- coalesce(o.path,(select path from fork_iphone_source_snapshot where "sourceId"=coalesce(a."backupSourceId",a.id) and checksum=a."contentChecksum"),a."originalPath"),
- a."createdAt">=$1::timestamptz
+	// 全量每次只领取下一条；增量每两分钟汇总一次全库状态。
+	query := `select a.id::text,coalesce(v."fileSHA1",a."contentChecksum",a.checksum),a.duration,
+ case when t.id is null or (t.state='subtitles' and s."transcriptId" is distinct from t.id) then coalesce(o.path,(select path from fork_iphone_source_snapshot where "sourceId"=coalesce(a."backupSourceId",a.id) and checksum=a."contentChecksum"),a."originalPath") else '' end,
+ a."createdAt">=$1::timestamptz,case when t.state='subtitles' and s."transcriptId" is distinct from t.id then '' else coalesce(t.state,'') end
  from asset a left join fork_asset_version v on v."assetId"=a.id and v.current
  left join fork_content_object o on o.id=v."contentId"
- where a.type='VIDEO' and a.visibility='timeline' and a."deletedAt" is null and not a."isOffline" and a.duration>0
- order by a."createdAt",a.id`, os.Getenv("SPEECH_SINCE"))
+ left join fork_video_transcript t on t."assetId"=a.id and t."sourceChecksum"=coalesce(v."fileSHA1",a."contentChecksum",a.checksum)
+ and t."pipelineVersion"='speech-v1' and t."streamIndex"=0
+ left join fork_video_transcript_search s on s."assetId"=a.id
+ where a.type='VIDEO' and a.visibility='timeline' and a."deletedAt" is null and not a."isOffline" and a.duration>0`
+	if bulk {
+		query += ` and a."createdAt"<$1::timestamptz and (t.id is null or (t.state='subtitles' and s."transcriptId" is distinct from t.id))`
+	}
+	query += ` order by a."createdAt",a.id`
+	if bulk {
+		query += " limit 32"
+	}
+	rows, err := conn.Query(ctx, query, os.Getenv("SPEECH_SINCE"))
 	if err != nil {
 		return nil, err
 	}
@@ -45,9 +58,10 @@ func inventory(ctx context.Context) ([]asset, error) {
 	var all []asset
 	for rows.Next() {
 		var a asset
-		if err := rows.Scan(&a.key, &a.path, &a.incremental); err != nil {
+		if err := rows.Scan(&a.id, &a.checksum, &a.duration, &a.path, &a.incremental, &a.state); err != nil {
 			return nil, err
 		}
+		a.key = fmt.Sprintf("%s-%x", a.id, a.checksum)
 		all = append(all, a)
 	}
 	return all, rows.Err()
@@ -61,21 +75,11 @@ func atomicWrite(path string, data []byte) error {
 	return os.Rename(tmp, path)
 }
 
-func selectJob(all []asset, files []os.DirEntry, bulk bool) (speech.Status, *asset) {
-	states := map[string]string{}
-	for _, f := range files {
-		if f.IsDir() {
-			continue
-		}
-		key, state, ok := strings.Cut(f.Name(), ".")
-		if ok && strings.HasSuffix(state, ".json") {
-			states[key] = strings.TrimSuffix(state, ".json")
-		}
-	}
+func selectJob(all []asset, bulk bool) (speech.Status, *asset) {
 	s := speech.Status{GeneratedAt: time.Now().UTC(), Total: len(all)}
 	var next *asset
 	for _, a := range all {
-		switch states[a.key] {
+		switch a.state {
 		case "subtitles":
 			s.Subtitles++
 		case "noAudio":
@@ -113,7 +117,7 @@ func process(ctx context.Context, a asset, bulk bool) (result, error) {
 	defer os.RemoveAll(dir)
 	found, err := audio(ctx, a.path, dir)
 	if err != nil {
-		return result{}, err
+		return result{}, badAudio
 	}
 	if !found {
 		return result{State: "noAudio"}, nil
@@ -156,23 +160,6 @@ func process(ctx context.Context, a asset, bulk bool) (result, error) {
 	return r, nil
 }
 
-func save(key string, r result) error {
-	if len(r.Cues) > 0 {
-		if err := atomicWrite(key+".srt", r.srt()); err != nil {
-			return err
-		}
-	}
-	data, err := json.Marshal(r)
-	if err != nil {
-		return err
-	}
-	if err := atomicWrite(key+"."+r.State+".json", data); err != nil {
-		return err
-	}
-	os.Remove(key + ".retry")
-	return nil
-}
-
 func publish(s speech.Status) error {
 	s.GeneratedAt = time.Now().UTC()
 	b, err := json.Marshal(s)
@@ -204,15 +191,11 @@ func heartbeat(s speech.Status) func() {
 }
 
 func run(ctx context.Context, bulk bool) error {
-	all, err := inventory(ctx)
+	all, err := inventory(ctx, bulk)
 	if err != nil {
 		return err
 	}
-	files, err := os.ReadDir(".")
-	if err != nil {
-		return err
-	}
-	status, a := selectJob(all, files, bulk)
+	status, a := selectJob(all, bulk)
 	if !bulk {
 		status.Running = a != nil
 		if err := publish(status); err != nil {
@@ -242,11 +225,14 @@ func run(ctx context.Context, bulk bool) error {
 		return ctx.Err()
 	}
 	if err != nil {
-		if bulk {
+		if bulk && err != badAudio {
 			return invalid
 		}
 		prior, _ := os.ReadFile(a.key + ".retry")
 		tries, _ := strconv.Atoi(string(prior))
+		if bulk {
+			fmt.Println("audioError")
+		}
 		if tries < 2 {
 			log.Print("inference failed; retry scheduled")
 			return atomicWrite(a.key+".retry", []byte(strconv.Itoa(tries+1)))
@@ -259,9 +245,10 @@ func run(ctx context.Context, bulk bool) error {
 	if r.Device == "" {
 		r.Device = "nas"
 	}
-	if err := save(a.key, r); err != nil {
+	if err := save(ctx, *a, r); err != nil {
 		return err
 	}
+	os.Remove(a.key + ".retry")
 	log.Printf("state=%s elapsed=%s cues=%d", r.State, time.Since(start).Round(time.Millisecond), len(r.Cues))
 	return nil
 }

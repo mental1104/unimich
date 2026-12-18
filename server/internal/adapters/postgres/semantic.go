@@ -63,7 +63,12 @@ func (s *MediaStore) SemanticIDs(ctx context.Context, user string, elevated bool
 				return nil, e
 			}
 			for _, r := range paths {
-				routes = append(routes, "select "+r.id+" from "+r.table+" where "+r.predicate(&b))
+				if r.speech {
+					// 先按正文索引取候选，防止分页排序让短词逐行重新分词。限制仅在外层授权后应用。
+					routes = append(routes, `(with hits as materialized (select vt."assetId",vt."transcriptId" from fork_video_transcript_search vt where `+r.predicate(&b)+`) select h."assetId" from hits h join fork_video_transcript_current cur using ("assetId","transcriptId"))`)
+				} else {
+					routes = append(routes, "select "+r.id+" from "+r.table+" where "+r.predicate(&b))
+				}
 			}
 			place := `(coalesce(city,'')||' '||coalesce(state,'')||' '||coalesce(country,''))`
 			loc := (unifiedRoute{column: place, term: paths[0].term, short: paths[0].short}).predicate(&b)

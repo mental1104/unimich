@@ -1,3 +1,10 @@
+2026-12-18 | 视频对白分段入库、统一检索和 Web 播放定位
+- 来源 dev 13739aa01，Web 基线 845cc791c，沿用 Immich v3.4.2，未同步上游。server/cmd/video-speech 和 docker/video-speech/bulk.sh 保留 NAS 增量、Windows 全量分工，使用 server/db/maintenance/video-speech.sql 的转写、分段和搜索表事务发布，旧 JSON/SRT 不再参与判重。保留原片、官方协议和 DAG 入口。
+- Go postgres、application、domain 和 httpapi 为 Fork 统一搜索增加可选 speech、按序号加载对白的 POST 接口、版本与权限复核。Web SearchResults、GalleryViewer、SpeechHit 和 VideoNativeViewer 提供摘要、展开和一次定位，补充三种语言及两份服务端文档。未改原生客户端或官方 SDK。
+- Go 转写测试及 vet、application 和 httpapi 定向测试通过。Mac 原生编译 postgres 受已有 Linux 系统调用限制，交叉编译后在隔离 PostgreSQL 17 验证重复写入、失败回滚、换版、级联、跨账号隔离及分页。短词和长词 EXPLAIN 在局部关闭顺序扫描后均能使用相应 GIN，仅证明可用性。ESLint、tsc、Vite 构建和 Chromium 统一搜索 7 项通过，使用模拟 API 和播放器事件。svelte-check 仍有照片及视频页面测试既有 2 项 PageComponent 错误和 157 个警告。真实账号播放、原生客户端及全量检索性能未验证。
+- NAS 留存结构备份并安装三表和视图，转写样本已入库，历史批次仍运行。内置盘空间不足后改用 Apple Container 构建 amd64 增量层，复用原基础层并由 regctl 导出。speech-db-1218-r1 通过镜像、二进制、健康和匿名鉴权核验，后续并行版本 mcpstats-1218-r1 包含字幕路由与查询，Web web-speech-db-1218-r1 上线核对摘要与健康。已回收本次 1.16 GB 传输包、临时镜像层及隔离构建目录，构建器无残留导出，清理后内置盘约余 9 GiB。
+- 如有异常，停止批次及增量容器，保留模型与派生表，按部署备份恢复转写程序和 Web 入口，API 按当前集成版本回退对应补丁，避免覆盖并行更新。数据库结构独立保留，旧镜像不会撤销新增表。
+
 2026-12-18 | Web 默认分区直接拖动相簿排序
 - 来源 dev 13739aa01，沿用 Immich v3.4.2，未同步上游。AlbumsList 在默认分区的全部分组视图允许直接拖动卡片或列表行，普通与智能相簿按可见顺序换位，成功后才切换已有自定义排序。沿用按账号保存在浏览器的顺序，保留隐藏项位置、分组归属和选择模式限制。无 API、数据库或原生客户端变化。
 - custom-order.spec.ts 在旧线上页面复现自动排序下放手无变化，新增混排和刷新验证。headings.spec.ts 明确指定标题排序，隔离跨用例的偏好和异步照片日期。ESLint、tsc、Svelte 检查和 Vite 构建通过。Chromium 相簿 39 项通过，NAS web-default-drag-1218 上线后页面摘要、健康、匿名鉴权及 3 项排序回归通过，浏览器使用模拟 API。真实账号拖动和 Safari 未验证。

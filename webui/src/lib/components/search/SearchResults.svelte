@@ -39,6 +39,7 @@
     fetchUnifiedSearch,
     semanticFeedback,
     unifiedTextQuery,
+    type SpeechMatches,
     type UnifiedResponse,
   } from '#lib/queries/unified-search.query.ts';
   import { Route } from '#lib/route.ts';
@@ -90,6 +91,7 @@
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
+  import SpeechHit from './SpeechHit.svelte';
 
   /** 嵌入模式只展示照片；条件来自自有规则，不显示筛选标签或独立搜索工具栏。 */
   type Props = {
@@ -120,6 +122,8 @@
   const returnToSource = embedded ? undefined : pageReturn(() => Route.explore());
 
   let nextPage = $state(1);
+  let speech = $state<Record<string, SpeechMatches>>({});
+  let speechTerms = $state<Parameters<typeof fetchUnifiedSearch>[0]>();
   let unifiedCursor: string | undefined;
   let semanticStatus = $state<UnifiedResponse['semanticStatus']>();
   let candidates = $state(false);
@@ -395,6 +399,8 @@
     searchExpired = false;
     assetMultiSelectManager.clear();
     nextPage = 1;
+    speech = {};
+    speechTerms = undefined;
     searchResultAssets = [];
     allSearchResultAssets = [];
     searchResultAlbums = [];
@@ -488,6 +494,8 @@
       }
       searchResultAssets = collection ? [...allSearchResultAssets] : collapseStackedAssets(allSearchResultAssets);
       if ('semanticStatus' in result) {
+        Object.assign(speech, result.speech ?? {});
+        speechTerms = unified;
         concepts = result.concepts ?? [];
         unindexed = result.unindexed ?? [];
         semanticStatus = result.semanticStatus;
@@ -819,7 +827,13 @@
         <button type="button" class="underline" onclick={() => loadNextPage()}>{$t('retry')}</button>
       </div>{/if}
     {#if searchResultAssets.length > 0 || (embedded && collection && page.data.asset && searchResultsElement)}
+      {#snippet overlay(asset: AssetResponseDto)}
+        {#if !onAssetClick && !assetMultiSelectManager.selectionActive && speechTerms && speech[asset.id]?.cues.length}
+          <SpeechHit {asset} terms={speechTerms} hit={speech[asset.id]} />
+        {/if}
+      {/snippet}
       <GalleryViewer
+        {overlay}
         enableAssetContextMenu={!onAssetClick}
         {onAssetClick}
         {onSetCover}

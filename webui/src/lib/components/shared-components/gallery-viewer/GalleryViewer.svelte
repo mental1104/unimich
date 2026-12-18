@@ -38,6 +38,7 @@
 
   /** 媒体网格与查看器的输入；默认使用整页滚动，内部容器可显式提供 scrollTop。 */
   type Props = {
+    overlay?: import('svelte').Snippet<[AssetResponseDto]>;
     onAssetClick?: (asset: AssetResponseDto) => void;
     assets: AssetResponseDto[];
     /** 已保存搜索沿用首页目标行高，禁止少量照片被拉高填满整行。 */
@@ -83,6 +84,7 @@
     viewport,
     scrollTop,
     onEndReached = undefined,
+    overlay,
     showAssetName = false,
     onReload = undefined,
     slidingWindowOffset = 0,
@@ -422,6 +424,7 @@
             thumbnailWidth={geometry.getWidth(index)}
             thumbnailHeight={geometry.getHeight(index)}
           />
+          {@render overlay?.(asset)}
           {#if showAssetName && !isTimelineAsset(asset)}
             <div
               class="absolute bottom-0 w-full overflow-clip bg-slate-50/75 bg-linear-to-t p-1 text-center font-mono text-xs font-semibold text-ellipsis whitespace-pre-wrap dark:bg-slate-800/75"

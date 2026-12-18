@@ -15,6 +15,7 @@ export class UnifiedSearchError extends Error {
 }
 
 export type UnifiedResponse = {
+  speech?: Record<string, SpeechMatches>;
   concepts?: string[];
   unindexed?: string[];
   candidates?: boolean;
@@ -92,4 +93,19 @@ export async function semanticFeedback(assetId: string, term: string, action: st
     body: JSON.stringify({ assetId, term, action }),
   });
   if (!response.ok) throw new UnifiedSearchError(response.status);
+}
+
+export type SpeechMatches = {
+  total: number;
+  cues: { ordinal: number; startMs: number; endMs: number; text: string }[];
+};
+export async function fetchSpeechMatches(id: string, terms: Terms, after: number): Promise<SpeechMatches> {
+  const response = await fetch(getBaseUrl() + '/fork/search/transcript/' + encodeURIComponent(id) + '?after=' + after, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(terms),
+  });
+  if (!response.ok) throw new UnifiedSearchError(response.status);
+  return response.json();
 }

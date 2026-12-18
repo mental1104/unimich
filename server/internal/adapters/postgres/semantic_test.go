@@ -131,4 +131,34 @@ func TestSemanticOfflineDatabase(t *testing.T) {
 	}
 	q.Candidates = true
 	get("cat", "", 1)
+
+	// 字幕是独立的字面命中。相同正文在另一账号、失效版本、候选模式下不可见。
+	q.Candidates = false
+	if _, e = p.Exec(ctx, `create temp table fork_video_transcript_search("assetId" uuid,"transcriptId" uuid,text text);
+ create temp table fork_video_transcript_current("assetId" uuid,"transcriptId" uuid,text text);
+ create temp table fork_video_transcript_cue("transcriptId" uuid,ordinal int,"startMs" int,"endMs" int,text text);
+ insert into fork_video_transcript_search select id,id,'海边拍日落' from asset;
+ insert into fork_video_transcript_current select * from fork_video_transcript_search;
+ insert into fork_video_transcript_cue select id,n,n*1000,n*1000+700,'海边拍日落' from asset cross join generate_series(1,2)n;`); e != nil {
+		t.Fatal(e)
+	}
+	store.speechIndexed = true
+	ids := get("海边拍日落", "", 5)
+	get("海边拍日落 testcity", "", 4)
+	get("海边拍日落", ids[0], 4)
+	query := "海边拍日落"
+	q.Query = &query
+	for _, after := range []int{0, 1} {
+		hits, err := store.SpeechMatches(ctx, a, false, q, ids, after, 1)
+		if err != nil || len(hits) != 5 || hits[ids[0]].Total != 2-after || hits[ids[0]].Cues[0].Ordinal != after+1 {
+			t.Fatal(err, hits)
+		}
+	}
+	if hits, err := store.SpeechMatches(ctx, b, false, q, ids, 0, 1); err != nil || len(hits) > 0 {
+		t.Fatal("cross-account", err)
+	}
+	if _, e = p.Exec(ctx, "delete from fork_video_transcript_current"); e != nil {
+		t.Fatal(e)
+	}
+	get("海边拍日落", "", 0)
 }

@@ -10,6 +10,7 @@
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
   import { autoPlayVideo, lang, loopVideo as loopVideoPreference } from '#lib/stores/preferences.store.ts';
   import { getAssetHlsSessionUrl, getAssetHlsUrl, getAssetMediaUrl, getAssetPlaybackUrl } from '#lib/utils.ts';
+  import { takeSpeechSeek } from '#lib/utils/speech-seek.ts';
   import { shouldPlaySmallVideoOriginal } from '#lib/utils/video-playback.ts';
   import { AssetMediaSize, getAssetInfo, type AssetResponseDto } from '@immich/sdk';
   import { Icon, LoadingSpinner, shortcuts } from '@immich/ui';
@@ -79,6 +80,12 @@
     onClose = () => {},
   }: Props = $props();
 
+  function loadedMetadata() {
+    hasLoadedMetadata = true;
+    if (!videoPlayer) return;
+    const seconds = takeSpeechSeek(assetId);
+    if (seconds !== undefined) videoPlayer.currentTime = seconds;
+  }
   let videoPlayer: HTMLVideoElement | undefined = $state();
   let isLoading = $state(true);
   let hasLoadedMetadata = $state(false);
@@ -442,7 +449,7 @@
             {...useSwipe(onSwipe)}
             class="h-full object-contain"
             oncanplay={(e: Event) => handleCanPlay(e.currentTarget as HTMLVideoElement)}
-            onloadedmetadata={() => (hasLoadedMetadata = true)}
+            onloadedmetadata={loadedMetadata}
             onended={onVideoEnded}
             onseeking={onSeeking}
             onplaying={(e: Event) => {
@@ -475,7 +482,7 @@
                 isLoading = false;
               }
             }}
-            onloadedmetadata={() => (hasLoadedMetadata = true)}
+            onloadedmetadata={loadedMetadata}
             onended={onVideoEnded}
             onseeking={onSeeking}
             onplaying={(e) => {

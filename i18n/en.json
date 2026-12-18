@@ -1,5 +1,6 @@
 {
   "videoSpeech": {
+    "matches": "Matching dialogue",
     "node": "Video speech",
     "hint": "Detect speech and transcribe the first audio track. NAS handles new videos. Windows handles the backlog.",
     "coverage": "Videos assessed",

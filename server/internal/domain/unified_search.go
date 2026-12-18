@@ -32,3 +32,14 @@ type UnifiedSession struct {
 	Query                          SmartSearchRequest
 	Elevated                       bool
 }
+
+type SpeechMatch struct {
+	Ordinal int    `json:"ordinal"`
+	StartMS int    `json:"startMs"`
+	EndMS   int    `json:"endMs"`
+	Text    string `json:"text"`
+}
+type SpeechMatches struct {
+	Total int           `json:"total"`
+	Cues  []SpeechMatch `json:"cues"`
+}

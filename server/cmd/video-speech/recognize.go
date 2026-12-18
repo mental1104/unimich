@@ -18,9 +18,10 @@ import (
 
 type span struct{ From, To int }
 type cue struct {
-	StartMS int    `json:"startMs"`
-	EndMS   int    `json:"endMs"`
-	Text    string `json:"text"`
+	Confidence *float64 `json:"confidence,omitempty"`
+	StartMS    int      `json:"startMs"`
+	EndMS      int      `json:"endMs"`
+	Text       string   `json:"text"`
 }
 type result struct {
 	State    string `json:"state"`
@@ -29,6 +30,7 @@ type result struct {
 	Device   string `json:"device"`
 }
 
+var badAudio = errors.New("audio extraction failed")
 var invalid = errors.New("invalid inference result")
 var detected = regexp.MustCompile(`Detected ([0-9]+) speech segments:`)
 var segment = regexp.MustCompile(`Speech segment [0-9]+: start = ([0-9]+)\.00, end = ([0-9]+)\.00`)
@@ -99,7 +101,8 @@ func captions(data []byte, voice []span, duration int) (result, error) {
 				if v.From-start > 500 {
 					start = v.From - 100
 				}
-				r.Cues = append(r.Cues, cue{start, end, text})
+				score := confidence / float64(count)
+				r.Cues = append(r.Cues, cue{&score, start, end, text})
 				break
 			}
 		}

@@ -188,6 +188,7 @@ func New(photoEditWriter *application.PhotoEditWriter, photoEditCommitter *appli
 		s.route(r, "PUT", "/api/admin/fork/semantic", "queue.update", true, s.semanticControl)
 		s.route(r, "PUT", "/api/fork/search/feedback", "asset.update", false, s.semanticFeedback)
 		s.route(r, "POST", "/api/fork/search/unified", "asset.read", false, s.searchUnified)
+		s.route(r, "POST", "/api/fork/search/transcript/{id}", "asset.read", false, s.searchUnified)
 		s.route(r, "DELETE", "/api/fork/search/unified", "asset.read", false, s.cancelUnifiedSearch)
 	}
 	s.route(r, "POST", "/api/fork/scene-stacks/query", "asset.read", false, s.querySceneStacks)

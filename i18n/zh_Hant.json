@@ -1,5 +1,6 @@
 {
   "videoSpeech": {
+    "matches": "符合的對白",
     "node": "影片語音與字幕",
     "hint": "偵測第一條音軌中的人聲，按原片時間產生字幕。NAS 處理新增影片，Windows 處理歷史影片。",
     "coverage": "已評估影片",

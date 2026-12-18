@@ -7,15 +7,12 @@ import (
 
 func TestRoutes(t *testing.T) {
 	t.Chdir(t.TempDir())
-	for _, file := range []string{"done.subtitles.json", "retry.retry", "partial.srt", "bad.failed.json"} {
-		if err := os.WriteFile(file, nil, 0600); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.WriteFile("retry.retry", nil, 0600); err != nil {
+		t.Fatal(err)
 	}
-	files, _ := os.ReadDir(".")
-	jobs := []asset{{key: "done"}, {key: "bad"}, {key: "old"}, {key: "retry", incremental: true}, {key: "partial", incremental: true}}
-	s, n := selectJob(jobs, files, false)
-	_, g := selectJob(jobs, files, true)
+	jobs := []asset{{key: "done", state: "subtitles"}, {key: "bad", state: "failed"}, {key: "old"}, {key: "retry", incremental: true}, {key: "partial", incremental: true}}
+	s, n := selectJob(jobs, false)
+	_, g := selectJob(jobs, true)
 	if n.key != "partial" || g.key != "old" || s.NAS != 2 || s.GPU != 1 || s.Failed != 1 || s.Subtitles != 1 {
 		t.Fatal(s, n, g)
 	}

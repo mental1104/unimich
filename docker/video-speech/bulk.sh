@@ -16,7 +16,7 @@ for ((i=0;i<${1:-1};i++)); do
  # 无音轨时进程直接成功退出；连接失败时关闭 stdin，保留历史任务。
  if read -r state <&"$output"; then
   if [[ "$state" == empty ]]; then wait "$pid"; break; fi
-  if [[ "$state" == noAudio ]]; then wait "$pid"; continue; fi
+  if [[ "$state" == noAudio || "$state" == audioError ]]; then wait "$pid"; continue; fi
   [[ "$state" == ready ]]
   exec 7>&"$input"
   docker exec immich_video_speech cat /tmp/bulk.wav |
