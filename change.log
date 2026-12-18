@@ -1,3 +1,6 @@
+2026-12-18 | Web 相册仅封面模式标记共享状态
+- 来源 dev abd1783ef，沿用官方 v3.4.2，未同步上游。AlbumCard、SavedSearchCard 复用 AlbumShareBadge，在封面标题旁显示共享图标，悬停提示成员、共享链接或共享者。相册页与 AlbumsList 复用已有共享目录核对智能相簿绑定，不新增逐项请求，保留详情与列表布局。无 API、数据库、共享权限或原生客户端改动。
+- share-badge.spec.ts 覆盖普通成员、智能相簿链接、私有、详情切换和取消共享刷新。ESLint、tsc、Svelte 检查、Vite 构建和 Chromium 相簿 40 项通过。NAS web-cover-share-1218 部署后核对入口摘要、健康、匿名鉴权和线上静态页面模拟 API 回归。未验证真实账号交互、Safari 和原生客户端。若标记异常，恢复部署目录 previous.tar.gz 和原入口，保留不可变资源。
 2026-12-18 | Mac 会话及构建事件触发轻量磁盘检查
 - 来源 dev c0da9d8b7，沿用官方 v3.4.2，未同步上游。docker/mac-development 新增 disk-pressure.sh、安装脚本和策略测试，build-env.sh 用内建命令写本地信号。README 和 AGENTS.md 记录后台检查及停用方法。保留现有每十分钟回收、镜像校验、会话锁及清理边界，不改 Codex Hook、产品 API、数据库和客户端。
 - Mac 当前用户已安装 LaunchAgent，监控构建信号及已有事件目录，30 秒节流，低空间按水位及 2 GB 降幅判断，额外请求间隔至少 120 秒。shell 语法、策略测试和 plist 校验通过。连续四次构建入口均透传测试退出码 23，后台回收服务运行次数由 54 到 55，退出码 0。目录时间变化可触发调度。未验证重启登录及真实会话退出后的完整事件链路。无产品构建或镜像。回退可卸载新增 LaunchAgent 和信号文件并还原入口，原定时任务不受影响。

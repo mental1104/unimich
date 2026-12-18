@@ -1,5 +1,6 @@
 <script lang="ts">
   import AlbumCover from '#lib/components/album-page/AlbumCover.svelte';
+  import AlbumShareBadge from '#lib/components/album-page/AlbumShareBadge.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getShortDateRange } from '#lib/utils/date-time.ts';
   import { type AlbumResponseDto } from '@immich/sdk';
@@ -57,13 +58,14 @@
 
   <div
     class={coversOnly
-      ? 'pointer-events-none absolute inset-x-1 bottom-1 rounded-b-xl bg-linear-to-t from-black/80 to-transparent p-3 text-white'
+      ? 'pointer-events-none absolute inset-x-1 bottom-1 flex items-center gap-1.5 rounded-b-xl bg-linear-to-t from-black/80 to-transparent p-3 text-white'
       : compact
         ? 'mt-2 px-1 pb-1'
         : 'mt-4'}
   >
+    {#if coversOnly && album.shared}<AlbumShareBadge {album} />{/if}
     <p
-      class="line-clamp-2 w-full font-semibold wrap-break-word {coversOnly
+      class="line-clamp-2 w-full min-w-0 font-semibold wrap-break-word {coversOnly
         ? 'text-sm text-white'
         : compact
           ? 'text-sm text-black dark:text-white'

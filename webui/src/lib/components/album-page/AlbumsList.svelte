@@ -59,6 +59,7 @@
     onEditHeading?: (heading: string) => void;
     customAlbumIds?: string[];
     smartAlbums?: SmartAlbum[];
+    sharedById?: ReadonlyMap<string, AlbumResponseDto>;
     folders?: SearchPresetFolder[];
     groupNames?: string[];
     square?: boolean;
@@ -92,6 +93,7 @@
     onEditHeading,
     customAlbumIds,
     smartAlbums = [],
+    sharedById,
     folders = [],
     groupNames = [],
     square = false,
@@ -376,6 +378,7 @@
   <svelte:boundary>
     <SavedSearchCard
       preset={entry.preset}
+      sharedAlbum={entry.preset.sharedAlbumId ? sharedById?.get(entry.preset.sharedAlbumId) : undefined}
       {folders}
       {groupNames}
       list={userSettings.view === AlbumViewMode.List}

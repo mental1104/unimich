@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AlbumShareBadge from '#lib/components/album-page/AlbumShareBadge.svelte';
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
   import { queryClient } from '#lib/queries/client.ts';
@@ -12,7 +13,7 @@
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { withAlbumScope } from '#lib/utils/album-navigation.ts';
   import { getSearchConditionAtoms } from '#lib/utils/search-presets.ts';
-  import { AssetMediaSize } from '@immich/sdk';
+  import { AssetMediaSize, type AlbumResponseDto } from '@immich/sdk';
   import { Checkbox, ContextMenuButton, Icon, menuManager, modalManager, type ActionItem } from '@immich/ui';
   import { mdiImageAutoAdjust, mdiImageOutline, mdiPencilOutline, mdiRefresh } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
@@ -23,6 +24,7 @@
 
   let {
     preset,
+    sharedAlbum,
     folders,
     groupNames = [],
     list,
@@ -32,6 +34,7 @@
     toggle,
   }: {
     preset: SearchPreset;
+    sharedAlbum?: AlbumResponseDto;
     folders: SearchPresetFolder[];
     groupNames?: string[];
     list: boolean;
@@ -126,10 +129,11 @@
       class={list
         ? 'min-w-0'
         : coversOnly
-          ? 'pointer-events-none absolute inset-x-1 bottom-1 rounded-b-xl bg-linear-to-t from-black/80 to-transparent p-3 text-white'
+          ? 'pointer-events-none absolute inset-x-1 bottom-1 flex items-center gap-1.5 rounded-b-xl bg-linear-to-t from-black/80 to-transparent p-3 text-white'
           : 'mt-2 px-1 pb-1'}
     >
-      <h3 class="line-clamp-2 text-sm font-semibold wrap-break-word" title={preset.name}>
+      {#if coversOnly && !list && sharedAlbum?.shared}<AlbumShareBadge album={sharedAlbum} />{/if}
+      <h3 class="line-clamp-2 min-w-0 text-sm font-semibold wrap-break-word" title={preset.name}>
         {preset.name}
       </h3>
       {#if !coversOnly || list}<p

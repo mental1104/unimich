@@ -84,6 +84,8 @@
   const smartAlbums = $derived(smartEntries(smartCatalog.data));
   const shared = $derived(sharedDirectory(queries.sharedAlbums.data ?? [], smartAlbums));
   const sharedAlbums = $derived(shared.regular);
+  // 绑定仍可能存在于已取消共享的智能相簿，标记只取当前共享目录。
+  const sharedById = $derived(new Map(queries.sharedAlbums.data?.map((album) => [album.id, album])));
   const sharedIds = $derived(new Set([...sharedAlbums, ...shared.smart].map(({ id }) => id)));
   const allAlbums = $derived([
     ...new Map([...ownedAlbums, ...sharedAlbums].map((album) => [album.id, album])).values(),
@@ -673,6 +675,7 @@
             ratings={selectedRatings(ratings)}
             customAlbumIds={[...allAlbums, ...smartAlbums].map((album) => album.id)}
             smartAlbums={visibleSmart}
+            {sharedById}
             {folders}
             {groupNames}
             ownedAlbums={media ? ownedAlbums.filter((a) => (counts.data?.values.get(a.id) ?? 0) > 0) : ownedAlbums}
