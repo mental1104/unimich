@@ -48,12 +48,35 @@
   const row =
     'flex cursor-pointer items-center gap-1 rounded-lg p-1 outline-none select-none data-highlighted:bg-light-200';
 
+  const ratingHintId = $props.id();
+  let lastRating = $state<number>();
+  const ratingKey = () => `immich.last-rating.${authManager.user.id}`;
+
+  function readLastRating() {
+    try {
+      const value = Number(localStorage.getItem(ratingKey()));
+      return Number.isSafeInteger(value) && value >= 1 && value <= 5 ? value : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   async function rate(item: Extract<AssetMenuItem, { assetIds: string[] }>, rating: number | null) {
     if (item.isCurrent && !item.isCurrent()) return;
+    const key = ratingKey();
     try {
       await saveAssetRating(item.assetIds, rating);
     } catch (error) {
       handleError(error, $t('errors.unable_to_set_rating'));
+      return;
+    }
+    // 清除评分不覆盖最近一次成功保存的星级。
+    if (rating !== null) {
+      try {
+        localStorage.setItem(key, String(rating));
+      } catch {
+        // 浏览器禁用存储时仍可使用子菜单评分。
+      }
     }
   }
 
@@ -119,6 +142,7 @@
       if (items.length === 0) return;
       anchor.style.left = `${x}px`;
       anchor.style.top = `${y}px`;
+      lastRating = readLastRating();
       menu = items;
     } catch (error) {
       if (!request.signal.aborted) handleError(error, $t('error_retrieving_asset_information'));
@@ -155,8 +179,26 @@
         {#each menu as item (item.title)}
           {#if 'assetIds' in item}
             <DropdownMenu.Sub>
-              <DropdownMenu.SubTrigger textValue={item.title} class={`${row} data-[state=open]:bg-light-200`}>
+              <DropdownMenu.SubTrigger
+                textValue={item.title}
+                aria-label={item.title}
+                aria-describedby={lastRating ? ratingHintId : undefined}
+                onclick={(event) => {
+                  // 方向键也会触发合成点击，保留键盘展开子菜单的行为。
+                  if (!lastRating || event.detail === 0) return;
+                  event.preventDefault();
+                  menu = [];
+                  void rate(item, lastRating);
+                }}
+                class={`${row} data-[state=open]:bg-light-200`}
+              >
                 {@render label(item)}
+                {#if lastRating}
+                  <span id={ratingHintId} class="sr-only">{$t('rating_count', { values: { count: lastRating } })}</span>
+                  <span class="flex items-center gap-0.5 text-sm font-medium text-primary">
+                    {lastRating}<Icon icon={mdiStar} size="16" />
+                  </span>
+                {/if}
                 <Icon icon={mdiChevronRight} class="me-2" />
               </DropdownMenu.SubTrigger>
               <DropdownMenu.Portal>

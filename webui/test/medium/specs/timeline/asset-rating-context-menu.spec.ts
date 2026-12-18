@@ -200,3 +200,62 @@ test('rating submenu stays on screen at the right edge and Escape leaves the pho
   await expect(submenu).toHaveCount(0);
   expect(api.updateAsset.calls).toHaveLength(0);
 });
+
+for (const bulk of [false, true]) {
+  test(`clicking the rating row repeats the last saved stars after reload (bulk=${bulk})`, async ({
+    page,
+    data,
+    api,
+    app,
+  }) => {
+    const assets = Array.from({ length: 3 }, () =>
+      factory.asset({ ownerId: data.user.id, localDateTime: '2025-01-01T12:00:00.000Z', width: 360, height: 360 }),
+    );
+    data.addAssets(assets);
+    await page.goto(Route.photos());
+    const trigger = page.getByRole('menuitem', { name: 'rate_asset', exact: true });
+    await app.timeline.thumbnail(assets[0]).click({ button: 'right' });
+    await trigger.click();
+    const options = page.getByRole('menu', { name: 'rate_asset', exact: true }).getByRole('menuitem');
+    await expect(options).toHaveCount(6);
+    expect(api.updateAsset.calls).toHaveLength(0);
+    await options.nth(1).click();
+    expect(api.updateAsset).toHaveBeenCalledWith({ params: { id: assets[0].id }, body: { rating: 4 } });
+    await expect
+      .poll(() => page.evaluate((id) => localStorage.getItem('immich.last-rating.' + id), data.user.id))
+      .toBe('4');
+    await page.reload();
+    if (bulk) {
+      for (const asset of assets.slice(1)) await app.timeline.thumbnail(asset).click({ modifiers: ['ControlOrMeta'] });
+    }
+    await app.timeline.thumbnail(assets[1]).click({ button: 'right' });
+    await expect(trigger).toContainText('4');
+    if (bulk) {
+      await trigger.hover();
+      await expect(options).toHaveCount(6);
+    }
+    await trigger.click();
+    await expect(trigger).toHaveCount(0);
+    if (bulk) {
+      expect(api.updateAssets).toHaveBeenCalledWith({
+        body: { ids: assets.slice(1).map((asset) => asset.id), rating: 4 },
+      });
+    } else {
+      expect(api.updateAsset).toHaveBeenCalledWith({ params: { id: assets[1].id }, body: { rating: 4 } });
+    }
+  });
+}
+
+test('clearing a rating preserves the last star shortcut', async ({ page, data, api, app }) => {
+  const asset = factory.asset({ ownerId: data.user.id, exifInfo: { rating: 2 } });
+  data.addAssets(asset);
+  await page.goto(Route.photos());
+  await page.evaluate((id) => localStorage.setItem('immich.last-rating.' + id, '5'), data.user.id);
+  const trigger = page.getByRole('menuitem', { name: 'rate_asset', exact: true });
+  await app.timeline.thumbnail(asset).click({ button: 'right' });
+  await trigger.hover();
+  await page.getByRole('menu', { name: 'rate_asset', exact: true }).getByRole('menuitem').last().click();
+  expect(api.updateAsset).toHaveBeenCalledWith({ params: { id: asset.id }, body: { rating: null } });
+  await app.timeline.thumbnail(asset).click({ button: 'right' });
+  await expect(trigger).toContainText('5');
+});
