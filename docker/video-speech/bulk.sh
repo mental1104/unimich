@@ -15,7 +15,7 @@ if [[ -n ${SPEECH_PARALLEL:-} ]]; then
  pipe=$(mktemp -d "$PWD/stream.XXXXXXXX")
  trap 'if [[ -p "$pipe/back" ]]; then unlink "$pipe/back"; fi; rmdir "$pipe"' EXIT
  mkfifo "$pipe/back"
- docker exec -i immich_video_speech /speech stream "${1:-1}" <"$pipe/back" |
+ docker exec -i -e "SPEECH_AUDIO_CACHE=${SPEECH_AUDIO_CACHE:-}" immich_video_speech /speech stream "${1:-1}" <"$pipe/back" |
    "${remote[@]}" "cd UnimichSpeech && speech.exe stream $SPEECH_PARALLEL" >"$pipe/back"
  exit 0
 fi

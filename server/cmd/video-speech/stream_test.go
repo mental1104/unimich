@@ -16,7 +16,7 @@ func TestStreamFrames(t *testing.T) {
 	if err := os.WriteFile(file, bytes.Repeat([]byte{1}, 100), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := sendWave(&buf, file, 1); err != nil {
+	if err := sendWave(&buf, openWave(t, file), 1); err != nil {
 		t.Fatal(err)
 	}
 	frame := buf.Bytes()
@@ -38,7 +38,7 @@ func TestDispatch(t *testing.T) {
 		if err := os.WriteFile(path, bytes.Repeat([]byte{byte(i)}, 100), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if err := sendWave(&in, path, uint32(i)); err != nil {
+		if err := sendWave(&in, openWave(t, path), uint32(i)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -88,4 +88,14 @@ func TestAvailable(t *testing.T) {
 	if len(jobs) != 1 || jobs[0].key != "new" {
 		t.Fatal(jobs)
 	}
+}
+
+func openWave(t *testing.T, path string) *os.File {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { f.Close() })
+	return f
 }

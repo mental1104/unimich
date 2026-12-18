@@ -22,12 +22,7 @@ type reply struct {
 const maxWave = 512 << 20
 const window = 6
 
-func sendWave(w io.Writer, path string, seq uint32) error {
-	f, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
+func sendWave(w io.Writer, f *os.File, seq uint32) error {
 	info, err := f.Stat()
 	if err != nil {
 		return err
@@ -40,22 +35,6 @@ func sendWave(w io.Writer, path string, seq uint32) error {
 	}
 	_, err = io.CopyN(w, f, info.Size())
 	return err
-}
-
-func prepare(ctx context.Context, a asset, seq uint32) (bool, error) {
-	dir, err := os.MkdirTemp("", "speech-")
-	if err != nil {
-		return false, err
-	}
-	defer os.RemoveAll(dir)
-	found, err := audio(ctx, a.path, dir)
-	if err != nil {
-		return false, badAudio
-	}
-	if !found {
-		return false, nil
-	}
-	return true, sendWave(os.Stdout, filepath.Join(dir, "audio.wav"), seq)
 }
 
 type pendingJob struct {
@@ -92,6 +71,8 @@ func available(all []asset, pending map[uint32]pendingJob) []asset {
 }
 
 func stream(ctx context.Context, limit int) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
 	// 独立读取，避免大段字幕回传和发送下一条音频相互阻塞。
 	replies := make(chan reply, window)
 	go func() {
@@ -110,21 +91,13 @@ func stream(ctx context.Context, limit int) error {
 		}
 	}()
 	pending := make(map[uint32]pendingJob)
-	receive := func() error {
-		select {
-		case <-ctx.Done():
+	saveResult := func(job pendingJob, r result, err error) error {
+		if ctx.Err() != nil {
 			return ctx.Err()
-		case msg, ok := <-replies:
-			if !ok {
-				return io.ErrUnexpectedEOF
-			}
-			job, err := accept(pending, msg)
-			if err != nil {
-				return err
-			}
-			return finish(ctx, job.a, msg.Result, nil, false, job.start)
 		}
+		return finish(ctx, job.a, r, err, false, job.start)
 	}
+	cache := os.Getenv("SPEECH_AUDIO_CACHE")
 	var seq uint32
 	for limit > 0 {
 		all, err := inventory(ctx, true)
@@ -135,45 +108,18 @@ func stream(ctx context.Context, limit int) error {
 		if len(jobs) == 0 {
 			break
 		}
-		for _, a := range jobs {
-			if limit == 0 {
-				break
+		jobs = jobs[:min(limit, len(jobs))]
+		limit -= len(jobs)
+		queue := prefetch(ctx, jobs, cache)
+		if err = pump(ctx, queue, replies, pending, &seq, os.Stdout, saveResult); err != nil {
+			stop()
+			for w := range queue {
+				w.close()
 			}
-			if len(pending) >= window {
-				if err := receive(); err != nil {
-					return err
-				}
-			}
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			start := time.Now()
-			limit--
-			task, cancel := context.WithTimeout(ctx, 4*time.Hour)
-			sent, err := prepare(task, a, seq+1)
-			cancel()
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			if err != nil && err != badAudio {
-				return err
-			}
-			if !sent {
-				if err = finish(ctx, a, result{State: "noAudio"}, err, false, start); err != nil {
-					return err
-				}
-			} else {
-				seq++
-				pending[seq] = pendingJob{a, start}
-			}
-		}
-	}
-	for len(pending) > 0 {
-		if err := receive(); err != nil {
 			return err
 		}
 	}
-	return nil
+	return pump(ctx, nil, replies, pending, &seq, os.Stdout, saveResult)
 }
 
 func receiveWave(r io.Reader, path string, seq uint32) error {

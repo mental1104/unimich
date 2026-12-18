@@ -1,3 +1,8 @@
+2026-12-18 | NAS 全量语音提取减少原片读取并预取音轨
+- 基于 dev 1f1c05910，保留官方 v3.4.2 基线，本轮未同步上游。server/cmd/video-speech、docker/video-speech/bulk.sh、server/docs/fork-video-speech.md 保留 Fork 的 4 路 GPU 协议和版本去重，新增可选 SSD 音轨预取和独立回包处理。无模型、增量识别、API、数据库结构或客户端改动。
+- Mac 语音包 go test -race、go vet、Linux amd64 构建、NAS bash -n 和容器提取与回包测试通过。16 对 WAV 摘要相同，交替首读各 8 条的读取量从 274.35 降至 114.56 MiB，耗时从 11.159 到 11.784 秒，素材不同，未证实吞吐提升。详见语音文档。
+- 已核验 NAS 可执行文件 SHA-256 并恢复 Windows 4 路任务，首批 12 条入库无失败。未验证全库、长期吞吐和客户端。若发生读取回归，停批并取消 SPEECH_AUDIO_CACHE 后续跑。若回包异常，停批恢复备份的 speech 和 bulk.sh 并重启语音容器，已入库结果保留。
+
 2026-12-18 | Windows 选片器复用已登录的 NAS 映射
 - 基于 dev e6f6a72ac，沿用官方 v3.4.2，本轮未同步上游。editor-bridge/selection 和 windows/README.md 保留 Fork 的只读 UUID 引用，Windows 按当前会话映射、配置 IPv4 与目录可访问性选择 home 共享，向编辑器交付 UNC，未匹配时保留 IP 路径。不修改凭据、API、数据库结构或其他平台行为。
 - Mac go test ./...、Windows amd64 交叉构建和 go vet 通过。Windows 10 映射测试、check.cmd 和 WinForms 测试通过。已更新 Windows 用户目录的 editor-bridge.exe 并核对 SHA-256，安装包归档至 20261218-win-resolve，清理约 35 MiB 临时校验产物。
