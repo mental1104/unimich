@@ -40,3 +40,11 @@ Mac 上的 API、worker 镜像入口自动持有共享锁。其他镜像构建�
 用 `python3 docker/mac-development/install-image-reclaimer.py` 更新当前用户的登录任务。每 10 分钟和登录时自动核验。手动运行 `python3 docker/mac-development/reclaim-images.py` 可预览，添加 `--apply` 执行。仍按 NAS 同标签配置摘要和本地引用检查回收镜像。即使没有新镜像，也会重查上轮遗留的内部导出文件。
 
 Apple Container 的虚拟机可能持续打开已删除的 `out.tar`。有残留且构建空闲时，脚本独占构建锁，原位停止并启动已有的 `buildkit` 容器。查看 `~/Library/Logs/xyz.unimich.reclaim-images.log`，确认 `remaining 0` 以及 `free_delta_bytes`。后者是同期全盘净变化，可能受其他任务影响。出现 `deferred` 时等待下轮，持续失败时核查构建进程、临时目录、根盘身份和 `container builder status`。禁止删除构建器或用 `container builder start` 代替原位启动。
+
+## 低空间时提前检查
+
+先安装上面的镜像回收服务，再运行 `sh docker/mac-development/install-disk-pressure.sh`。当前用户的 launchd 任务 `xyz.unimich.disk-pressure` 监听构建信号文件，以及安装时已有的 Codex Hindsight 事件目录。后者在 Stop、SessionEnd、Interrupt 和 PreCompact 时可能变化。只观察目录变化，不读取事件内容，不改 Codex 配置。如果之后才启用事件目录，重新运行安装命令即可。
+
+会话没有新增同步命令。Mac 的 build-env.sh 只在信号文件存在时用 shell 内建命令写一个字节，不等待后台任务。launchd 对检查设置 30 秒节流。检查读取 Developer 所在盘的可用字节，80 GB 以上不触发额外回收。首次低于 80 GB、进入更低水位（40 或 20 GB）或较上次请求又减少至少 2 GB 时，尝试唤醒原回收服务。额外请求至少相隔 120 秒，不中断正在运行的回收。事件可能合并或错过，登录和每 10 分钟的原有检查独立运行。各档位使用同一安全清理规则。低于 20 GB 时日志级别为 3，不发送弹窗。
+
+用 `sh docker/mac-development/disk-pressure-tests.sh` 测试触发策略。请求日志在 `~/Library/Logs/xyz.unimich.disk-pressure.log`，实际回收结果在原服务日志。停用额外检查时执行 `launchctl bootout "gui/$(id -u)/xyz.unimich.disk-pressure"`，移除对应的 LaunchAgents plist 和 `~/.local/lib/unimich/` 中的 build.request、disk-pressure.sh、disk-pressure.state 即可。

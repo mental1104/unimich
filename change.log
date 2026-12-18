@@ -1,3 +1,7 @@
+2026-12-18 | Mac 会话及构建事件触发轻量磁盘检查
+- 来源 dev c0da9d8b7，沿用官方 v3.4.2，未同步上游。docker/mac-development 新增 disk-pressure.sh、安装脚本和策略测试，build-env.sh 用内建命令写本地信号。README 和 AGENTS.md 记录后台检查及停用方法。保留现有每十分钟回收、镜像校验、会话锁及清理边界，不改 Codex Hook、产品 API、数据库和客户端。
+- Mac 当前用户已安装 LaunchAgent，监控构建信号及已有事件目录，30 秒节流，低空间按水位及 2 GB 降幅判断，额外请求间隔至少 120 秒。shell 语法、策略测试和 plist 校验通过。连续四次构建入口均透传测试退出码 23，后台回收服务运行次数由 54 到 55，退出码 0。目录时间变化可触发调度。未验证重启登录及真实会话退出后的完整事件链路。无产品构建或镜像。回退可卸载新增 LaunchAgent 和信号文件并还原入口，原定时任务不受影响。
+
 2026-12-18 | Unimich MCP 多维聚合、真实元数据枚举与摄影详情
 - 来源 dev 13739aa01，合入基线 62a81badf，沿用官方 v3.4.2，未同步上游。隔离构建复现线上 speech-db 二进制并保留已上线的字幕搜索。server/internal 的 domain、ports、application、postgres、httpapi 新增 POST /api/fork/search/aggregate，同时要求 asset.read 和 asset.statistics，复用本人及时间线伙伴权限。无迁移，未改官方 API、SDK 或客户端。
 - server/mcp 新增 aggregate_assets、list_metadata_values，get_asset_metadata 增加文件名、大小、时长和筛选后的 EXIF。分组按显式时区、时间左闭右开，支持分桶、存储、收藏与拍摄估算。默认排除归档，只允许显式包含本人归档。截图、连拍、RAW/JPEG 为规则估算。精确 GPS、路径、人物仍不返回。短时突发等待配额最多两秒。

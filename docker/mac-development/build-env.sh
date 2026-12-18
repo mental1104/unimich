@@ -19,4 +19,7 @@ export SWIFTPM_MODULECACHE_OVERRIDE="$unimich_repo/.cache/ios/shared/SwiftPMModu
 export PATH="$HOME/.local/bin:$PNPM_HOME:/usr/local/bin:/opt/homebrew/bin:$PATH"
 mkdir -p "$XDG_CACHE_HOME" "$TMPDIR"
 [ "$#" -gt 0 ] || { echo 'Usage: build-env.sh command [arguments...]' >&2; exit 2; }
+# 仅发送本地信号，构建不等回收完成。后台服务未安装或磁盘已满时仍执行原命令。
+request="$HOME/.local/lib/unimich/build.request"
+if [ -f "$request" ] && [ ! -L "$request" ]; then printf "1" 2>/dev/null >"$request" || :; fi
 exec "$@"
