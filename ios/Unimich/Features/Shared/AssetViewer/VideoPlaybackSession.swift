@@ -181,6 +181,7 @@ final class VideoPlaybackSession {
     private var forkPlayback: ForkHLSPlayback?
     private var playbackOpenID = UUID()
     private var hlsStartupCapReleased = false
+    private var upgradeWarmup: Task<Void, Never>?
     private var adaptiveHLS: MobileHLSBufferPolicy?
     private var longEdge = 0
     private var handoffTask: Task<Void, Never>?
@@ -1138,14 +1139,40 @@ final class VideoPlaybackSession {
         let measuredVideoThroughput = event?.observedBitrate ?? 0
         if var policy = adaptiveHLS, intendedPlayback, !phase.isSeeking, playerItem.duration.seconds - position > 3 {
             let size = playerItem.presentationSize
+            let previous = policy.tier
+            let ahead = Self.bufferedSecondsAhead(timeRanges: playerItem.loadedTimeRanges, currentSeconds: position)
             policy.update(
                 position: position,
-                ahead: Self.bufferedSecondsAhead(timeRanges: playerItem.loadedTimeRanges, currentSeconds: position),
+                ahead: ahead,
                 height: Double(min(size.width, size.height)), throughput: measuredVideoThroughput,
                 bytes: event?.numberOfBytesTransferred ?? -1, active: event?.transferDuration ?? -1
             )
+            if let playback = forkPlayback,
+               policy.shouldWarmSecondBatch(position: position, height: Double(min(size.width, size.height)),
+                                            duration: playerItem.duration.seconds) {
+                upgradeWarmup?.cancel()
+                upgradeWarmup = Task { await playback.warmAdaptive(tier: .fallback, segment: 8) }
+            }
             adaptiveHLS = policy
-            if playerItem.preferredPeakBitRate != policy.tier.peak { playerItem.preferredPeakBitRate = policy.tier.peak }
+            if previous != policy.tier {
+                upgradeWarmup?.cancel()
+                upgradeWarmup = nil
+                if let playback = forkPlayback,
+                   let segment = policy.warmSegment(from: previous, position: position, ahead: ahead,
+                                                    duration: playerItem.duration.seconds, height: Double(min(size.width, size.height))) {
+                    let tier = policy.tier
+                    let high = policy.warmHigh(height: Double(min(size.width, size.height)))
+                    upgradeWarmup = Task { [weak self, weak playerItem] in
+                        await playback.warmAdaptive(tier: high ? .unrestricted : .standard, segment: segment)
+                        guard !Task.isCancelled, let self, let playerItem, self.player.currentItem === playerItem,
+                              self.adaptiveHLS?.tier == tier else { return }
+                        playerItem.preferredPeakBitRate = tier.peak
+                        self.upgradeWarmup = nil
+                    }
+                } else {
+                    playerItem.preferredPeakBitRate = policy.tier.peak
+                }
+            }
             if playerItem.preferredForwardBufferDuration != policy.target { playerItem.preferredForwardBufferDuration = policy.target }
         }
         if usingHighPlaylist, position >= 1, intendedPlayback, !phase.isSeeking,
@@ -1631,6 +1658,8 @@ final class VideoPlaybackSession {
             transportRecoveryTask = nil
         }
         selectedNativeHLS = false
+        upgradeWarmup?.cancel()
+        upgradeWarmup = nil
         adaptiveHLS = nil
         usingHighPlaylist = false
         usingOriginalTransport = false

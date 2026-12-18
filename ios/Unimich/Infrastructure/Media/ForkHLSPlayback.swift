@@ -48,9 +48,17 @@ nonisolated struct ForkHLSPlayback: Sendable {
         mobileHD ? stream.url.appending(queryItems: [URLQueryItem(name: "profile", value: "mobile-hd")]) : stream.url
     }
 
-    /// 只接受当前资产两档移动 HEVC 的相对路径，服务端返回的文本不能决定请求主机。
+    /// 只接受当前资产移动 HEVC 的相对路径，服务端返回的文本不能决定请求主机。
     func mobilePlaylist(_ body: String, master: URL, high: Bool) -> URL? {
-        let (width, bandwidth, index) = high ? (1080, 3_780_000, 19) : (720, 2_227_500, 18)
+        mobilePlaylist(body, master: master, tier: high ? .unrestricted : .standard)
+    }
+
+    func mobilePlaylist(_ body: String, master: URL, tier: MobileHLSBufferPolicy.Tier) -> URL? {
+        let (width, bandwidth, index) = switch tier {
+        case .fallback: (480, 1_053_000, 21)
+        case .standard: (720, 2_227_500, 18)
+        case .unrestricted: (1080, 3_780_000, 19)
+        }
         let lines = body.split(whereSeparator: \.isNewline)
         guard lines.first == "#EXTM3U", lines.count < 24 else { return nil }
         for (header, path) in zip(lines, lines.dropFirst()) {
@@ -83,7 +91,7 @@ nonisolated struct ForkHLSPlayback: Sendable {
     }
 
     /// 仅测实际首片前 128 KiB 的响应体，不把服务器等待首字节的耗时算进下载速度。
-    @concurrent func selectHD(recentFast: Bool?, currentHD: Bool? = nil, original: Bool = false) async -> Selection {
+    @concurrent func selectHD(recentFast: Bool?, currentHD: Bool? = nil, original: Bool = false, warmTier: MobileHLSBufferPolicy.Tier? = nil) async -> Selection {
         if recentFast == false {
             return .automatic
         }
@@ -109,6 +117,9 @@ nonisolated struct ForkHLSPlayback: Sendable {
                 data.append(byte)
             }
             let body = String(decoding: data, as: UTF8.self)
+            if let warmTier {
+                return Selection(playlist: mobilePlaylist(body, master: master, tier: warmTier), measuredFast: nil)
+            }
             guard let high = mobilePlaylist(body, master: master, high: true),
                   let low = mobilePlaylist(body, master: master, high: false),
                   high.deletingLastPathComponent().deletingLastPathComponent() == low.deletingLastPathComponent().deletingLastPathComponent() else { return .automatic }
@@ -137,19 +148,30 @@ nonisolated struct ForkHLSPlayback: Sendable {
     @concurrent func warmSecondBatch(high: Bool) async {
         guard let playlist = await selectHD(recentFast: nil, currentHD: high).playlist,
               !Task.isCancelled else { return }
+        await warm(playlist: playlist, segment: 8, cellular: false)
+    }
+
+    // 只触发服务器准备下一档，不下载视频正文，也不另开播放器。
+    @concurrent func warmAdaptive(tier: MobileHLSBufferPolicy.Tier, segment: Int) async {
+        guard let playlist = await selectHD(recentFast: nil, warmTier: tier).playlist,
+              !Task.isCancelled else { return }
+        await warm(playlist: playlist, segment: segment, cellular: true)
+    }
+
+    @concurrent private func warm(playlist: URL, segment: Int, cellular: Bool) async {
         let settings = URLSessionConfiguration.ephemeral
         settings.httpCookieStorage = nil
         settings.urlCache = nil
-        settings.allowsCellularAccess = false
-        settings.timeoutIntervalForResource = 8
+        settings.allowsCellularAccess = cellular
+        settings.timeoutIntervalForResource = cellular ? 3 : 8
         let client = URLSession(configuration: settings, delegate: MediaRedirectAuthorizationDelegate(), delegateQueue: nil)
         defer { client.invalidateAndCancel() }
-        let request = secondBatchRequest(playlist: playlist)
+        let request = warmRequest(playlist: playlist, segment: segment)
         _ = try? await client.data(for: request)
     }
 
-    func secondBatchRequest(playlist: URL) -> URLRequest {
-        var request = URLRequest(url: playlist.deletingLastPathComponent().appending(path: "seg_8.m4s"))
+    func warmRequest(playlist: URL, segment: Int) -> URLRequest {
+        var request = URLRequest(url: playlist.deletingLastPathComponent().appending(path: "seg_\(segment).m4s"))
         request.httpMethod = "HEAD"
         request.setValue(stream.authorization, forHTTPHeaderField: "Authorization")
         return request

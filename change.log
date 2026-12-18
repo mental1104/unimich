@@ -1,3 +1,11 @@
+2026-12-18 | iOS 蜂窝与 VPN 视频按缓冲位置预热相邻画质
+- 来源 dev de8632e2f，沿用 Immich v3.4.2、Remmich 86410ce84，未同步上游。沿用现有 Fork 移动 HEVC 清单、鉴权、同一会话和 HEAD 分片接口，服务端、API、SDK 与数据库不变。保持本地媒体路径和直连 Wi-Fi 原画接力策略。
+- OriginalVideoNetworkPolicy、VideoPlaybackSession、ForkHLSPlayback 和对应测试。稳定 5 秒达到 2.2 Mbps 且已有 12 秒缓冲时允许尝试 720p。按初始分辨率与缓冲尾部为升档请求相邻档预热，降档或销毁时取消。480p 起播后提前请求第 8 号分片。边界和回退见 server/docs/fork-hls-mobile.md。
+- Mac mini 内置 SSD 增量构建。iOS 27.2 iPhone 17e 模拟器 7 组 101 项测试通过。iPhone 17e 与 iPad Pro 13 M5 模拟器用合成片验证播放器 UI。iPhone 18 Pro 模拟器 Unimich 0.7.1 诊断版访问三条 NAS 仅云端 4K 源视频，媒体请求共享限速，增加 120 ms 延迟，恢复时移除额外延迟。单播放器、未清缓存，每组 65 秒。未验证真实 5G、DERP、漫游、真机音画同步、持续长片、CPU、RSS、磁盘吞吐及官方客户端。
+- 中间版本出现第 8 秒分片超时后停约 20 秒，提前准备第二批后，最终两次恢复测试重点核对该位置。实测快速恢复时 AVPlayer 可能在缓冲尾部为第 58 片时从第 44 片重取，故保底档直接解除上限时预热当前播放点。新画面若暂报短缓冲，仅跳过一次非紧急突变。常规升档仍预热缓冲尾部。
+- 最终 500 KB/s 首帧 1.43 秒，约 27 秒升至 720p，上一版全程 480p。300 KB/s 维持 480p。1 MB/s 在 3 秒和 5 秒断流下升至 1080p，最低缓冲约 2 秒。波动组约 27 秒升至 720p。请求中断不等于播放停顿，按媒体时间轴和 AVPlayer 分别验收。
+- 300 KB/s 在第 30 秒提至 20 MB/s，两次分别在播放第 53 和 45 秒从 480p 升至 720p 并保持至结束，未升至 1080p。500 KB/s 降到 155 KB/s 保持 480p。六组加一次复测共约 455 秒，未见超过 0.5 秒的进度停顿，AVPlayer 零卡顿。画质提升增加流量，500 KB/s 组 65 秒含预取由 9.02 增至 14.81 MB。单次模拟不能推断其他片源、并发和真实链路。若升档引入停顿、流量或转码负担异常，回退本次 iOS 提交即可，无需更改 NAS。
+
 2026-12-18 | 云端视频弱网快速起播、动态缓冲和自适应选档
 - 来源 dev c7501e0f7，沿用 Immich v3.4.2、Remmich 86410ce84，未同步上游。保留 Fork Go HLS、QSV、SSD 缓存清理、原画鉴权与局域网原画策略。server/internal/application 的 hls、hls_mobile、hls_original、worker_hls、worker_hls_encode 及测试为移动 HEVC 增加 480p 档 21，固定原画索引 20。合并排队心跳，主清单刷新保留移动会话的分片等待。路径、鉴权、SDK、数据库均未改变。
 - iOS OriginalVideoNetworkPolicy、VideoPlaybackSession 及测试在非直连普通云端 HLS 跳过起播测速，按缓冲消耗、持续吞吐和冷却时间调节上限及 15 至 20 秒缓冲。带宽恢复后由单个播放器在同一清单中选档。本地媒体不参与。策略与回退见 server/docs/fork-hls-mobile.md。

@@ -20,6 +20,10 @@ struct VideoPlaybackSessionTests {
         }
         policy.update(position: 18, ahead: 13, height: 720, throughput: 6_000_000)
         #expect(policy.tier.peak == 0 && policy.target == 15)
+        #expect(!policy.warmHigh(height: 480))
+        #expect(policy.warmHigh(height: 720))
+        #expect(policy.warmSegment(from: .fallback, position: 43.2, ahead: 15.8, duration: 100, height: 480) == 43)
+        #expect(policy.warmSegment(from: .standard, position: 43.2, ahead: 15.8, duration: 100, height: 720) == 58)
         policy.update(position: 19, ahead: 3, height: 1080, throughput: 10_000_000)
         #expect(policy.tier == .standard)
     }
@@ -31,6 +35,23 @@ struct VideoPlaybackSessionTests {
                           bytes: Int64(second * 400_000), active: Double(second) * 0.2)
             #expect(policy.tier == (second == 38 ? .unrestricted : .fallback))
         }
+    }
+
+    @Test func recoveryIgnoresOnlyTheFirstShortHDRange() {
+        var policy = MobileHLSBufferPolicy()
+        for t in 0 ... 19 {
+            policy.update(position: Double(t), ahead: 14, height: 480, throughput: 8_000_000)
+        }
+        var emergency = policy
+        emergency.update(position: 20, ahead: 1, height: 720, throughput: 8_000_000)
+        #expect(emergency.tier == .fallback)
+        policy.update(position: 20, ahead: 2.5, height: 720, throughput: 2_400_000)
+        #expect(policy.tier == .unrestricted)
+        var falling = policy
+        falling.update(position: 21, ahead: 1.8, height: 720, throughput: 1_000_000)
+        #expect(falling.tier == .fallback)
+        policy.update(position: 21, ahead: 16, height: 720, throughput: 3_000_000)
+        #expect(policy.tier == .unrestricted)
     }
 
     @Test func fullBufferAloneNeverPromotesWeakConnection() {
@@ -59,6 +80,32 @@ struct VideoPlaybackSessionTests {
                           bytes: Int64(t * 210_000), active: Double(t) * 0.7)
         }
         #expect(policy.tier == .standard)
+    }
+
+    @Test func stableModerateLinkWarmsOnlyAnUpgradeWithinTheMovie() {
+        var policy = MobileHLSBufferPolicy()
+        for second in 0 ... 14 {
+            policy.update(position: Double(second), ahead: 14.5, height: 480, throughput: 2_270_000)
+        }
+        #expect(policy.tier == .standard)
+        #expect(policy.warmSegment(from: .fallback, position: 14, ahead: 14.5, duration: 90, height: 480) == 27)
+        #expect(policy.warmSegment(from: .standard, position: 14, ahead: 14.5, duration: 90, height: 480) == nil)
+        #expect(policy.warmSegment(from: .unrestricted, position: 14, ahead: 14.5, duration: 90, height: 480) == nil)
+        #expect(policy.warmSegment(from: .fallback, position: 14, ahead: 14.5, duration: 30, height: 480) == nil)
+        #expect(policy.warmSegment(from: .fallback, position: 14, ahead: 14.5, duration: 90, height: 720) == nil)
+    }
+
+    @Test func secondBatchWarmsOnceAfterFallbackStarts() {
+        var policy = MobileHLSBufferPolicy()
+        func warm(position: Double, height: Double, duration: Double) -> Bool {
+            policy.shouldWarmSecondBatch(position: position, height: height, duration: duration)
+        }
+        #expect(!warm(position: 0, height: 480, duration: 90))
+        #expect(!warm(position: 1, height: 720, duration: 90))
+        #expect(!warm(position: 1, height: 480, duration: 8))
+        #expect(!warm(position: 5, height: 480, duration: 90))
+        #expect(warm(position: 1, height: 480, duration: 90))
+        #expect(!warm(position: 2, height: 480, duration: 90))
     }
 
     @Test func onlyDirectWiFiPrefersOriginal() {

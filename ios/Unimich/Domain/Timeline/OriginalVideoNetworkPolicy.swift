@@ -54,9 +54,34 @@ nonisolated struct MobileHLSBufferPolicy {
         }
     }
 
+    // 从 480p 恢复时系统通常先试 720p，即使此时已解除上限。
+    func warmHigh(height: Double) -> Bool {
+        tier == .unrestricted && height >= 720
+    }
+
+    // HLS 每片约一秒。为切档时相邻的独立帧提前准备一个批次，避免请求越过片尾。
+    func warmSegment(from previous: Tier, position: Double, ahead: Double, duration: Double, height: Double) -> Int? {
+        guard previous != tier, tier != .fallback, previous != .unrestricted,
+              height > 0, height < (tier == .standard ? 720 : 1080),
+              position >= 0, ahead >= 10, duration.isFinite, position + ahead + 3 < duration,
+              position + ahead < Double(Int32.max) else { return nil }
+        // 弱网直接解除上限时，AVPlayer 可能从当前帧重取高清片，而非接在旧缓冲后。
+        if previous == .fallback, tier == .unrestricted, height < 720 { return Int(position) }
+        return max(0, Int(position + ahead) - 1)
+    }
+
+    private var startedSecondBatch = false
+
+    mutating func shouldWarmSecondBatch(position: Double, height: Double, duration: Double) -> Bool {
+        guard !startedSecondBatch, tier == .fallback, position > 0, position < 3,
+              height > 0, height <= 480, duration > 9 else { return false }
+        startedSecondBatch = true
+        return true
+    }
+
     private(set) var tier: Tier = .fallback
     private(set) var target = 15.0
-    private var previous: (position: Double, ahead: Double)?
+    private var previous: (position: Double, ahead: Double, height: Double)?
     private var lastDrop = -30.0
     private var transfer: (bytes: Int64, active: Double, position: Double)?
     private var standardSince: Double?
@@ -83,7 +108,7 @@ nonisolated struct MobileHLSBufferPolicy {
         guard position.isFinite, ahead.isFinite, ahead >= 0 else { return }
         let elapsed = position - (previous?.position ?? position)
         guard previous == nil || elapsed < 0 || elapsed >= 0.5 else { return }
-        defer { previous = (position, ahead) }
+        defer { previous = (position, ahead, height) }
         guard let previous, elapsed > 0, elapsed < 2 else {
             transfer = nil
             fastUntil = -1
@@ -95,9 +120,13 @@ nonisolated struct MobileHLSBufferPolicy {
         let change = ahead - previous.ahead
         sample(bytes: bytes, active: active, position: position)
         let fast = position <= fastUntil || (throughput.isFinite && throughput >= 5_200_000)
-        let sustainable = fast || (throughput.isFinite && throughput >= 2_400_000)
+        let sustainable = fast || (throughput.isFinite && throughput >= 2_200_000)
         standardSince = sustainable ? (standardSince ?? position) : nil
         fastSince = fast ? (fastSince ?? position) : nil
+        // 从保底档重取高清时，首个新画面可能仅上报新档的短缓冲。
+        // 只忽略这一次跨档突变，下一次采样仍正常降档，紧急水位始终生效。
+        if tier == .unrestricted, previous.height > 0, previous.height < 720, height >= 720,
+           previous.ahead >= 10, ahead >= 1.5, ahead < 8 { return }
         if position >= 3, ahead < 1.5 || (ahead < 8 && change < -0.3 && tier != .fallback) {
             tier = ahead < 1.5 || height < 1000 ? .fallback : .standard
             target = 20
