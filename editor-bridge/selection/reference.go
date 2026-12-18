@@ -49,7 +49,7 @@ func (s Client) ResolveRoot() (string, error) {
 		}
 	}
 	if runtime.GOOS == "windows" {
-		return filepath.FromSlash("//" + cfg.Host + "/home/UnimichMedia/Originals"), nil
+		return networkRoot(ip), nil
 	}
 	mount := filepath.Join(home, "NAS", "UnimichUUID")
 	if err := os.MkdirAll(mount, 0700); err != nil {

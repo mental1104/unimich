@@ -1,3 +1,8 @@
+2026-12-18 | Windows 选片器复用已登录的 NAS 映射
+- 基于 dev e6f6a72ac，沿用官方 v3.4.2，本轮未同步上游。editor-bridge/selection 和 windows/README.md 保留 Fork 的只读 UUID 引用，Windows 按当前会话映射、配置 IPv4 与目录可访问性选择 home 共享，向编辑器交付 UNC，未匹配时保留 IP 路径。不修改凭据、API、数据库结构或其他平台行为。
+- Mac go test ./...、Windows amd64 交叉构建和 go vet 通过。Windows 10 映射测试、check.cmd 和 WinForms 测试通过。已更新 Windows 用户目录的 editor-bridge.exe 并核对 SHA-256，安装包归档至 20261218-win-resolve，清理约 35 MiB 临时校验产物。
+- Resolve 21.2.1.7 在独立测试工程实际导入一条 NAS MP4，回读路径一致。506 帧时间线从 01:00:00:00 播到 01:00:21:02，约每秒采样检视器，播放期间 20 次采样均有变化。通过本地元数据响应驱动 ResolveRoot 与 NetworkFiles，再由 Resolve 脚本导入。未验证生产 API Key 登录、手动拖放、逐帧流畅性、音频、Lightroom 或跨机重连。路径异常时恢复同目录 editor-bridge.289C5.bak 为 editor-bridge.exe，已保存工程保留原引用。
+
 2026-12-18 | Windows 全量视频转写并发与连接复用
 - 来源 dev d0aa77901，合入基线 86f76288e，沿用官方 v3.4.2，未同步上游。server/cmd/video-speech 增加带序号的双向音频流、最多六条在途、乱序核对及跨页去重，docker/video-speech/bulk.sh 复用 SSH、保留互斥与旧串行入口。沿用 NAS 增量、固定分界、模型、阈值、事务和失败重试，无 API、表结构、Web 或原生客户端变化。
 - Go test、race、vet、Mac 交叉构建和 NAS Bash 4.4 语法检查通过。Mac 自带 Bash 不支持原有 coproc。两组 36 条只读对照结果哈希一致，长片热读串行 13.383 秒、4 路 4.211 秒、6 路 4.410 秒。耗时分布、资源、缓存和样本限制见 server/docs/fork-video-speech.md。未验证完整图库、长时间运行及 Windows 断电恢复。

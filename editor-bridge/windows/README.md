@@ -2,7 +2,7 @@
 
 使用现有 Go 选片服务和 Windows .NET Framework WinForms。只在当前用户注册协议。会话地址和只读 Key 均通过匿名管道交接，退出后重新输入。请先确认登录框中显示的是本人信任的站点。
 
-1. 将以下配置保存为用户目录下的 `.config\unimich\resolve.json`（UTF-8 无 BOM），换成本人的 HTTPS 站点和 NAS 局域网 IPv4。先在资源管理器登录该 NAS 的 home 共享，NAS 端需要已启用 UnimichMedia UUID 服务。
+1. 将以下配置保存为用户目录下的 `.config\unimich\resolve.json`（UTF-8 无 BOM），换成本人的 HTTPS 站点和 NAS 局域网 IPv4。先在资源管理器登录该 NAS 的 home 共享。已有映射盘时优先复用共享根目录（如 `\\nas\home`），仅接受唯一解析到配置 IPv4 且可访问 Originals 的映射。交付 UNC 路径，不依赖盘符。没有匹配时沿用配置 IP，NAS 端需要已启用 UnimichMedia UUID 服务。
 
    ```json
    {"Origin":"https://photos.example.org","Host":"192.168.1.10","StartNAS":false}
