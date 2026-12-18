@@ -120,6 +120,8 @@ struct Filter: Encodable {
       guard ["resolve", "affinity"].contains(value) else { throw URLError(.badServerResponse) }
       files = []
       target = value
+      DistributedNotificationCenter.default().postNotificationName(
+        Notification.Name("local.unimich.ready"), object: nil, userInfo: nil, deliverImmediately: true)
       startReturns()
       search()
       Task { await checkConnection() }

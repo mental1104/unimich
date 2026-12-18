@@ -1,6 +1,6 @@
-# Unimich 桌面选片工具（macOS）
+# Unimich 桌面选片工具（macOS 和 Windows）
 
-本目录使用独立 Go 模块和 macOS 原生 SwiftUI 窗口。桌面 Go 模块仅依赖标准库，使用现有 HTTP API。修改桌面工具时可以单独构建和测试，无需重建 NAS 服务。
+本目录使用独立 Go 模块、macOS SwiftUI 和 Windows WinForms 窗口。桌面 Go 模块仅依赖标准库，使用现有 HTTP API。修改桌面工具时可以单独构建和测试，无需重建 NAS 服务。
 
 | 位置 | 维护范围 |
 | --- | --- |
@@ -91,7 +91,7 @@ Mac 与 Windows 都使用用户主目录下的 `.config/unimich/resolve.json`。
 
 只有已经配置免交互 SSH 且核实主机密钥的受信任客户端可开启 StartNAS。开启后，通过 SSH 标准输入传递图库来源和只读 API Key，NAS 挂载进程在内存中持有凭据直至退出。已有挂载沿用启动它的凭据。NAS 重启后先打开启用 StartNAS 的素材中心再开工程。停用时先退出剪辑程序，在 NAS 以挂载用户执行 `fusermount -u "$(realpath ~/UnimichMedia/Originals)"`，再按需更换密钥或程序。
 
-Windows x64 试验版与 Picker.ps1 放在同一目录，在允许本地脚本的 Windows PowerShell 运行 `powershell.exe -NoProfile -STA -File .\Picker.ps1`。输入匹配的图库来源及只读 Key。搜索后按 Ctrl 多选，点击 Prepare files，再从 Drag files 拖到媒体池。路径为 `\\NAS\home\UnimichMedia\Originals\<UUID>.<扩展名>`。无需本地符号链接。Windows 只提供拖放，没有自动转换旧 Mac 工程的本地批次路径。
+Windows x64 安装、跨平台 unimich 链接和拖放说明见 [Windows 素材中心](windows/README.md)。
 
 ## 按素材 ID 交接或重开
 

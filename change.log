@@ -1,3 +1,8 @@
+2026-12-18 | Windows 原生选片器与 Mac、Windows 私有链接
+- 来源 dev 2532102d4，沿用 Immich v3.4.2，未同步上游。editor-bridge/windows 用 .NET Framework WinForms 替代 PowerShell 原型，复用独立 Go 本机会话。相簿、搜索、跨页勾选、Lightroom 优先 RAW、Windows FileDrop。Resolve 和 Lightroom 走只读 UUID 路径，Affinity 生成校验后的工作副本。macos/Protocol.swift 和 Windows 安装器注册 unimich://picker/ 下三个固定目标，仅打开选片器。保留 Mac 原菜单、插件和钥匙串。未改 API、数据库、Web 或移动端。
+- Mac 27.2.1 执行 editor-bridge check、install、go vet/test，已有钥匙串弃用警告。实测链接打开素材中心并选中 Lightroom Classic，NAS 已连接。Lightroom Lua 与 Affinity JS 模拟测试通过。Windows 10 19045 x64 安装与自检通过，协议额外参数被拒绝。Windows Go 测试 4 项通过，跳过 Mac 整簿测试，含真实 WinForms + 回环夹具分页、选择和拖放，以及临时文件引用和编辑副本检查。清理 Windows 临时测试目录与 Mac 重复测试产物，保留约 11 MiB Bridge 和单份交付压缩包。
+- Windows 桌面未登录，SSH 会话不能读取 SMB，未验证真实图库拖放、Resolve 21.2.1 工程跨机重连、Lightroom Classic 和 Affinity 实际导入。Windows 无 Mac 自动回传。若协议冲突或导入异常，按 windows/README.md 移除本用户入口、恢复旧版程序与 Mac 启动器，保留用户配置、工程和编辑副本。
+
 2026-12-17 | iOS 高码率云端 4K 原片缓冲与回读
 - 来源 dev dd5ab657f 加本轮 Swift 补丁，沿用 Immich v3.4.2、Remmich 86410ce84，未同步上游。仅修改个人客户端。保留本机优先、Wi-Fi 云端接力、鉴权、分片预热和回退机制。Go、Web、SDK、官方客户端、API、数据库和迁移不变。
 - AuthenticatedVideoStreamSource 将预取窗口按平均码率和 25% 余量调整为 24 至 80 个 2 MiB 块，用剩余空间保留回读数据，总量上限从约 132 增至 164 MiB，另有解码及系统开销。VideoPlaybackSession 将原片播放器的偏好缓冲时长设为 2 秒，静音预播期间按 HLS 位置限制长请求的后续交付，放行窗口外起始的跳读、尾部索引和并行下载，按需淘汰回读块，交接前解除限制。预播稳定且余量达到 3 秒可提前校准，最多两次，开始校准后等待上限从 12 秒延至 16 秒，要求 AVPlayer 确认至少 6 秒连续可播，保留 8 秒余量、1.5 倍速度与 60 毫秒对时门槛。接管后每 250 ms 采样一次，连续 3 次低缓冲且系统判断难以继续或连续 4 次无进度时回退。可播余量包含按码率估算的连续内存数据，并非全部已解码。

@@ -31,3 +31,19 @@ for target in auto resolve affinity; do
   plutil -insert LSUIElement -bool true "$plist"
   codesign --force -s "${UNIMICH_BRIDGE_SIGN_IDENTITY:--}" "$app"
 done
+
+app="$HOME/Applications/Unimich Protocol.app"
+plist="$app/Contents/Info.plist"
+if [ -e "$app" ]; then
+  test "$(plutil -extract CFBundleIdentifier raw "$plist")" = local.unimich.protocol
+fi
+mkdir -p "$app/Contents/MacOS"
+xcrun swiftc Protocol.swift -o "$app/Contents/MacOS/Protocol"
+cp Info.plist "$plist"
+plutil -replace CFBundleExecutable -string Protocol "$plist"
+plutil -replace CFBundleIdentifier -string local.unimich.protocol "$plist"
+plutil -replace CFBundleName -string "Unimich Protocol" "$plist"
+plutil -insert LSUIElement -bool true "$plist"
+plutil -insert CFBundleURLTypes -json '[{"CFBundleURLName":"local.unimich.picker","CFBundleURLSchemes":["unimich"]}]' "$plist"
+codesign --force -s "${UNIMICH_BRIDGE_SIGN_IDENTITY:--}" "$app"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"

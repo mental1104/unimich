@@ -1,4 +1,4 @@
-// Command editor-bridge stages an explicit Unimich selection for macOS editors.
+// Command editor-bridge stages an explicit Unimich selection for desktop editors.
 package main
 
 import (
@@ -20,13 +20,13 @@ func run() error {
 	browser := flag.Bool("browser", false, "use legacy browser UI with -browse")
 	base := flag.String("server", "", "HTTPS server origin, reads API key from stdin")
 	dir := flag.String("dir", "", "new selection directory or existing selection to reopen")
-	app := flag.String("app", "", "resolve or affinity")
+	app := flag.String("app", "", "resolve, affinity or Windows lightroom")
 	flag.Parse()
-	if runtime.GOOS == "windows" && (!*browse || *browser || *app != "resolve") {
-		return errors.New("use Windows Resolve drag and drop")
+	if runtime.GOOS == "windows" && (!*browse || *browser) {
+		return errors.New("use Windows picker")
 	}
-	if *dir == "" || (*app != "resolve" && *app != "affinity") {
-		return errors.New("specify -dir and -app resolve|affinity")
+	if *dir == "" || (*app != "resolve" && *app != "affinity" && !(runtime.GOOS == "windows" && *app == "lightroom")) {
+		return errors.New("specify -dir and a supported -app")
 	}
 	root, err := filepath.Abs(*dir)
 	if err != nil {

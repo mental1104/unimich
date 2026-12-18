@@ -147,7 +147,7 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 	stage := func(w http.ResponseWriter, r *http.Request) {
 		target := app
 		if value := r.Header.Get("X-Unimich-Target"); value != "" {
-			if value != "affinity" && value != "resolve" && !(value == "lightroom" && runtime.GOOS == "darwin") {
+			if value != "affinity" && value != "resolve" && !(value == "lightroom" && (runtime.GOOS == "darwin" || runtime.GOOS == "windows")) {
 				http.Error(w, "invalid target", 400)
 				return
 			}
@@ -218,11 +218,11 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 				}
 			}
 		}
-		if runtime.GOOS == "windows" || target == "lightroom" {
-			if runtime.GOOS == "windows" && (target != "resolve" || r.URL.Path != "/prepare") {
-				http.Error(w, "Use Windows drag and drop", 400)
-				return
-			}
+		if runtime.GOOS == "windows" && r.URL.Path != "/prepare" {
+			http.Error(w, "Use Windows drag and drop", 400)
+			return
+		}
+		if target == "lightroom" || (runtime.GOOS == "windows" && target == "resolve") {
 			mount, err := resolveRoot()
 			if err != nil {
 				http.Error(w, err.Error(), 503)

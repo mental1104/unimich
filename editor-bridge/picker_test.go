@@ -133,7 +133,12 @@ func TestPicker(t *testing.T) {
 		t.Fatal("download before selection")
 	}
 
-	request("/secret/send", ids, origin, 502)
+	if runtime.GOOS == "windows" {
+		request("/secret/send", ids, origin, 400)
+		request("/secret/prepare", ids, origin, 502)
+	} else {
+		request("/secret/send", ids, origin, 502)
+	}
 	if downloads.Load() != 0 || sent != 0 {
 		t.Fatal("unexpected fallback")
 	}
@@ -145,6 +150,13 @@ func TestPicker(t *testing.T) {
 		t.Fatal(unc, err)
 	}
 	paths := request("/secret/prepare", ids, origin, 200)
+	if runtime.GOOS == "windows" {
+		want, _ := json.Marshal(unc)
+		if strings.TrimSpace(paths) != string(want) || downloads.Load() != 0 {
+			t.Fatal("invalid Resolve reference")
+		}
+		return
+	}
 	var files []string
 	if json.Unmarshal([]byte(paths), &files) != nil || len(files) != 1 || filepath.Base(files[0]) != "a.mov" || request("/secret/prepare", ids, origin, 200) != paths || sent != 0 {
 		t.Fatal("invalid drag selection")

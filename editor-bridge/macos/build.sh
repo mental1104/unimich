@@ -10,6 +10,7 @@ if [ "${2:-}" = check ]; then
   node --test affinity/script.test.cjs
   "$root/check-picker"
   xcrun swiftc -typecheck macos/Launcher.swift
+  xcrun swiftc -typecheck macos/Protocol.swift
   xcrun swiftc -typecheck macos/Helper.swift
   xcrun swiftc -typecheck macos/Stop.swift
   exit 0
