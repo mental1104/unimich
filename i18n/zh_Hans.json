@@ -1,4 +1,15 @@
 {
+  "videoSpeech": {
+    "node": "视频语音与字幕",
+    "hint": "检测首条音轨中的人声，按原片时间生成字幕。NAS 处理新增视频，Windows 处理历史视频。",
+    "coverage": "已评估视频",
+    "subtitles": "已生成字幕",
+    "noAudio": "无音轨",
+    "noSpeech": "未检测到语音",
+    "uncertain": "识别不确定",
+    "nas": "NAS 待处理",
+    "gpu": "RTX 4070 Ti 待处理"
+  },
   "offlineSemantic": {
     "node": "语义标签富化",
     "hint": "读取已有图片向量，按词表配方生成正式和候选标签。",

@@ -56,6 +56,21 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   let analyzed = 30;
   await page.route('**/api/admin/fork/*', (route) => {
     const name = route.request().url().split('/').at(-1);
+    if (name === 'video-speech')
+      return route.fulfill({
+        json: {
+          generatedAt: new Date().toISOString(),
+          total: 100,
+          subtitles: 11,
+          noAudio: 2,
+          noSpeech: 5,
+          uncertain: 1,
+          nas: 7,
+          gpu: 74,
+          failed: 0,
+          running: false,
+        },
+      });
     if (name === 'photography-progress')
       return route.fulfill({
         json: {
@@ -120,7 +135,15 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await expect(page).toHaveURL(Route.queues());
   await expect(shortcut).toHaveAttribute('aria-current', 'page');
   const canvas = page.getByRole('region', { name: 'pipeline.canvas' });
-  await expect(canvas.locator('button[aria-pressed]')).toHaveCount(17);
+  await expect(canvas.locator('button[aria-pressed]')).toHaveCount(19);
+  const speech = canvas.getByRole('button', { name: /videoSpeech.node/ });
+  await expect(speech).toContainText('19 / 100');
+  await speech.click();
+  const speechPanel = page.getByRole('complementary', { name: 'videoSpeech.node' });
+  await expect(speechPanel).toContainText('videoSpeech.gpu');
+  await expect(speechPanel).toContainText('74');
+  await expect(speechPanel).toContainText('11');
+  await speechPanel.getByRole('button', { name: 'close' }).click();
   const photo = canvas.getByRole('button', { name: /photography_ui.node/ });
   await expect(photo).toContainText('30 / 80');
   await photo.click();

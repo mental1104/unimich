@@ -250,3 +250,28 @@ func TestPhotographyProgressAuth(t *testing.T) {
 		}
 	}
 }
+
+func TestVideoSpeechAuth(t *testing.T) {
+	f := &framingFixture{permissions: []string{"queue.read"}}
+	s := Server{framing: application.NewFraming(f, f), identity: application.NewIdentity(f, nil, nil, nil)}
+	router := chi.NewRouter()
+	s.framingRoutes(router)
+	for _, tc := range []struct {
+		key  bool
+		code int
+	}{{false, 401}, {true, 403}, {true, 503}} {
+		req := httptest.NewRequest("GET", "/api/admin/fork/video-speech", nil)
+		f.admin = tc.code == 503
+		if tc.key {
+			req.Header.Set("x-api-key", "synthetic-test")
+		}
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if tc.code == 503 && (strings.Contains(w.Body.String(), "path") || !strings.Contains(w.Header().Get("Cache-Control"), "no-store")) {
+			t.Fatal("bad progress response")
+		}
+		if w.Code != tc.code {
+			t.Fatalf("expected %d got %d", tc.code, w.Code)
+		}
+	}
+}

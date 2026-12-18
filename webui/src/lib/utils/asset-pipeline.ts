@@ -17,13 +17,15 @@ export function isSource(id: NodeId): id is SourceId {
   return (sources as readonly NodeId[]).includes(id);
 }
 
-export type NodeId = SourceId | PipelineQueue | 'timeline' | 'fingerprints' | 'scenes' | 'photography' | 'semantic';
+export type NodeId =
+  SourceId | PipelineQueue | 'timeline' | 'fingerprints' | 'scenes' | 'photography' | 'speech' | 'semantic';
 export type PipelineNode = { queue: NodeId; taskName?: string };
 // XMP 是元数据提取的可选输入，队列命令仍按各自的真实名称发送。
 export function nodeQueues(id: NodeId): QueueName[] {
   if (
     isSource(id) ||
     id === 'timeline' ||
+    id === 'speech' ||
     id === 'semantic' ||
     id === 'photography' ||
     id === 'scenes' ||
@@ -47,6 +49,7 @@ export const pipelineNodes: PipelineNode[] = [
   { queue: 'timeline', taskName: 'timeline-date-freeze' },
   { queue: 'fingerprints' },
   { queue: QueueName.MetadataExtraction, taskName: 'metadata-extraction' },
+  { queue: 'speech' },
   { queue: QueueName.NikonPairing, taskName: 'raw-pairing' },
   { queue: QueueName.ThumbnailGeneration, taskName: 'thumbnail-generation' },
   { queue: QueueName.SmartSearch, taskName: 'smart-search' },
@@ -65,6 +68,7 @@ export const pipelineEdges: PipelineEdge[] = [
   { from: QueueName.Library, to: 'timeline', kind: 'main' },
   { from: 'timeline', to: QueueName.MetadataExtraction, kind: 'main' },
   { from: QueueName.MetadataExtraction, to: QueueName.ThumbnailGeneration, kind: 'main' },
+  { from: QueueName.MetadataExtraction, to: 'speech', kind: 'branch', conditional: true },
   { from: QueueName.MetadataExtraction, to: QueueName.NikonPairing, kind: 'branch', conditional: true },
   { from: 'timeline', to: 'fingerprints', kind: 'branch', conditional: true },
   { from: QueueName.ThumbnailGeneration, to: QueueName.SmartSearch, kind: 'parallel' },

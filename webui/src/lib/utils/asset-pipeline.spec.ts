@@ -63,6 +63,7 @@ describe('pipeline presentation', () => {
     const single = pipelineNodes.filter(
       ({ queue }) =>
         !isSource(queue) &&
+        queue !== 'speech' &&
         queue !== 'semantic' &&
         queue !== 'photography' &&
         queue !== 'scenes' &&
@@ -86,6 +87,7 @@ describe('pipeline presentation', () => {
     const single = pipelineNodes.filter(
       ({ queue }) =>
         !isSource(queue) &&
+        queue !== 'speech' &&
         queue !== 'semantic' &&
         queue !== 'photography' &&
         queue !== 'scenes' &&
@@ -488,4 +490,29 @@ it('tracks offline semantics as an independent consumer of image embeddings', ()
   expect(getPipelineAncestors(node.queue).has(QueueName.SmartSearch)).toBe(true);
   expect(pipelineRuntime(node, snapshot, false).waiting).toBe(2);
   expect(pipelineRuntime(node, { ...snapshot, semantic: { ...semantic, paused: true } }, false).state).toBe('paused');
+});
+
+it('separates assessment from subtitle count and ignores stale speech progress', () => {
+  const speech = {
+    total: 10,
+    subtitles: 2,
+    noAudio: 1,
+    noSpeech: 3,
+    uncertain: 1,
+    failed: 0,
+    nas: 1,
+    gpu: 2,
+    running: false,
+    generatedAt: new Date().toISOString(),
+  };
+  const snapshot = { queues: [], timelineStale: false, speech };
+  expect(nodeQueues('speech')).toEqual([]);
+  expect(getPipelineAncestors('speech').has(QueueName.MetadataExtraction)).toBe(true);
+  expect(pipelineRuntime({ queue: 'speech' }, snapshot, false)).toMatchObject({
+    state: 'incomplete',
+    waiting: 3,
+    coverage: { completed: 7, total: 10 },
+  });
+  speech.generatedAt = new Date(0).toISOString();
+  expect(pipelineRuntime({ queue: 'speech' }, snapshot, false).state).toBe('unavailable');
 });

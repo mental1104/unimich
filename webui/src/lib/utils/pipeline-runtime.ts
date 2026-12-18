@@ -1,6 +1,7 @@
 import type { ContentInventoryProgress } from '#lib/queries/content-inventory.query.ts';
 import type { PhotographyProgress } from '#lib/queries/photography-progress.query.ts';
 import type { SceneProgress } from '#lib/queries/scene-progress.query.ts';
+import type { SpeechStatus } from '#lib/queries/video-speech.query.ts';
 import type { TimelineDateProgress } from '#lib/services/timeline-date.service.ts';
 import { QueueName, type AssetResponseDto, type QueueResponseDto } from '@immich/sdk';
 import type { Translations } from 'svelte-i18n';
@@ -32,6 +33,8 @@ export type Runtime = {
 
 export type SemanticProgress = { paused: boolean; failures: number; retries: number; total: number; completed: number };
 type Snapshot = {
+  speech?: SpeechStatus;
+  speechError?: boolean;
   semantic?: SemanticProgress;
   semanticError?: boolean;
   photography?: PhotographyProgress;
@@ -108,6 +111,30 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
       failed,
       stale: timelineStale,
       coverage,
+    };
+  }
+  if (id === 'speech') {
+    const p = snapshot.speech;
+    if (!p || snapshot.speechError) return { state: snapshot.speechError ? 'unavailable' : 'loading' };
+    const completed = p.subtitles + p.noAudio + p.noSpeech + p.uncertain;
+    const waiting = p.nas + p.gpu;
+    const stale = !(Date.now() - Date.parse(p.generatedAt) < 300_000);
+    return {
+      state: stale
+        ? 'unavailable'
+        : p.running
+          ? 'running'
+          : p.failed
+            ? 'failed'
+            : waiting
+              ? 'incomplete'
+              : p.total
+                ? 'completed'
+                : 'idle',
+      coverage: { completed, total: p.total },
+      waiting,
+      failed: p.failed,
+      stale,
     };
   }
   if (id === 'semantic') {

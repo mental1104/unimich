@@ -7,6 +7,7 @@
   import { getPhotographyProgressQuery } from '#lib/queries/photography-progress.query.ts';
   import { readInitialQueues } from '#lib/queries/queue.query.ts';
   import { getSceneProgressQuery } from '#lib/queries/scene-progress.query.ts';
+  import { getSpeechQuery } from '#lib/queries/video-speech.query.ts';
   import { Route } from '#lib/route.ts';
   import { asQueueItem } from '#lib/services/queue.service.ts';
   import { requestTimelineDate, type TimelineDateCommand } from '#lib/services/timeline-date.service.ts';
@@ -32,6 +33,7 @@
     mdiFolderEyeOutline,
     mdiFolderSearchOutline,
     mdiImageMultipleOutline,
+    mdiSubtitlesOutline,
   } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
@@ -108,6 +110,7 @@
     enabled: !asset,
     refetchInterval: selected === 'semantic' ? 5000 : 30_000,
   }));
+  const speech = createQuery(() => ({ ...getSpeechQuery(), enabled: !asset, refetchInterval: 30_000 }));
   const photography = createQuery(() => ({
     ...getPhotographyProgressQuery(),
     enabled: !asset,
@@ -163,7 +166,8 @@
       .filter((node) => !asset || !isSource(node.queue))
       .filter(
         (node) =>
-          (node.queue !== 'semantic' &&
+          (node.queue !== 'speech' &&
+            node.queue !== 'semantic' &&
             node.queue !== 'fingerprints' &&
             node.queue !== 'photography' &&
             node.queue !== 'scenes') ||
@@ -172,19 +176,21 @@
       .map((node) => {
         const id = node.queue;
         const item =
-          id === 'semantic'
-            ? { title: $t('offlineSemantic.node'), icon: mdiImageMultipleOutline }
-            : id === 'photography'
-              ? { title: $t('photography_ui.node'), icon: mdiCameraOutline }
-              : id === 'scenes'
-                ? { title: $t('scene_ui.node'), icon: mdiImageMultipleOutline }
-                : isSource(id)
-                  ? { title: $t(`pipeline.${id}`), icon: sourceIcons[id] }
-                  : id === 'timeline'
-                    ? { title: $t('pipeline.date'), icon: mdiCalendarCheckOutline }
-                    : id === 'fingerprints'
-                      ? { title: $t('content_inventory.node'), icon: mdiFingerprint }
-                      : asQueueItem($t, { name: id });
+          id === 'speech'
+            ? { title: $t('videoSpeech.node'), icon: mdiSubtitlesOutline }
+            : id === 'semantic'
+              ? { title: $t('offlineSemantic.node'), icon: mdiImageMultipleOutline }
+              : id === 'photography'
+                ? { title: $t('photography_ui.node'), icon: mdiCameraOutline }
+                : id === 'scenes'
+                  ? { title: $t('scene_ui.node'), icon: mdiImageMultipleOutline }
+                  : isSource(id)
+                    ? { title: $t(`pipeline.${id}`), icon: sourceIcons[id] }
+                    : id === 'timeline'
+                      ? { title: $t('pipeline.date'), icon: mdiCalendarCheckOutline }
+                      : id === 'fingerprints'
+                        ? { title: $t('content_inventory.node'), icon: mdiFingerprint }
+                        : asQueueItem($t, { name: id });
         return {
           ...node,
           ...item,
@@ -195,31 +201,35 @@
                 ? $t('pipeline.ingest')
                 : item.title,
           hint:
-            id === 'semantic'
-              ? $t('offlineSemantic.hint')
-              : id === 'photography'
-                ? $t('photography_ui.hint')
-                : id === 'scenes'
-                  ? $t('scene_ui.hint')
-                  : id === 'timeline'
-                    ? $t('pipeline.date_hint')
-                    : id === 'fingerprints'
-                      ? $t('content_inventory.hint')
-                      : $t(`pipeline.hint.${id}`),
+            id === 'speech'
+              ? $t('videoSpeech.hint')
+              : id === 'semantic'
+                ? $t('offlineSemantic.hint')
+                : id === 'photography'
+                  ? $t('photography_ui.hint')
+                  : id === 'scenes'
+                    ? $t('scene_ui.hint')
+                    : id === 'timeline'
+                      ? $t('pipeline.date_hint')
+                      : id === 'fingerprints'
+                        ? $t('content_inventory.hint')
+                        : $t(`pipeline.hint.${id}`),
           coverageLabel: $t(
-            id === 'photography'
-              ? 'photography_ui.coverage'
-              : id === 'scenes'
-                ? 'scene_ui.coverage'
-                : id === QueueName.NikonPairing
-                  ? 'photo_pairs.coverage'
-                  : id === 'fingerprints'
-                    ? 'content_inventory.index'
-                    : id === QueueName.FacialRecognition
-                      ? 'pipeline.faces'
-                      : id === QueueName.Library
-                        ? 'pipeline.files'
-                        : 'pipeline.assets',
+            id === 'speech'
+              ? 'videoSpeech.coverage'
+              : id === 'photography'
+                ? 'photography_ui.coverage'
+                : id === 'scenes'
+                  ? 'scene_ui.coverage'
+                  : id === QueueName.NikonPairing
+                    ? 'photo_pairs.coverage'
+                    : id === 'fingerprints'
+                      ? 'content_inventory.index'
+                      : id === QueueName.FacialRecognition
+                        ? 'pipeline.faces'
+                        : id === QueueName.Library
+                          ? 'pipeline.files'
+                          : 'pipeline.assets',
           ),
           runtime: pipelineRuntime(
             node,
@@ -229,6 +239,8 @@
               devices: devices?.length,
               pending,
               previous: history?.progress,
+              speech: speech.data,
+              speechError: speech.isError,
               semantic: semantic.data,
               semanticError: semantic.isError,
               photography: photography.data,
@@ -262,7 +274,8 @@
     }
     const request = quiet ? generation : ++generation;
     if (!quiet) {
-      if (selected && ['semantic', 'fingerprints', 'photography', 'scenes'].includes(selected)) selected = undefined;
+      if (selected && ['speech', 'semantic', 'fingerprints', 'photography', 'scenes'].includes(selected))
+        selected = undefined;
       asset = undefined;
       traceError = '';
     }
@@ -396,7 +409,7 @@
     {#if current && selected}
       {#key selected}
         <PipelineDetails node={current} {nodes} onselect={select} onclose={() => (selected = undefined)}>
-          {#if !isSource(selected) && selected !== 'fingerprints' && selected !== 'semantic' && selected !== 'photography' && selected !== 'scenes'}
+          {#if !isSource(selected) && selected !== 'fingerprints' && selected !== 'speech' && selected !== 'semantic' && selected !== 'photography' && selected !== 'scenes'}
             {#if config.data?.job}
               <QueueConcurrency
                 name={selected === 'timeline' ? 'timelineDate' : selected}
@@ -412,7 +425,7 @@
               >
             {/if}
           {/if}
-          {#if !asset && selected !== 'semantic' && selected !== 'photography' && selected !== 'scenes'}<ActiveFiles
+          {#if !asset && selected !== 'speech' && selected !== 'semantic' && selected !== 'photography' && selected !== 'scenes'}<ActiveFiles
               node={selected}
             />{/if}
           {#if asset}
@@ -497,6 +510,18 @@
               </div>
             {:else}
               <p>{$t('pipeline.upload_note')}</p>
+            {/if}
+          {:else if selected === 'speech'}
+            {#if speech.data}
+              {const p = $derived(speech.data)}
+              <dl class="grid grid-cols-[1fr_auto] gap-2 tabular-nums">
+                {#each ['subtitles', 'noAudio', 'noSpeech', 'uncertain', 'nas', 'gpu'] as const as key (key)}
+                  <dt>{$t(`videoSpeech.${key}`)}</dt>
+                  <dd>{p[key]}</dd>
+                {/each}
+                <dt>{$t('failed')}</dt>
+                <dd>{p.failed}</dd>
+              </dl>
             {/if}
           {:else if selected === 'semantic'}
             {#if semantic.data}

@@ -1,3 +1,9 @@
+2026-12-18 | 视频语音检测、时间轴字幕与管理流程图
+- 基于 dev 9ab75ec4f，沿用官方 v3.4.2，未同步上游。server/cmd/video-speech、internal/speech、docker/video-speech 和 server/docs/fork-video-speech.md 新增独立 Go 旁路。沿用 Fork 内容版本与 iPhone 快照来源，只读在线时间线视频首音轨。按账号、资产、内容摘要保存私有 JSON 和 SRT。无音轨、未检出语音、识别不确定与失败分开统计。未修改官方契约、SDK、数据库或原片。仅管理员 queue.read 新增 GET /api/admin/fork/video-speech 汇总，Web QueueGraph、asset-pipeline、pipeline-runtime、查询及三语文案展示进度。
+- 以北京时间 12 月 18 日零点入库时间为界，NAS 串行增量，失败退避 15 分钟、最多三次。Windows 4070 Ti 通过 SSH 处理历史音频，断线停批。NAS 生产只读清点 19468 条，已评估新增 4 条共 190 秒，均未检出人声，耗时 0.355–1.200 秒/条。历史 19464 条未启动。Windows 不可达，已交叉构建、打包、校验 ZIP 和模拟两轮管道，未验证实机 CUDA、真实中文识别、歌曲误报、长片同步及整库完成。旧版本派生文件保留，播放器未接入。
+- NAS i7-1165G7，逻辑核 2、3，容器 4 GiB，Silero v6.2 和 large-v3-turbo Q5_0。60 秒静音 VAD 1.62 秒。内置 JFK 样本重复五次共 55 秒，默认 5 束三次转写 145.33、142.19、140.43 秒，约两核，容器内存峰值 882 MiB。正式单候选配置 11 秒样本端到端 67.27 秒，输出英文时间码，静音、纯音、无音轨均通过。近 30 天 217 条共 177.49 分钟，逐条按 30 秒向上取整 470 段，峰日 249 段。按每段 67.27 秒粗估日均 17.6 分钟、峰日 4.65 小时，未测长期并发或冷盘，非性能保证。
+- Mac mini 定向 Go 测试、vet、TS、ESLint、Vite、Chromium 单测 22 项和管理队列模拟接口 9 项通过。全量 svelte-check 在照片与视频两处既有 page.spec.ts 报 PageComponent 类型错误，另有 157 项警告。未验真实管理员交互及官方客户端。NAS API speech-1218-r2 保留 reframe 层，amd64 镜像及可执行文件摘要、Web 入口 8e96eed1edcd、匿名 401、状态挂载和健康通过。Mac 空间不足时按回收脚本复核 BuildKit 残留为零，转换时提前移除已导入的中间 OCI 包，核验后回收两轮本地镜像与传输包，清理本轮临时副本约 366 MiB。异常时停止批次和 immich_video_speech，恢复 speech-1218-r2/previous.yml 及 web-speech-1218-r2/previous.tar.gz，保留私有结果。
+
 2026-12-18 | Web 右键评分复用最近星级
 - 来源 dev 1c61e1f3c，沿用官方 v3.4.2，未同步上游。TimelineAssetContextMenu 按浏览器与账号记住右键成功设置的 1–5 星，菜单行显示数字和星标，鼠标单击复用到单张或选中组。悬停、首次点击和键盘展开保留，清除或失败不覆盖快捷值。无 API、数据库、SDK 或原生客户端改动。
 - Mac mini 隔离生产构建、tsc、svelte-check、ESLint 和 Prettier 通过。asset-rating-context-menu.spec.ts 固定新增用例的缩略图布局后，Chromium 本地及 NAS 线上静态页面各 16 项通过，模拟 API，另核对简中菜单截图。真实账号写入、Safari 和官方客户端未验证。

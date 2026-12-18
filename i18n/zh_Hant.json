@@ -1,4 +1,15 @@
 {
+  "videoSpeech": {
+    "node": "影片語音與字幕",
+    "hint": "偵測第一條音軌中的人聲，按原片時間產生字幕。NAS 處理新增影片，Windows 處理歷史影片。",
+    "coverage": "已評估影片",
+    "subtitles": "已產生字幕",
+    "noAudio": "無音軌",
+    "noSpeech": "未偵測到語音",
+    "uncertain": "辨識不確定",
+    "nas": "NAS 待處理",
+    "gpu": "RTX 4070 Ti 待處理"
+  },
   "album_media_failed": "部分相簿暫時無法檢查，已隱藏。",
   "offlineSemantic": {
     "node": "語義標籤富化",

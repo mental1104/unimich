@@ -1,4 +1,15 @@
 {
+  "videoSpeech": {
+    "node": "Video speech",
+    "hint": "Detect speech and transcribe the first audio track. NAS handles new videos. Windows handles the backlog.",
+    "coverage": "Videos assessed",
+    "subtitles": "Subtitled",
+    "noAudio": "No audio track",
+    "noSpeech": "No speech detected",
+    "uncertain": "Uncertain",
+    "nas": "NAS pending",
+    "gpu": "RTX 4070 Ti pending"
+  },
   "offlineSemantic": {
     "node": "Semantic tags",
     "hint": "Matches saved image vectors against the offline vocabulary.",
