@@ -165,12 +165,13 @@ func (j hlsEncode) render(ctx context.Context, slots chan struct{}, ready func(i
 	for _, mode := range modes {
 		started := time.Now()
 		first := time.Duration(0)
-		published, err := j.batch(ctx, mode, func(i int) {
+		onReady := func(i int) {
 			if i == j.index {
 				first = time.Since(started)
 			}
 			ready(i)
-		})
+		}
+		published, err := j.encodeAttempt(ctx, mode, onReady)
 		// 仅记录汇总耗时，不记录文件名、地址和会话标识。
 		if j.index == 0 || err != nil {
 			slog.Info("HLS encode batch", "mode", string(mode), "codec", j.variant.Codec, "segment", j.index, "slot_ms", wait.Milliseconds(), "first_ms", first.Milliseconds(), "elapsed_ms", time.Since(started).Milliseconds(), "published", published, "failed", err != nil)
@@ -183,8 +184,25 @@ func (j hlsEncode) render(ctx context.Context, slots chan struct{}, ready func(i
 	return errors.New("no HLS encoder")
 }
 
+var errHLSFirstSegment = errors.New("HLS first segment stalled")
+
+// 移动端的每批首片通常不到一秒。若全硬件管线没有任何产出，只重启一次，
+// 沿用原槽位和整批截止时间。已发布分片或会话取消后不能重启。
+func (j hlsEncode) encodeAttempt(ctx context.Context, mode hlsMode, ready func(int)) (bool, error) {
+	if mode != hlsFullQSV || !j.mobileHD() {
+		return j.batch(ctx, mode, ready, 0)
+	}
+	const firstWait = 3 * time.Second
+	published, err := j.batch(ctx, mode, ready, firstWait)
+	if published || !errors.Is(err, errHLSFirstSegment) || ctx.Err() != nil {
+		return published, err
+	}
+	slog.Warn("HLS retry before first segment", "segment", j.index, "wait_ms", firstWait.Milliseconds())
+	return j.batch(ctx, mode, ready, 0)
+}
+
 // 每批在独立目录封装，首段完成才公开初始化文件。临时目录与目标同卷，rename 原子发布。
-func (j hlsEncode) batch(ctx context.Context, mode hlsMode, ready func(int)) (bool, error) {
+func (j hlsEncode) batch(ctx context.Context, mode hlsMode, ready func(int), firstWait time.Duration) (bool, error) {
 	temp, err := os.MkdirTemp(j.dir, ".batch-")
 	if err != nil {
 		return false, err
@@ -197,6 +215,7 @@ func (j hlsEncode) batch(ctx context.Context, mode hlsMode, ready func(int)) (bo
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
+	started := time.Now()
 	ticker := time.NewTicker(40 * time.Millisecond)
 	defer ticker.Stop()
 	next := j.index
@@ -235,7 +254,11 @@ func (j hlsEncode) batch(ctx context.Context, mode hlsMode, ready func(int)) (bo
 			}
 			return next > j.index, err
 		case <-ticker.C:
-			if err = publish(); err != nil {
+			err = publish()
+			if err == nil && firstWait > 0 && next == j.index && time.Since(started) >= firstWait {
+				err = errHLSFirstSegment
+			}
+			if err != nil {
 				_ = cmd.Process.Kill()
 				<-done
 				return next > j.index, err

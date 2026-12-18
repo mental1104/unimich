@@ -216,3 +216,57 @@ func TestHLSMissingSourceRejectsSessionAndReleasesLease(t *testing.T) {
 		}
 	}
 }
+
+func TestHLSMobileRetryBeforePublication(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "encoder")
+	const script = `#!/bin/sh
+echo attempt >> ../attempts
+if [ ! -f ../seen ]; then
+    echo stale > init.mp4
+    touch ../seen
+    exec sleep 20
+fi
+echo fresh > init.mp4
+echo segment > seg_8.m4s
+`
+	if err := os.WriteFile(exe, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	j := hlsEncode{binary: exe, path: "/fixture", dir: dir, index: 8, count: 16, gop: 60, fps: 60, variant: mobileHEVC[1], stream: domain.HLSStream{Width: 3840, Height: 2160}, qsv: true}
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer cancel()
+	calls := 0
+	if err := j.render(ctx, make(chan struct{}, 1), func(i int) {
+		if i != 8 {
+			t.Fatal(i)
+		}
+		calls++
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(filepath.Join(dir, "attempts"))
+	initData, _ := os.ReadFile(filepath.Join(dir, "init.mp4"))
+	if string(got) != "attempt\nattempt\n" || string(initData) != "fresh\n" || calls != 1 {
+		t.Fatalf("attempts=%q init=%q calls=%d", got, initData, calls)
+	}
+}
+
+func TestHLSFirstWaitStopsAtPublication(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "encoder")
+	if err := os.WriteFile(exe, []byte("#!/bin/sh\necho init > init.mp4\necho one > seg_0.m4s\nsleep 2\necho two > seg_1.m4s\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	j := hlsEncode{binary: exe, path: "/fixture", dir: dir, count: 2, gop: 60, variant: mobileHEVC[0]}
+	calls := 0
+	published, err := j.batch(t.Context(), hlsFullQSV, func(i int) {
+		if i != calls {
+			t.Fatal(i)
+		}
+		calls++
+	}, 1500*time.Millisecond)
+	if !published || err != nil || calls != 2 {
+		t.Fatalf("published=%t err=%v calls=%d", published, err, calls)
+	}
+}
