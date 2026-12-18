@@ -1,3 +1,10 @@
+2026-12-18 | HLS 移动端滚动缓存与 Worker 孤立会话回收
+- 来源 dev 65bf05b0b，沿用 Immich v3.4.2，未同步上游。保留 Fork QSV 超时重试、移动 HEVC 和 Pocket 3 原画封装。Go Worker 的 application/worker_hls*、app/worker_role、adapters/storage/hls_cache 与 postgres/worker_hls 在专用临时目录启用启动和每 10 分钟清理。先处理过期租约，再按会话加锁复核无租约且至少 30 分钟未改动的已知目录。API、SDK、数据库结构和客户端产品代码不变。
+- 720p 和 1080p 各留 60 片，原画仍留 48 片。新批次按 10 GB 预算留出普通档 64 MB、原画档 400 MB，磁盘不足 5 GiB 暂停新增原画批次。并发写入可能短时超预算。未在生产盘模拟写满，未验证多用户并发峰值或低空间下播放器自动降档。详见 server/docs/fork-hls-mobile.md。
+- Mac mini 隔离源码执行 Go HLS 应用层 14 项、Linux amd64 存储层 3 项通过，包含预算边界、窗口、租约、符号链接、未知文件和并发写入保护。Mac 内置盘导出空间不足后按摘要回收构建残留并重试，NAS 校验 linux/amd64 镜像 bda184e1fb41 一致，已回收本地镜像和传输包。
+- 更新前 Worker uhd-1218-r2，Unimich 0.7.1 临时诊断版，iPhone 18 Pro 模拟器 iOS 27.2。相同三条仅云端 Pocket 3 4K 视频，真实 NAS，媒体流通过 SSH 和共享 1,000,000 B/s 限速代理，每请求额外往返 120 ms。分别注入 Wi-Fi + 隧道、计费蜂窝 + 隧道。各 3 次均播放超过 65 秒，1080p，AVPlayer 零卡顿，首帧分别 2.830/2.126/2.020 秒和 2.383/2.056/2.032 秒。未覆盖真实 5G、Tailscale DERP、VPN 自动识别、突发丢包、音画同步和真机。
+- NAS 已部署 unimich-worker:hls-clean-1218-r1，健康检查及 API ping 通过。启动扫描 75 ms 清理 5 个孤立会话，123 个文件约 11.7 MiB 归零。更新后同一蜂窝限速场景复测一条，首帧 2.871 秒、1080p 连播 65.03 秒、零卡顿。取到 seg_69 后已发布分片为 60 片，另有初始化文件，结束归零。未等待下个定时周期。若播放异常可恢复 NAS 留存的上一份 Worker 配置及 uhd-1218-r2，已删除的临时分片按需再生成，原片不变。
+
 2026-12-18 | Unimich 账号离线图库、统一同步与共享相簿元数据
 - 来源 dev e65db3064，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。保留智能相簿分享快照、伙伴时间线与 HLS。Go API 按 ab46f0534 加已部署的 HLS 源码和本次变更构建，已比对 server/internal 一致。
 - iOS AlbumsStore、AlbumsView、AlbumTimelineReader、SmartAlbumView 从账号 SQLite 读取分区、列表、成员和智能规则。AlbumIndexController 自动分批刷新智能成员，手动同步核对全部规则，完整分页后发布。GallerySyncStatusView 将时间线、相簿、分类和搜索放到图库同步面板，尊重暂停设置。照片备份独立，浏览数据同步不申请系统照片权限。

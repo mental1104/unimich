@@ -37,6 +37,7 @@ type WorkerHLS struct {
 	binary   string
 	qsv      bool
 	slots    chan struct{}
+	pressure chan struct{}
 	mu       sync.Mutex
 	sessions map[string]*streamLease
 	wg       sync.WaitGroup
@@ -61,7 +62,7 @@ func NewWorkerHLS(parent context.Context, store hlsLeaseStore, dirs hlsDirectori
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(parent)
-	return &WorkerHLS{ctx: ctx, cancel: cancel, store: store, dirs: dirs, bus: bus, protocol: protocol, binary: binary, qsv: qsv, slots: make(chan struct{}, 2), sessions: make(map[string]*streamLease)}, nil
+	return &WorkerHLS{ctx: ctx, cancel: cancel, store: store, dirs: dirs, bus: bus, protocol: protocol, binary: binary, qsv: qsv, slots: make(chan struct{}, 2), pressure: make(chan struct{}, 1), sessions: make(map[string]*streamLease)}, nil
 }
 
 func (w *WorkerHLS) Close() error {
@@ -220,6 +221,18 @@ func (w *WorkerHLS) run(ctx context.Context, s *streamLease) {
 			}
 			job := hlsEncode{binary: w.binary, dir: dir, path: path, video: video, audio: audio, preview: preview, qsv: w.qsv && !preview, variant: w.protocol.constants.Variants[v], fps: fps, gop: gop, index: i, count: count, stream: stream}
 			task, cancel := context.WithTimeout(ctx, 13*time.Second)
+			if dirs, ok := w.dirs.(hlsCacheFiles); ok {
+				job.allowBatch = func() bool {
+					if dirs.AllowHLSBatch(task, job.variant == mobileHEVC[2]) {
+						return true
+					}
+					select {
+					case w.pressure <- struct{}{}:
+					default:
+					}
+					return false
+				}
+			}
 			err = job.render(task, w.slots, func(index int) {
 				if index == i {
 					if i == 0 {

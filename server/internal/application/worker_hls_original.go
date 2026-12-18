@@ -79,7 +79,7 @@ func (j hlsEncode) originalBatch(ctx context.Context, ready func(int)) error {
 		}
 		ready(j.index + i)
 	}
-	return pruneOriginalSegments(j.dir, j.index, j.index+(frames-1)/60)
+	return pruneHLSSegments(j.dir, j.index, j.index+(frames-1)/60, 48)
 }
 
 func validOriginalParts(playlist string, frames int) bool {
@@ -121,9 +121,9 @@ func joinOriginalParts(dir, path string, start, count int) error {
 	return dst.Close()
 }
 
-// 目录只属于当前会话的原画档。保留最近生成的 48 片，已经打开的文件由读取者持有。
+// 目录只属于当前会话的单个档位。保留最近生成的分片，已经打开的文件由读取者持有。
 // 跳播回到已淘汰区间时，现有的缺片调度会重新封装。
-func pruneOriginalSegments(dir string, first, last int) error {
+func pruneHLSSegments(dir string, first, last, limit int) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return err
@@ -153,11 +153,11 @@ func pruneOriginalSegments(dir string, first, last int) error {
 		}
 		old = append(old, segment{name, info.ModTime()})
 	}
-	if total <= 48 {
+	if total <= limit {
 		return nil
 	}
 	sort.Slice(old, func(i, j int) bool { return old[i].changed.Before(old[j].changed) })
-	for _, s := range old[:min(len(old), total-48)] {
+	for _, s := range old[:min(len(old), total-limit)] {
 		if err := os.Remove(filepath.Join(dir, s.name)); err != nil && !os.IsNotExist(err) {
 			return err
 		}

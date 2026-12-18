@@ -84,3 +84,51 @@ func (s *WorkerHLSCleanup) HandleWorkerJob(ctx context.Context, job ports.Queued
 	})
 	return "", err
 }
+
+type hlsCacheStore interface {
+	ports.WorkerHLSCleanupStore
+	WithUnleasedHLS(context.Context, string, func() error) error
+}
+type hlsCacheFiles interface {
+	ports.WorkerHLSDirectories
+	SweepHLSCache(context.Context, time.Time, func(context.Context, string, func() error) error) (int, error)
+	AllowHLSBatch(context.Context, bool) bool
+}
+
+// 由 Worker 启动时调用一次，退出时随已有的会话上下文取消。压力触发最多每分钟一次。
+func (w *WorkerHLS) StartCacheMaintenance(store hlsCacheStore, files hlsCacheFiles) {
+	sweep := NewWorkerHLSCleanup(store, files, time.Now)
+	w.wg.Add(1)
+	go func() {
+		defer w.wg.Done()
+		ticker := time.NewTicker(10 * time.Minute)
+		defer ticker.Stop()
+		for w.ctx.Err() == nil {
+			started := time.Now()
+			ctx, cancel := context.WithTimeout(w.ctx, 2*time.Minute)
+			_, err := sweep.HandleWorkerJob(ctx, ports.QueuedJob{Queue: "backgroundTask", Name: "HlsSessionCleanup"})
+			if err == nil {
+				var n int
+				n, err = files.SweepHLSCache(ctx, started.Add(-30*time.Minute), store.WithUnleasedHLS)
+				slog.Info("HLS cache sweep", "orphan_sessions", n, "elapsed_ms", time.Since(started).Milliseconds())
+			}
+			cancel()
+			if err != nil && w.ctx.Err() == nil {
+				slog.Warn("HLS cache cleanup incomplete")
+			}
+		wait:
+			for {
+				select {
+				case <-w.ctx.Done():
+					return
+				case <-ticker.C:
+					break wait
+				case <-w.pressure:
+					if time.Since(started) >= time.Minute {
+						break wait
+					}
+				}
+			}
+		}
+	}()
+}

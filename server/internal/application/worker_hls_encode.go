@@ -16,6 +16,7 @@ import (
 )
 
 type hlsEncode struct {
+	allowBatch        func() bool
 	binary, dir, path string
 	video             int
 	audio             *int
@@ -155,6 +156,9 @@ func (j hlsEncode) render(ctx context.Context, slots chan struct{}, ready func(i
 	if err := os.MkdirAll(j.dir, 0755); err != nil {
 		return err
 	}
+	if j.allowBatch != nil && !j.allowBatch() {
+		return errors.New("HLS cache budget exhausted")
+	}
 	if j.variant == mobileHEVC[2] {
 		return j.originalBatch(ctx, ready)
 	}
@@ -181,6 +185,11 @@ func (j hlsEncode) render(ctx context.Context, slots chan struct{}, ready func(i
 		}
 		// 已发布的初始化与媒体分片不可混用不同编码器，所有尝试共用原任务超时。
 		if err == nil || published || ctx.Err() != nil || mode == hlsSoftware {
+			if published && j.mobileHD() {
+				if e := pruneHLSSegments(j.dir, j.index, j.index+j.batchSize()-1, 60); e != nil && err == nil {
+					return e
+				}
+			}
 			return err
 		}
 	}

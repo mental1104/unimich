@@ -149,11 +149,16 @@ func (w *workerRole) Start(ctx context.Context, pool *pgxpool.Pool) error {
 	if err = w.standard.workflow.StartPlugins(ctx, w.options.PluginCore, w.options.PluginExternal, w.options.PluginDevelopment, w.options.PluginExternalAllowed); err != nil {
 		return err
 	}
-	w.hls, err = application.NewWorkerHLS(ctx, postgres.NewWorkerHLSStore(pool), storage.NewWorkerHLSDirectories(w.cfg.MediaLocation, w.cfg.HLSTempDir), w.bus, w.options.Standard.Media.FFmpeg, workerEnvironment("IMMICH_FORK_PLAYBACK_ACCEL", "") == "qsv")
+	hlsStore := postgres.NewWorkerHLSStore(pool)
+	hlsFiles := storage.NewWorkerHLSDirectories(w.cfg.MediaLocation, w.cfg.HLSTempDir)
+	w.hls, err = application.NewWorkerHLS(ctx, hlsStore, hlsFiles, w.bus, w.options.Standard.Media.FFmpeg, workerEnvironment("IMMICH_FORK_PLAYBACK_ACCEL", "") == "qsv")
 	if err != nil {
 		return err
 	}
 	w.releases = append(w.releases, w.hls.Close)
+	if w.cfg.HLSTempDir != "" {
+		w.hls.StartCacheMaintenance(hlsStore, hlsFiles)
+	}
 	w.subscription, err = w.bus.SubscribeWorkerServer(ctx, w.applyServerEvent)
 	if err != nil {
 		return err

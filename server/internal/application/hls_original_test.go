@@ -68,7 +68,7 @@ func TestHLSOriginalWindow(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := pruneOriginalSegments(dir, 0, 3); err != nil {
+	if err := pruneHLSSegments(dir, 0, 3, 48); err != nil {
 		t.Fatal(err)
 	}
 	entries, err := os.ReadDir(dir)
@@ -78,6 +78,27 @@ func TestHLSOriginalWindow(t *testing.T) {
 	for _, name := range []string{"init.mp4", "seg_notes.m4s", "seg_0.m4s", "seg_3.m4s"} {
 		if !hlsNonempty(filepath.Join(dir, name)) {
 			t.Fatal(name)
+		}
+	}
+}
+
+func TestHLSMobileWindow(t *testing.T) {
+	dir := t.TempDir()
+	for i := 0; i < 68; i++ {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("seg_%d.m4s", i)), []byte("data"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := pruneHLSSegments(dir, 60, 67, 60); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 60 {
+		t.Fatal("window size", len(entries), err)
+	}
+	for i := 60; i < 68; i++ {
+		if !hlsNonempty(filepath.Join(dir, fmt.Sprintf("seg_%d.m4s", i))) {
+			t.Fatal(i)
 		}
 	}
 }
