@@ -155,6 +155,9 @@ func (j hlsEncode) render(ctx context.Context, slots chan struct{}, ready func(i
 	if err := os.MkdirAll(j.dir, 0755); err != nil {
 		return err
 	}
+	if j.variant == mobileHEVC[2] {
+		return j.originalBatch(ctx, ready)
+	}
 	modes := []hlsMode{hlsSoftware}
 	if j.qsv && !j.preview && (j.variant.Codec == "h264" || j.variant.Codec == "hevc") {
 		modes = []hlsMode{hlsEncodeQSV, hlsSoftware}

@@ -301,6 +301,7 @@ final class VideoPlaybackSession {
         generation += 1
         let preparationGeneration = generation
         var stageOriginal = false
+        var originalPlaylist: URL?
         resetItem(preservingRecoveryTask: preservingRecoveryTask)
         player.automaticallyWaitsToMinimizeStalling = true
         preparationMedia = media
@@ -384,7 +385,8 @@ final class VideoPlaybackSession {
                     // 高码率原片不一定能接管，沿用移动端测速选档，避免长时间锁在 720p。
                     let forceLow = stageOriginal && !Self.useNativePreroll(bitrate: originalBitrate)
                     let choice = mobileHD && autoplay && !attemptedAdaptiveRecovery
-                        ? await reusable.selectHD(recentFast: forceLow ? nil : media.recentHLSRate(), currentHD: forceLow ? false : nil)
+                        ? await reusable.selectHD(recentFast: forceLow ? nil : media.recentHLSRate(), currentHD: forceLow ? false : nil,
+                                                  original: stageOriginal && !forceLow)
                         : .automatic
                     try Task.checkCancellation()
                     guard accepts(generation: preparationGeneration), media.scope == preparationScope,
@@ -395,6 +397,7 @@ final class VideoPlaybackSession {
                         media.rememberHLSRate(fast: fast)
                     }
                     usingHighPlaylist = !forceLow && selected != nil && choice.measuredFast != false
+                    if selected != nil { originalPlaylist = choice.originalPlaylist }
                     hls = try reusable.asset(mobileHD: mobileHD, selected: selected)
                 } else {
                     hls = originalTransport ? nil : try await AuthenticatedVideoStreamSource.nativeHLSAssetIfNeeded(configuration: configuration)
@@ -483,7 +486,7 @@ final class VideoPlaybackSession {
             }
             try await startPlayback(generation: preparationGeneration)
             if stageOriginal, accepts(generation: preparationGeneration), intendedPlayback {
-                stageOriginalPlayback(using: media, owner: preparationGeneration)
+                stageOriginalPlayback(using: media, owner: preparationGeneration, playlist: originalPlaylist)
             }
             if panoramaKind == .insta360, intendedPlayback {
                 startPanoramaWindows()
@@ -1288,7 +1291,7 @@ final class VideoPlaybackSession {
 
     /// 后台播放器静音预播以驱动连续加载，暂停时 AVPlayer 可能只读取少量数据。用实际载入的连续媒体时长估算最低下载速度，
     /// 避免把 HLS 小分片的峰值速度当成原片可持续吞吐。
-    private func stageOriginalPlayback(using media: MediaLibraryController, owner: Int) {
+    private func stageOriginalPlayback(using media: MediaLibraryController, owner: Int, playlist: URL?) {
         let network = media.videoNetworkRevision
         handoffTask = Task { @MainActor [weak self, weak media] in
             var source: AuthenticatedVideoStreamSource?
@@ -1336,7 +1339,10 @@ final class VideoPlaybackSession {
                 guard let started, let item = staging.currentItem else {
                     guard let config = try? media.videoStreamConfiguration(assetID: assetID, original: true) else { return }
                     let item: AVPlayerItem
-                    if native {
+                    if let playlist {
+                        guard let asset = try? forkPlayback?.asset(mobileHD: true, selected: playlist, wifiOnly: true) else { return }
+                        item = AVPlayerItem(asset: asset)
+                    } else if native {
                         guard let asset = try? AuthenticatedVideoStreamSource.nativeOriginalAsset(configuration: config, allowsCellular: false) else { return }
                         item = AVPlayerItem(asset: asset)
                     } else {
@@ -1348,7 +1354,7 @@ final class VideoPlaybackSession {
                         ))
                         item = AVPlayerItem(asset: original.asset)
                     }
-                    item.preferredForwardBufferDuration = native ? VideoStreamBufferPolicy.targetSeconds : 2
+                    item.preferredForwardBufferDuration = playlist != nil ? 18 : (native ? VideoStreamBufferPolicy.targetSeconds : 2)
                     staging.replaceCurrentItem(with: item)
                     staging.seek(to: player.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: { _ in })
                     staging.play()
@@ -1378,15 +1384,32 @@ final class VideoPlaybackSession {
                     syncAttempts += 1
                     let lead = CMTime(seconds: 0.8, preferredTimescale: 600)
                     staging.automaticallyWaitsToMinimizeStalling = false
-                    staging.setRate(1, time: player.currentTime() + lead,
-                                    atHostTime: CMClockGetTime(CMClockGetHostTimeClock()) + lead)
+                    if playlist != nil {
+                        // HLS 不支持按主机时钟设定播放速率。先精确定位到已缓存的未来帧，再等前台追上。
+                        let target = player.currentTime() + lead
+                        staging.pause()
+                        guard await staging.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) else { return }
+                        for _ in 0 ..< 100 {
+                            guard !Task.isCancelled, accepts(generation: owner), intendedPlayback, !phase.isSeeking else { return }
+                            if player.currentTime().seconds >= staging.currentTime().seconds - 0.01 { break }
+                            do { try await Task.sleep(for: .milliseconds(10)) } catch { return }
+                        }
+                        staging.playImmediately(atRate: 1)
+                    } else {
+                        staging.setRate(1, time: player.currentTime() + lead,
+                                        atHostTime: CMClockGetTime(CMClockGetHostTimeClock()) + lead)
+                    }
                     syncDeadline = now + 1
                     continue
                 }
                 guard ready, now >= (syncDeadline ?? 0), Self.clocksAligned(lag: lag),
                       !item.isPlaybackBufferEmpty else { continue }
                 source?.setStagingLimit(nil)
+                // 两档共用租约。接管时转移给新播放器，关闭详情或回退时才释放。
+                let lease = playlist == nil ? nil : forkPlayback
+                if lease != nil { forkPlayback = nil }
                 installBufferedOriginal(staging, position: position)
+                forkPlayback = lease
                 streamSource = source
                 return
             }

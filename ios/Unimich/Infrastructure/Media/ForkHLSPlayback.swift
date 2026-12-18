@@ -68,19 +68,30 @@ nonisolated struct ForkHLSPlayback: Sendable {
     nonisolated struct Selection {
         let playlist: URL?
         let measuredFast: Bool?
+        var originalPlaylist: URL?
         static let automatic = Selection(playlist: nil, measuredFast: nil)
     }
 
+    func hasOriginal(_ body: String, high: URL) -> Bool {
+        let session = high.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent
+        let path = "../../../../assets/\(stream.assetID)/video/stream/\(session)/20/playlist.m3u8"
+        let lines = body.split(whereSeparator: \.isNewline)
+        return zip(lines, lines.dropFirst()).contains { header, next in
+            next == path && header.hasPrefix("#EXT-X-STREAM-INF:") && header.contains("RESOLUTION=3840x2160,")
+                && header.contains("CODECS=\"hvc1")
+        }
+    }
+
     /// 仅测实际首片前 128 KiB 的响应体，不把服务器等待首字节的耗时算进下载速度。
-    @concurrent func selectHD(recentFast: Bool?, currentHD: Bool? = nil) async -> Selection {
+    @concurrent func selectHD(recentFast: Bool?, currentHD: Bool? = nil, original: Bool = false) async -> Selection {
         if recentFast == false {
             return .automatic
         }
-        let master = masterURL(mobileHD: true)
+        let master = original ? stream.url.appending(queryItems: [URLQueryItem(name: "profile", value: "mobile-original")]) : masterURL(mobileHD: true)
         let settings = URLSessionConfiguration.ephemeral
         settings.httpCookieStorage = nil
         settings.urlCache = nil
-        if currentHD != nil { settings.allowsCellularAccess = false }
+        if currentHD != nil || original { settings.allowsCellularAccess = false }
         settings.timeoutIntervalForResource = 3
         let rate = LockedState(0.0)
         let delegate = MediaRedirectAuthorizationDelegate(includeFastTransfers: true) { sample in rate.withLock { $0 = sample.bitsPerSecond } }
@@ -101,6 +112,11 @@ nonisolated struct ForkHLSPlayback: Sendable {
             guard let high = mobilePlaylist(body, master: master, high: true),
                   let low = mobilePlaylist(body, master: master, high: false),
                   high.deletingLastPathComponent().deletingLastPathComponent() == low.deletingLastPathComponent().deletingLastPathComponent() else { return .automatic }
+            if original, hasOriginal(body, high: high) {
+                let source = high.deletingLastPathComponent().deletingLastPathComponent()
+                    .appending(path: "20/playlist.m3u8")
+                return Selection(playlist: high, measuredFast: nil, originalPlaylist: source)
+            }
             if let currentHD { return Selection(playlist: currentHD ? high : low, measuredFast: nil) }
             if recentFast == true {
                 return Selection(playlist: high, measuredFast: nil)
@@ -141,12 +157,12 @@ nonisolated struct ForkHLSPlayback: Sendable {
 
     /// 将同一次打开的主列表直接交给 AVFoundation；两个 Cookie 分别限制到 Fork 和官方资产路径。
     /// - Returns: 原生自适应 HLS 资产或本次实测选定的高清分支。
-    func asset(mobileHD: Bool, selected: URL? = nil) throws -> AVURLAsset {
+    func asset(mobileHD: Bool, selected: URL? = nil, wifiOnly: Bool = false) throws -> AVURLAsset {
         let masterCookie = try AuthenticatedVideoStreamSource.playbackCookie(configuration: stream)
         let mediaCookie = try AuthenticatedVideoStreamSource.playbackCookie(configuration: .init(
             assetID: stream.assetID, url: assetRoot.appending(path: "video/playback"), authorization: stream.authorization
         ))
-        return AVURLAsset(url: selected ?? masterURL(mobileHD: mobileHD), options: [AVURLAssetHTTPCookiesKey: [masterCookie, mediaCookie],
+        return AVURLAsset(url: selected ?? masterURL(mobileHD: mobileHD), options: [AVURLAssetAllowsCellularAccessKey: !wifiOnly, AVURLAssetHTTPCookiesKey: [masterCookie, mediaCookie],
                                                                                     AVURLAssetOverrideMIMETypeKey: "application/vnd.apple.mpegurl"])
     }
 

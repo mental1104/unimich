@@ -18,7 +18,10 @@ import (
 )
 
 // hlsAPIState 只保存分片推断所需的最近请求，不持有转码进程或媒体副本。
-type hlsAPIState struct{ lastSegment, lastVariant *int }
+type hlsAPIState struct {
+	lastSegment, lastVariant     *int
+	originalOwner, originalAsset string
+}
 
 // hlsSettings 是原 ffmpeg.realtime 的播放列表配置，未知配置字段不进入调度数据。
 type hlsSettings struct {
@@ -236,6 +239,9 @@ func (s *HLS) segmentation(asset domain.HLSStream) (fps float64, frames, count i
 
 // Media 在 ctx 下读取 id/sessionID 的真实关联并生成 variant 播放列表；position 可选地提示第一次预热位置。
 func (s *HLS) Media(ctx context.Context, actor domain.Actor, id, sessionID string, variant int, position *float64) (string, error) {
+	if !s.permitsVariant(actor, id, sessionID, variant) {
+		return "", fault(domain.Missing, "Variant not found")
+	}
 	if e := s.requireView(ctx, actor, id); e != nil {
 		return "", e
 	}
@@ -278,6 +284,9 @@ func (s *HLS) Media(ctx context.Context, actor domain.Actor, id, sessionID strin
 
 // Segment 在 ctx 下检查 actor/id 和有效会话，先注册回执再复查文件；initHint 只用于 init 的 seek 推断。
 func (s *HLS) Segment(ctx context.Context, actor domain.Actor, id, sessionID string, variant int, filename string, initHint *int) (MediaDownload, error) {
+	if !s.permitsVariant(actor, id, sessionID, variant) {
+		return MediaDownload{}, fault(domain.Missing, "Variant not found")
+	}
 	if e := s.requireView(ctx, actor, id); e != nil {
 		return MediaDownload{}, e
 	}
@@ -360,6 +369,9 @@ func (s *HLS) mainPlaylist(sessionID, prefix string, asset domain.HLSStream, set
 	lines := []string{"#EXTM3U", fmt.Sprintf("#EXT-X-VERSION:%d", s.constants.Version), "#EXT-X-INDEPENDENT-SEGMENTS"}
 	useMobile := settings.mobileHD && containsHLS(settings.VideoCodecs, "hevc")
 	for _, index := range indices {
+		if s.constants.Variants[index] == mobileHEVC[2] {
+			continue
+		}
 		if s.mobileVariant(index) != useMobile {
 			continue
 		}

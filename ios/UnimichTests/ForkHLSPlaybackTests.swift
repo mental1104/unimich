@@ -40,6 +40,12 @@ struct ForkHLSPlaybackTests {
         let relative = "../../../../assets/a/video/stream/\(session)/19/playlist.m3u8"
         let master = playback.masterURL(mobileHD: true)
         let valid = header + relative
+        let hdURL = try #require(playback.mobilePlaylist(valid, master: master, high: true))
+        let original = valid.replacingOccurrences(of: "1080x1920", with: "3840x2160").replacingOccurrences(of: "/19/", with: "/20/")
+        #expect(playback.hasOriginal(original, high: hdURL))
+        #expect(!playback.hasOriginal(valid, high: hdURL))
+        #expect(!playback.hasOriginal(original.replacingOccurrences(of: session, with: "another"), high: hdURL))
+        #expect(!playback.hasOriginal(original.replacingOccurrences(of: "/a/", with: "/b/"), high: hdURL))
         #expect(playback.mobilePlaylist(valid, master: master, high: true)?.absoluteString == root.absoluteString + "/video/stream/\(session)/19/playlist.m3u8")
         #expect(playback.mobilePlaylist(valid.replacingOccurrences(of: "1080x1920", with: "1920x1080"), master: master, high: true) != nil)
         let low = valid.replacingOccurrences(of: "3780000", with: "2227500").replacingOccurrences(of: "1080x1920", with: "720x1280").replacingOccurrences(of: "/19/", with: "/18/")

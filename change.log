@@ -1,3 +1,11 @@
+2026-12-18 | Pocket 3 云端 4K 原画 HLS 与 iOS 预播接力
+- 基于 dev ab46f0534 的独立服务端快照及同版 iOS 代码，沿用 Immich v3.4.2、Remmich 86410ce84，未同步上游。既有 Fork 播放清单接受可选 mobile-original，新档追加为 20，原标准和 mobile-hd 清单保持不变。API 仅为本人会话和符合索引条件的横向 Pocket 3 4K59.94 HEVC Main 10 SDR + AAC 原片提供原画。核对资产访问及会话绑定，排除分享链接和 API Key。无数据库迁移，不更改 Web、官方客户端、SDK 或已有 OpenAPI 定义。
+- server/internal/application/hls*、worker_hls*、postgres/hls.go 和 httpapi/hls.go 在原租约内按 240 帧复制封装，校验每片时长和 init 一致性，约两片组成一秒，保留最多 48 个已完成原画片段，回看按需重建。详见 server/docs/fork-hls-mobile.md。ForkHLSPlayback 与 VideoPlaybackSession 校验原画路径、禁止原画分支使用蜂窝网络，以高清起播，静音预播原画并精确定位，缓冲和对时达标才转移租约。保留旧服务降级、本机优先、低码率策略及自适应恢复。
+- Go 1.27.4 应用层 HLS 13 项通过。NAS 隔离只读封装三条各 72 秒，音视频 DTS 未见中断或倒退，各自最后不足半秒的尾片时长符合帧数。部署 linux/amd64 unimich-worker:uhd-1218-r2 与 unimich-api:uhd-1218-r1，核对配置摘要、健康状态及 API ping。未改原片或持久化额外副本。
+- Xcode 27.2，Unimich 0.7.1 (5) 七组 93 项测试通过。iOS 27.2 iPhone 18 Pro 模拟器用同一真实图库的三条仅云端视频，调试模式模拟 Wi-Fi 类型，实际局域网传输，约每 0.2 秒采样至进度 65 秒。自动主清单试验三条仅播放 720p，未对时版本保持 1080p。最终 78.4/101.6/115.4 Mbps 样本首帧 1.332/0.873/0.919 秒，首次观测到 3840×2160 的进度 12.10/12.85/13.01 秒，此后到 65 秒均保持原画，原画最低缓冲 17.09/16.59/17.02 秒，最大进度采样间隔 0.245/0.319/0.244 秒，系统 stall 均 0。首条约 0.91 秒处一次非播放状态采样。未登录访问主清单、原画媒体清单、分片均 401。
+- 未验证真机无线、弱网、完整长片、真实拖动与音画同步。若出现兼容问题可先将 API 回退到 unimich-api:share-snapshot-1218-r1，再回退 Worker 到 unimich-worker:pocket-1218-r1，重新安装原客户端。未新增长期数据。
+- iPhone 17e 与 iPad Pro 13 M5 模拟器用合成的 3840×2160 HLS 色条验证画面与切换后进度，均通过。iPhone 18 Pro 模拟器恢复已签名无采样构建并启动。65 秒测试完成后并行会话部署 shared-index-1218-r1，已核实其构建目录中本次 HLS 文件逐个相同、服务健康，未在该合并镜像重跑全程。回退需保留并行会话的其他更新。
+
 2026-12-18 | 智能相簿共享快照与所有者确认增量
 - 从 dev 0569fe5ab 隔离构建，提交时保留并行 worker 变更。沿用 Immich v3.4.2，未同步上游。保留普通相簿、角色、共享链接和原资产引用，无迁移，不改官方 API、SDK 或 Swift。Go smart_share、search_presets 与 app/run 停止定时重算、编辑规则和重复分享引发的成员同步。旧相簿以上线时现有内容为准，资产编辑、删除依旧走原生命周期。普通相簿手动操作仍遵循原权限。
 - Web saved-searches 和 AlbumOptionsModal 中英文提示。新增 POST /api/fork/search-presets/{id}/share/delta，仅所有者会话可按绑定相簿预览，提交匹配的新增 ID 集合摘要才追加本人时间线内容。过期返回 409，未命中旧项及成员贡献保留。

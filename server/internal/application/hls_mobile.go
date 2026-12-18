@@ -7,6 +7,7 @@ import "github.com/mental1104/immich/server/internal/domain"
 var mobileHEVC = [...]domain.HLSVariant{
 	{Resolution: 720, Codec: "hevc", Bitrate: 1_650_000},
 	{Resolution: 1080, Codec: "hevc", Bitrate: 2_800_000},
+	{Resolution: 2160, Codec: "hevc", Bitrate: 0},
 }
 
 func (s *HLS) mobileVariant(index int) bool {
