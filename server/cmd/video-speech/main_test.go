@@ -41,3 +41,11 @@ func TestVoice(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestLeadingSilence(t *testing.T) {
+	data := []byte(`{"result":{"language":"zh"},"transcription":[{"offsets":{"from":0,"to":9340},"text":"今天下午三点","tokens":[{"p":0.95}]}]}`)
+	r, err := captions(data, []span{{3010, 4610}, {4800, 9470}}, 11500)
+	if err != nil || len(r.Cues) != 1 || r.Cues[0].StartMS != 2910 || r.Cues[0].EndMS != 9340 {
+		t.Fatal(r, err)
+	}
+}

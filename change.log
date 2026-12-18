@@ -1,3 +1,7 @@
+2026-12-18 | 字幕首段长静音校准及 Windows CUDA 验证
+- 基于 dev d0985514c，沿用官方 v3.4.2，未同步上游。server/cmd/video-speech 的 recognize.go 和 main_test.go 根据首个重叠语音段校正超过 500 毫秒的前导空白，预留 100 毫秒，不截断后续语音段。不改现有文件格式、API、客户端与数据库。
+- Go 单测、vet、Mac mini 内置盘 linux/amd64 和 windows/amd64 构建通过。原 NAS 和 Windows 输出均在合成样本的三秒静音起点提前出字幕。Windows 4070 Ti 更新后经 SSH 调用 CUDA 返回三段中文，首段由 0 调整到 2910 毫秒，检测人声在 3010 毫秒。真实视频只读抽样 CUDA 返回 8 段有效时间区间，未人工核验全文。NAS 原位更新后读取四条已有状态，未在新版 CPU 上重复合成音轨推理。Windows 保留 previous.exe，NAS 保留 speech.baseline 可回切。临时音频、测试程序和重复编译件已清理，保留验收记录。数据库字段草案仅在独立 PostgreSQL 17 测试，未更改生产库，未启动全量。
+
 2026-12-18 | 视频语音检测、时间轴字幕与管理流程图
 - 基于 dev 9ab75ec4f，沿用官方 v3.4.2，未同步上游。server/cmd/video-speech、internal/speech、docker/video-speech 和 server/docs/fork-video-speech.md 新增独立 Go 旁路。沿用 Fork 内容版本与 iPhone 快照来源，只读在线时间线视频首音轨。按账号、资产、内容摘要保存私有 JSON 和 SRT。无音轨、未检出语音、识别不确定与失败分开统计。未修改官方契约、SDK、数据库或原片。仅管理员 queue.read 新增 GET /api/admin/fork/video-speech 汇总，Web QueueGraph、asset-pipeline、pipeline-runtime、查询及三语文案展示进度。
 - 以北京时间 12 月 18 日零点入库时间为界，NAS 串行增量，失败退避 15 分钟、最多三次。Windows 4070 Ti 通过 SSH 处理历史音频，断线停批。NAS 生产只读清点 19468 条，已评估新增 4 条共 190 秒，均未检出人声，耗时 0.355–1.200 秒/条。历史 19464 条未启动。Windows 不可达，已交叉构建、打包、校验 ZIP 和模拟两轮管道，未验证实机 CUDA、真实中文识别、歌曲误报、长片同步及整库完成。旧版本派生文件保留，播放器未接入。

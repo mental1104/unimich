@@ -94,6 +94,11 @@ func captions(data []byte, voice []span, duration int) (result, error) {
 		}
 		for _, v := range voice {
 			if min(end, v.To)-max(start, v.From) >= 100 {
+				// Whisper 有时把首句定位到文件起点。用首个匹配的人声段修正长静音，
+				// 保留 100 毫秒预读，短停顿和跨多个人声段的字幕不截断。
+				if v.From-start > 500 {
+					start = v.From - 100
+				}
 				r.Cues = append(r.Cues, cue{start, end, text})
 				break
 			}
