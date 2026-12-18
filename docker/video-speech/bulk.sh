@@ -8,6 +8,17 @@ exec 9>bulk.lock
 flock -n 9
 remote=(ssh -T -i "$SPEECH_KEY" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=8 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 "$SPEECH_WINDOWS")
 "${remote[@]}" 'cd UnimichSpeech && nvidia-smi --query-gpu=name --format=csv,noheader' | grep -F '4070 Ti' >/dev/null
+# 复用一条 SSH 连接，标准输出只传带序号的 WAV，私有 FIFO 只回传 JSON。
+# 不设置并发时保留原串行协议，便于回退。
+if [[ -n ${SPEECH_PARALLEL:-} ]]; then
+ [[ $SPEECH_PARALLEL =~ ^[1-6]$ && ${1:-1} =~ ^[1-9][0-9]{0,7}$ ]] || exit 2
+ pipe=$(mktemp -d "$PWD/stream.XXXXXXXX")
+ trap 'if [[ -p "$pipe/back" ]]; then unlink "$pipe/back"; fi; rmdir "$pipe"' EXIT
+ mkfifo "$pipe/back"
+ docker exec -i immich_video_speech /speech stream "${1:-1}" <"$pipe/back" |
+   "${remote[@]}" "cd UnimichSpeech && speech.exe stream $SPEECH_PARALLEL" >"$pipe/back"
+ exit 0
+fi
 for ((i=0;i<${1:-1};i++)); do
  coproc JOB { docker exec -i immich_video_speech /speech bulk; }
  pid=$JOB_PID

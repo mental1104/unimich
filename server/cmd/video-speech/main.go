@@ -33,7 +33,7 @@ func inventory(ctx context.Context, bulk bool) ([]asset, error) {
 		return nil, err
 	}
 	defer conn.Close(ctx)
-	// 全量每次只领取下一条；增量每两分钟汇总一次全库状态。
+	// 全量按当前版本读取待办页；增量每两分钟汇总一次全库状态。
 	query := `select a.id::text,coalesce(v."fileSHA1",a."contentChecksum",a.checksum),a.duration,
  case when t.id is null or (t.state='subtitles' and s."transcriptId" is distinct from t.id) then coalesce(o.path,(select path from fork_iphone_source_snapshot where "sourceId"=coalesce(a."backupSourceId",a.id) and checksum=a."contentChecksum"),a."originalPath") else '' end,
  a."createdAt">=$1::timestamptz,case when t.state='subtitles' and s."transcriptId" is distinct from t.id then '' else coalesce(t.state,'') end
@@ -142,6 +142,10 @@ func process(ctx context.Context, a asset, bulk bool) (result, error) {
 			return result{}, invalid
 		}
 	}
+	return validateGPU(r)
+}
+
+func validateGPU(r result) (result, error) {
 	if r.Device != "cuda" {
 		return result{}, invalid
 	}
@@ -224,6 +228,10 @@ func run(ctx context.Context, bulk bool) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+	return finish(ctx, *a, r, err, bulk, start)
+}
+
+func finish(ctx context.Context, a asset, r result, err error, bulk bool, start time.Time) error {
 	if err != nil {
 		if bulk && err != badAudio {
 			return invalid
@@ -245,7 +253,7 @@ func run(ctx context.Context, bulk bool) error {
 	if r.Device == "" {
 		r.Device = "nas"
 	}
-	if err := save(ctx, *a, r); err != nil {
+	if err := save(ctx, a, r); err != nil {
 		return err
 	}
 	os.Remove(a.key + ".retry")
@@ -256,6 +264,24 @@ func run(ctx context.Context, bulk bool) error {
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if len(os.Args) > 1 && os.Args[1] == "stream" {
+		if len(os.Args) != 3 {
+			log.Fatal("invalid stream arguments")
+		}
+		n, err := strconv.Atoi(os.Args[2])
+		if err != nil || n < 1 {
+			log.Fatal("invalid stream size")
+		}
+		if runtime.GOOS == "windows" {
+			err = serve(ctx, n)
+		} else {
+			err = stream(ctx, n)
+		}
+		if err != nil {
+			log.Fatalf("stream interrupted (%T)", err)
+		}
+		return
+	}
 	if runtime.GOOS == "windows" {
 		if windows(ctx) != nil {
 			log.Fatal("GPU inference failed")
