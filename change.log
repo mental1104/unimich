@@ -1,3 +1,9 @@
+2026-12-18 | Unimich 私有只读 MCP 与 OpenAI Secure MCP Tunnel
+- 来源 dev de8632e2f，集成于 39751bb5f，沿用 Immich v3.4.2，未同步上游。新增 server/mcp 独立 Go 模块、测试、镜像和 Compose 配置。保留 Fork Go 搜索和权限机制，复用 metadata、smart、statistics，未改 API、SDK、数据库及客户端。
+- 仅支持时间线检索、语义搜索、单项基础信息与筛选计数，含已加入时间线的伙伴分享。独立只读图库密钥、回环监听、静态认证、限流及返回字段白名单。单人私有 Tunnel 共用图库身份，无逐用户 OAuth。OAuth 探测返回 404。
+- Mac Go 1.27.4 测试、竞态检测和 vet 通过。NAS linux/amd64 unimich-api:mcp-1218-r3 归档及配置摘要核对通过。Tunnel Client 0.0.20 初始化和 ready 通过，真实图库四工具调用成功，匿名 401、锁定范围拒绝、单项 ID 一致。NAS 内核不支持容器 PID 上限。清理临时二进制、传输包及已核验本地镜像，BuildKit 残留 0。ChatGPT 账号端添加插件和对话调用未验证，官方移动客户端未验证。
+- 如权限范围异常或影响图库，执行 docker compose --profile tunnel down 并撤销专用图库密钥，停用独立 Tunnel。无需数据回退。
+
 2026-12-18 | iOS 蜂窝与 VPN 视频按缓冲位置预热相邻画质
 - 来源 dev de8632e2f，沿用 Immich v3.4.2、Remmich 86410ce84，未同步上游。沿用现有 Fork 移动 HEVC 清单、鉴权、同一会话和 HEAD 分片接口，服务端、API、SDK 与数据库不变。保持本地媒体路径和直连 Wi-Fi 原画接力策略。
 - OriginalVideoNetworkPolicy、VideoPlaybackSession、ForkHLSPlayback 和对应测试。稳定 5 秒达到 2.2 Mbps 且已有 12 秒缓冲时允许尝试 720p。按初始分辨率与缓冲尾部为升档请求相邻档预热，降档或销毁时取消。480p 起播后提前请求第 8 号分片。边界和回退见 server/docs/fork-hls-mobile.md。

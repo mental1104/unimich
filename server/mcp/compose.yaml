@@ -1,0 +1,45 @@
+name: unimich-mcp
+x-common: &common
+  user: "${NAS_UID}:${NAS_GID}"
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  mem_limit: 128m
+  pids_limit: 64
+  logging:
+    options:
+      max-size: "2m"
+      max-file: "2"
+
+services:
+  mcp:
+    <<: *common
+    image: ${MCP_IMAGE:?set MCP_IMAGE}
+    networks: [library]
+    volumes:
+      - ./private:/run/secrets:ro
+  tunnel:
+    <<: *common
+    profiles: [tunnel]
+    image: alpine:3.20
+    network_mode: service:mcp
+    depends_on: [mcp]
+    entrypoint: /tunnel-client
+    command:
+      - run
+      - --control-plane.tunnel-id=${TUNNEL_ID}
+      - --control-plane.api-key=file:/runtime.key
+      - --mcp.server-url=url=http://127.0.0.1:8877/mcp
+      - "--mcp.extra-headers=X-Unimich-MCP: file:/bearer"
+      - "--mcp.discovery-extra-headers=X-Unimich-MCP: file:/bearer"
+      - --mcp.max-concurrent-requests=2
+    volumes:
+      - ${TUNNEL_BINARY}:/tunnel-client:ro
+      - ${TUNNEL_KEY}:/runtime.key:ro
+      - ./private/bearer:/bearer:ro
+
+networks:
+  library:
+    external: true
+    name: immich_default
