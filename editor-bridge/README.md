@@ -91,6 +91,22 @@ Mac 与 Windows 都使用用户主目录下的 `.config/unimich/resolve.json`。
 
 只有已经配置免交互 SSH 且核实主机密钥的受信任客户端可开启 StartNAS。开启后，通过 SSH 标准输入传递图库来源和只读 API Key，NAS 挂载进程在内存中持有凭据直至退出。已有挂载沿用启动它的凭据。NAS 重启后先打开启用 StartNAS 的素材中心再开工程。停用时先退出剪辑程序，在 NAS 以挂载用户执行 `fusermount -u "$(realpath ~/UnimichMedia/Originals)"`，再按需更换密钥或程序。
 
+### Resolve 跨平台项目库
+
+两台机器使用同一个项目库。先在一端保存并关闭工程，等锁释放，再在另一端打开。备份工程后，在 Resolve 偏好设置的媒体存储中配置本地根目录和另一端的映射根目录。将专用路径放在覆盖它的 home 映射前。下表中的本机目录要展开为实际绝对路径，NAS 名称要与已登录的共享一致。
+
+| Mac 本地目录 | Windows 本地目录 |
+| --- | --- |
+| `~/Unimich Media` | `\\NAS\home\UnimichMedia\Resolve` |
+| `~/NAS/UnimichUUID/Originals` | `\\NAS\home\UnimichMedia\Originals` |
+| `~/NAS/UnimichHome/music`（使用此音乐目录时） | `\\NAS\home\music` |
+
+Resolve 21.2.1 在 Mac 上读取 Windows 工程时会将 UNC 转换为单斜杠开头的路径。Mac 的 MappedRoot 应填 `/NAS/home/UnimichMedia/Originals` 等规范化路径，将 NAS 换成 Windows 实际使用的主机名。Windows 的 Root 保持 UNC，MappedRoot 填 Mac 的绝对路径。
+
+在 Mac 的 resolve.json 中加入 `"ResolveAliases":true` 以启用批次同步，默认关闭。需要已核验主机密钥并能免交互 SSH 登录同一 NAS 私人账号。每次准备标准 Resolve 批次时，桥接程序在该账号的 UnimichMedia/Resolve 下按日期、批次、Media、UUID、原文件名建立相对符号链接。原片仍由 Originals 提供，SMB 必须能读取共享内的链接。同步冲突会停止交付，已建立的同目标链接可以重试。关闭配置保留旧引用。Mac 和 NAS 重启后先确认 SMB 挂载和 UUID 服务可用。
+
+对旧工程，使用已安装的 editor-bridge 执行 `editor-bridge -sync-resolve "$HOME/Unimich Media/日期/批次"`。只接受标准批次及其原始 UUID 链接。其他本地文件仍需单独配置共享。恢复旧偏好设置前先关闭 Resolve，保留工程引用的批次和 NAS 链接。
+
 Windows x64 安装、跨平台 unimich 链接和拖放说明见 [Windows 素材中心](windows/README.md)。
 
 ## 按素材 ID 交接或重开

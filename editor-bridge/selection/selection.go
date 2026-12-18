@@ -133,6 +133,11 @@ func (s Client) stage(root string, ids []string, mount string) error {
 	if err := os.WriteFile(filepath.Join(root, "selection.tsv"), []byte(index.String()), 0600); err != nil {
 		return err
 	}
+	if home, e := os.UserHomeDir(); e == nil && mount == filepath.Join(home, "NAS", "UnimichUUID", "Originals") {
+		if err := SyncAliases(root, s.base); err != nil {
+			return err
+		}
+	}
 	complete = true
 	return nil
 }
