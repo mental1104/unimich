@@ -52,42 +52,71 @@ func (s Client) ResolveRoot() (string, error) {
 	if runtime.GOOS == "windows" {
 		return networkRoot(ip), nil
 	}
-	mount := filepath.Join(home, "NAS", "UnimichUUID")
-	if err := os.MkdirAll(mount, 0700); err != nil {
+	mount, err := MountResolveShare(home, ip, false)
+	if err != nil {
 		return "", err
-	}
-	if info, err := os.Lstat(mount); err != nil || !info.IsDir() {
-		return "", os.ErrInvalid
-	}
-	remote := "//" + cfg.Host + "/home/UnimichMedia"
-	if !mounted(mount, remote) {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		if exec.CommandContext(ctx, "/sbin/mount_smbfs", "-N", "-o", "ro,nobrowse", remote, mount).Run() != nil || !mounted(mount, remote) {
-			return "", errors.New("NAS 只读共享未连接，请在访达连接 home 后重试。未下载原片")
-		}
 	}
 	return filepath.Join(mount, "Originals"), nil
 }
 
-func mounted(dir, remote string) bool {
+// MountResolveShare 只复用登录会话的 SMB 认证。音乐和 UUID 路径必须与 Resolve 映射一致。
+func MountResolveShare(home string, ip netip.Addr, fullHome bool) (string, error) {
+	if !ip.Is4() || !ip.IsPrivate() {
+		return "", os.ErrInvalid
+	}
+	dir, share := "UnimichUUID", "/home/UnimichMedia"
+	if fullHome {
+		dir, share = "UnimichHome", "/home"
+	}
+	base := filepath.Join(home, "NAS")
+	mount := filepath.Join(base, dir)
+	for _, path := range []string{base, mount} {
+		if err := os.Mkdir(path, 0700); err != nil && !os.IsExist(err) {
+			return "", err
+		}
+		if info, err := os.Lstat(path); err != nil || !info.IsDir() {
+			return "", os.ErrInvalid
+		}
+	}
+	remote := "//" + ip.String() + share
 	data, err := exec.Command("/sbin/mount").Output()
 	if err != nil {
-		return false
+		return "", err
 	}
-	for _, line := range strings.Split(string(data), "\n") {
-		source, flags, ok := strings.Cut(line, " on "+dir+" (smbfs, ")
+	ok, occupied := mountState(string(data), mount, remote)
+	if ok {
+		return mount, nil
+	}
+	if occupied {
+		return "", errors.New("mount point in use")
+	}
+	entries, err := os.ReadDir(mount)
+	if err != nil || len(entries) != 0 {
+		return "", errors.New("mount point not empty or inaccessible")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	// 选片器与登录任务可能同时到达，以最终实际挂载为准。
+	_ = exec.CommandContext(ctx, "/sbin/mount_smbfs", "-N", "-o", "ro,nobrowse", remote, mount).Run()
+	data, err = exec.Command("/sbin/mount").Output()
+	if ok, _ = mountState(string(data), mount, remote); err != nil || !ok {
+		return "", errors.New("NAS 只读共享未连接，请在访达连接 home 后重试。未下载原片")
+	}
+	return mount, nil
+}
+
+func mountState(data, dir, remote string) (ready, occupied bool) {
+	for _, line := range strings.Split(data, "\n") {
+		source, flags, ok := strings.Cut(line, " on "+dir+" (")
 		if !ok {
 			continue
 		}
 		if _, host, found := strings.Cut(source, "@"); found {
 			source = "//" + host
 		}
-		if source == remote && strings.Contains(", "+strings.TrimSuffix(flags, ")")+",", ", read-only,") {
-			return true
-		}
+		return source == remote && strings.HasPrefix(flags, "smbfs, ") && strings.Contains(", "+strings.TrimSuffix(flags, ")")+",", ", read-only,"), true
 	}
-	return false
+	return false, false
 }
 
 // Resolve 只依赖 UUID 和媒体扩展名。文件名、目录、容器路径均不参与原片寻址。

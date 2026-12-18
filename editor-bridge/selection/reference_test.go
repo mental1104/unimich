@@ -31,3 +31,26 @@ func TestUUIDReference(t *testing.T) {
 		t.Fatal("symbolic link")
 	}
 }
+
+func TestResolveMountIdentity(t *testing.T) {
+	const dir = "/Users/test user/NAS/UnimichUUID"
+	const remote = "//192.168.1.5/home/UnimichMedia"
+	for _, tc := range []struct {
+		source, flags string
+		ready, used   bool
+	}{
+		{"//user@192.168.1.5/home/UnimichMedia", "smbfs, nodev, read-only, nobrowse", true, true},
+		{remote, "smbfs, read-only", true, true},
+		{remote, "smbfs, nodev", false, true},
+		{remote, "apfs, read-only", false, true},
+		{"//other/home", "smbfs, read-only", false, true},
+	} {
+		line := tc.source + " on " + dir + " (" + tc.flags + ")\n"
+		if ok, used := mountState(line, dir, remote); ok != tc.ready || used != tc.used {
+			t.Fatal(line, ok, used)
+		}
+		if ok, used := mountState(line, dir+"2", remote); ok || used {
+			t.Fatal("prefix matched")
+		}
+	}
+}

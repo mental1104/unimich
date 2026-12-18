@@ -1,3 +1,8 @@
+2026-12-19 | Resolve 登录后自动恢复 SMB 访问
+- 基于 dev fb7d7c9ff，沿用官方 v3.4.2，未同步上游。editor-bridge/cmd/resolve-mount、selection/reference.go、macos 和 windows 安装脚本复用登录会话，Mac 校验并只读挂载 UUID 与 home，Windows 核对主机 IPv4 后访问保存的 UNC。登录触发并定期重试。保留跨平台映射及 NAS 内存授权，不改 API、数据库、移动客户端或工程。使用、换机和停用见 editor-bridge/resolve/auto-mount.md。
+- ./unimich editor-bridge check、Go 测试、Mac 与 Windows amd64 vet、签名与包校验通过。Mac 登录代理已部署，两处空闲只读挂载卸载后定时任务自行恢复，57/57 个素材首尾和 FLAC 文件头尾可读。Windows 10 当前用户普通权限任务登录和周期触发器已注册，重复执行返回 0，列出 57 条引用并抽读 3 条首尾成功。保留正在打开的 Resolve 21.2.1 工程，未验证两机实际重启、Windows 断网恢复或 NAS 重启。
+- 复用 Mac 桥接缓存并原位升级签名程序，清理传输及打包副本，安装包、检查日志和旧桥接约 16 MiB 留在 20261219-resolve-mount。出现异常按文档停用登录任务，必要时恢复 bridge.before，保留共享、凭据和素材引用。
+
 2026-12-18 | Resolve 跨平台自动重连
 - 基于 dev d08fd9cec，沿用官方 v3.4.2，未同步上游。editor-bridge 的 selection、main.go 和 README 增加可选 ResolveAliases 与旧批次 -sync-resolve。保留 Fork 的 UUID 只读原片和本机批次，按原相对路径在私人 NAS 共享内创建链接，冲突停止。未改 API、数据库结构或移动客户端。
 - ./unimich editor-bridge check、Windows amd64 go vet、同步重试、目录逃逸与同名文件保护测试通过。Mac 原位更新签名桥接程序，两端备份并配置 Resolve 媒体存储映射。Windows 10 实读三批 57 条引用的文件属性。Resolve 21.2.1 两端先后打开同一项目库工程并从头播到 90 秒，Windows 检视器与音轨电平变化，最终启动日志无文件打开错误。独立 Windows 工程在 Mac 使用单斜杠映射恢复，实播约 4 秒。未验证逐帧丢帧、音画同步、重启挂载或新批次完整 GUI 流程。
