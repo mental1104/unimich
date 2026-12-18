@@ -10,6 +10,7 @@ import (
 )
 
 func (s *Server) exploreRoutes(r chi.Router) {
+	s.route(r, "POST", "/api/fork/search/aggregate", "asset.statistics", false, s.searchAggregate)
 	s.route(r, "POST", "/api/fork/search/explore", "asset.read", false, s.searchForkExplore)
 }
 

@@ -1,3 +1,9 @@
+2026-12-18 | Unimich MCP 多维聚合、真实元数据枚举与摄影详情
+- 来源 dev 13739aa01，合入基线 62a81badf，沿用官方 v3.4.2，未同步上游。隔离构建复现线上 speech-db 二进制并保留已上线的字幕搜索。server/internal 的 domain、ports、application、postgres、httpapi 新增 POST /api/fork/search/aggregate，同时要求 asset.read 和 asset.statistics，复用本人及时间线伙伴权限。无迁移，未改官方 API、SDK 或客户端。
+- server/mcp 新增 aggregate_assets、list_metadata_values，get_asset_metadata 增加文件名、大小、时长和筛选后的 EXIF。分组按显式时区、时间左闭右开，支持分桶、存储、收藏与拍摄估算。默认排除归档，只允许显式包含本人归档。截图、连拍、RAW/JPEG 为规则估算。精确 GPS、路径、人物仍不返回。短时突发等待配额最多两秒。
+- Mac Go 1.27.4 MCP race、vet、应用及 HTTP 权限测试通过。postgres 测试包依赖 Linux 文件系统接口，原生 macOS 编译失败，改在隔离 Linux PostgreSQL 17 上运行 TestSearchAggregate 通过。NAS linux/amd64 API mcpstats-1218-r1 和 MCP mcp-1218-stats2 已核验摘要上线，API healthy、未认证 401，Tunnel Client 0.0.20 ready。NAS 回环真实图库 11 次连续查询成功，五年三维分组一次返回、与旧统计总数一致，详情、枚举翻页、分桶和合并实测。ChatGPT 刷新后端到端、官方客户端和全量回归未验证。
+- 完整镜像导出首次空间不足，复用已核对的基础层和 Apple Container 增量层，经 regctl 在内置盘导出完整 Docker 包。已清理失败导出、临时镜像、归档和测试二进制，BuildKit 已删除导出残留 0。权限或统计异常时先切回 MCP mcp-1218-r3，再按当前生产变更核对 API speech-db-1218-r1 回退配置。
+
 2026-12-18 | 视频对白分段入库、统一检索和 Web 播放定位
 - 来源 dev 13739aa01，Web 基线 845cc791c，沿用 Immich v3.4.2，未同步上游。server/cmd/video-speech 和 docker/video-speech/bulk.sh 保留 NAS 增量、Windows 全量分工，使用 server/db/maintenance/video-speech.sql 的转写、分段和搜索表事务发布，旧 JSON/SRT 不再参与判重。保留原片、官方协议和 DAG 入口。
 - Go postgres、application、domain 和 httpapi 为 Fork 统一搜索增加可选 speech、按序号加载对白的 POST 接口、版本与权限复核。Web SearchResults、GalleryViewer、SpeechHit 和 VideoNativeViewer 提供摘要、展开和一次定位，补充三种语言及两份服务端文档。未改原生客户端或官方 SDK。
