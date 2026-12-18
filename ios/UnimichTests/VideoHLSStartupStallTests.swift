@@ -26,6 +26,14 @@ extension VideoHLSStartupStallTests {
         }
     }
 
+    @Test func nativePrerollOnlyForHighBitrateOriginals() {
+        #expect(VideoPlaybackSession.useNativePreroll(bitrate: 70_000_000))
+        #expect(VideoPlaybackSession.useNativePreroll(bitrate: 115_400_000))
+        for rate: Double? in [nil, 56_000_000, 69_999_999, .infinity, .nan] {
+            #expect(!VideoPlaybackSession.useNativePreroll(bitrate: rate))
+        }
+    }
+
     @Test func cachedBytesCannotReplacePlayerBuffer() {
         for loaded: Double in [0, 0.642, 1.99, 3.556, 5.99, .nan, .infinity] {
             #expect(!VideoPlaybackSession.canHandoff(position: 12, stable: 10, ahead: 8.05, loaded: loaded, rateRatio: 2))

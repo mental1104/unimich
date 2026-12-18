@@ -381,8 +381,10 @@ final class VideoPlaybackSession {
                 let hls: AVURLAsset?
                 if let reusable {
                     let revision = media.videoNetworkRevision
+                    // 高码率原片不一定能接管，沿用移动端测速选档，避免长时间锁在 720p。
+                    let forceLow = stageOriginal && !Self.useNativePreroll(bitrate: originalBitrate)
                     let choice = mobileHD && autoplay && !attemptedAdaptiveRecovery
-                        ? await reusable.selectHD(recentFast: stageOriginal ? nil : media.recentHLSRate(), currentHD: stageOriginal ? false : nil)
+                        ? await reusable.selectHD(recentFast: forceLow ? nil : media.recentHLSRate(), currentHD: forceLow ? false : nil)
                         : .automatic
                     try Task.checkCancellation()
                     guard accepts(generation: preparationGeneration), media.scope == preparationScope,
@@ -392,7 +394,7 @@ final class VideoPlaybackSession {
                     if revision == media.videoNetworkRevision, let fast = choice.measuredFast {
                         media.rememberHLSRate(fast: fast)
                     }
-                    usingHighPlaylist = !stageOriginal && selected != nil && choice.measuredFast != false
+                    usingHighPlaylist = !forceLow && selected != nil && choice.measuredFast != false
                     hls = try reusable.asset(mobileHD: mobileHD, selected: selected)
                 } else {
                     hls = originalTransport ? nil : try await AuthenticatedVideoStreamSource.nativeHLSAssetIfNeeded(configuration: configuration)
@@ -443,7 +445,7 @@ final class VideoPlaybackSession {
             applyNowPlayingMetadata(to: item)
             item.preferredForwardBufferDuration = 10
             // 高清清单只含源片可用的 720p/1080p 档，由 AVPlayer 根据分片下载速度与缓冲切换。
-            let startLow = stageOriginal || (mobileHD && forkPlayback != nil && !usingHighPlaylist && media.recentHLSRate() == false)
+            let startLow = (stageOriginal && !usingHighPlaylist) || (mobileHD && forkPlayback != nil && !usingHighPlaylist && media.recentHLSRate() == false)
             hlsStartupCapReleased = mobileHD && forkPlayback != nil && !startLow
             if selectedNativeHLS, !hlsStartupCapReleased {
                 item.preferredPeakBitRate = startLow ? 2_400_000 : (panoramaKind == .insta360 ? 500_000 : 1_500_000)
@@ -1266,6 +1268,12 @@ final class VideoPlaybackSession {
         return longEdge >= 3840 && bitrate >= 25_000_000
     }
 
+    // 高码率多轨原片由系统协调音视频回读，只依据播放器实际可播的时间交接。
+    nonisolated static func useNativePreroll(bitrate: Double?) -> Bool {
+        guard let bitrate, bitrate.isFinite else { return false }
+        return bitrate >= 70_000_000
+    }
+
     nonisolated static func canHandoff(
         position: Double, stable: Double, ahead: Double, loaded: Double, rateRatio: Double
     ) -> Bool {
@@ -1285,6 +1293,8 @@ final class VideoPlaybackSession {
         handoffTask = Task { @MainActor [weak self, weak media] in
             var source: AuthenticatedVideoStreamSource?
             var warmup: Task<Void, Never>?
+            let native = Self.useNativePreroll(bitrate: self?.originalBitrate)
+            let requiredHLSBuffer = native ? 8.0 : 3.0
             let staging = AVPlayer()
             staging.isMuted = true
             staging.allowsExternalPlayback = false
@@ -1318,23 +1328,27 @@ final class VideoPlaybackSession {
                     continue
                 }
                 guard current.duration.seconds - position > 9,
-                      Self.bufferedSecondsAhead(timeRanges: current.loadedTimeRanges, currentSeconds: position) >= (started == nil ? 3 : 1.5) else {
+                      Self.bufferedSecondsAhead(timeRanges: current.loadedTimeRanges, currentSeconds: position) >= (started == nil ? requiredHLSBuffer : 1.5) else {
                     if started != nil { return }
                     continue
                 }
                 let now = ProcessInfo.processInfo.systemUptime
                 guard let started, let item = staging.currentItem else {
-                    guard let config = try? media.videoStreamConfiguration(assetID: assetID, original: true),
-                          let original = try? AuthenticatedVideoStreamSource(configuration: config, parallelOriginal: true,
-                                                                                   originalBitrate: originalBitrate)
-                    else { return }
-                    source = original
-                    original.setStagingLimit(AuthenticatedVideoStreamSource.stagingReadLimit(
-                        position: position, bitrate: originalBitrate
-                    ))
-                    let item = AVPlayerItem(asset: original.asset)
-                    // 前向缓存由 Range 源维护。避免播放器先拉取长区间、再回读已释放的起播数据。
-                    item.preferredForwardBufferDuration = 2
+                    guard let config = try? media.videoStreamConfiguration(assetID: assetID, original: true) else { return }
+                    let item: AVPlayerItem
+                    if native {
+                        guard let asset = try? AuthenticatedVideoStreamSource.nativeOriginalAsset(configuration: config, allowsCellular: false) else { return }
+                        item = AVPlayerItem(asset: asset)
+                    } else {
+                        guard let original = try? AuthenticatedVideoStreamSource(configuration: config, parallelOriginal: true,
+                                                                                 originalBitrate: originalBitrate) else { return }
+                        source = original
+                        original.setStagingLimit(AuthenticatedVideoStreamSource.stagingReadLimit(
+                            position: position, bitrate: originalBitrate
+                        ))
+                        item = AVPlayerItem(asset: original.asset)
+                    }
+                    item.preferredForwardBufferDuration = native ? VideoStreamBufferPolicy.targetSeconds : 2
                     staging.replaceCurrentItem(with: item)
                     staging.seek(to: player.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: { _ in })
                     staging.play()
