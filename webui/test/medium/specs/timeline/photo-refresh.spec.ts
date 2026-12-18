@@ -20,11 +20,9 @@ test('rating outside the active filter reloads the timeline and keeps unrelated 
   await page.goto(Route.photos());
   await app.timeline.thumbnail(other).click({ modifiers: ['ControlOrMeta'] });
   await app.timeline.thumbnail(photo).click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'rate_asset', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByTestId('star').first().click();
+  await page.getByRole('menuitem', { name: 'rate_asset', exact: true }).hover();
   const before = api.getTimeBuckets.calls.length;
-  await dialog.getByRole('button', { name: 'confirm', exact: true }).click();
+  await page.getByRole('menu', { name: 'rate_asset' }).getByRole('menuitem').nth(4).click();
   await expect.poll(() => api.getTimeBuckets.calls.length).toBe(before + 1);
   expect(api.updateAsset).toHaveBeenCalledWith({ params: { id: photo.id }, body: { rating: 1 } });
   expect(api.getTimeBuckets.calls.at(-1)?.params?.ratings).toBe('5,4,3,0');
@@ -67,10 +65,8 @@ test('random removes a rejected rating without reshuffling the other photos', as
   api.on({ searchRandom: () => ({ json: photos }) });
   await page.goto(Route.randomPhotos());
   await app.timeline.thumbnail(photos[1]).click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'rate_asset', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByTestId('star').first().click();
-  await dialog.getByRole('button', { name: 'confirm', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'rate_asset', exact: true }).hover();
+  await page.getByRole('menu', { name: 'rate_asset' }).getByRole('menuitem').nth(4).click();
   await expect(app.timeline.thumbnail(photos[1])).toHaveCount(0);
   await expect(app.timeline.thumbnail(photos[0])).toBeVisible();
   await expect(app.timeline.thumbnail(photos[2])).toBeVisible();

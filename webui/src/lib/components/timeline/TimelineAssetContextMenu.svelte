@@ -4,14 +4,18 @@
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
+  import { saveAssetRating } from '#lib/queries/asset.query.ts';
   import {
     getAssetBulkContextMenuActions,
     getAssetContextMenuActions,
+    type AssetMenuItem,
   } from '#lib/services/asset-context-menu.service.ts';
   import { deleteAssets, type OnDelete, type OnUndoDelete } from '#lib/utils/actions.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import type { AlbumResponseDto } from '@immich/sdk';
-  import { menuManager } from '@immich/ui';
+  import { Icon, Text } from '@immich/ui';
+  import { mdiCheck, mdiChevronRight, mdiStar, mdiStarOutline } from '@mdi/js';
+  import { DropdownMenu } from 'bits-ui';
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
 
@@ -38,11 +42,26 @@
       onUndoDelete,
     );
   let anchor: HTMLDivElement | undefined = $state();
+  let menu = $state.raw<AssetMenuItem[]>([]);
+  const panel =
+    'z-70 flex max-h-[calc(100dvh-16px)] flex-col gap-1 overflow-y-auto rounded-xl border bg-light-100 p-1 shadow-md outline-none dark:border-light-300';
+  const row =
+    'flex cursor-pointer items-center gap-1 rounded-lg p-1 outline-none select-none data-highlighted:bg-light-200';
+
+  async function rate(item: Extract<AssetMenuItem, { assetIds: string[] }>, rating: number | null) {
+    if (item.isCurrent && !item.isCurrent()) return;
+    try {
+      await saveAssetRating(item.assetIds, rating);
+    } catch (error) {
+      handleError(error, $t('errors.unable_to_set_rating'));
+    }
+  }
+
   let pending: AbortController | undefined;
 
   // 从加载照片到菜单关闭，Escape 只应取消本次菜单操作。
   export function isActive() {
-    return pending !== undefined;
+    return pending !== undefined || menu.length > 0;
   }
 
   // 离开页面或进入专用选择器后，尚未完成的读取不能再弹出旧照片菜单。
@@ -100,7 +119,7 @@
       if (items.length === 0) return;
       anchor.style.left = `${x}px`;
       anchor.style.top = `${y}px`;
-      await menuManager.show({ target: anchor, items, 'aria-label': $t('actions') });
+      menu = items;
     } catch (error) {
       if (!request.signal.aborted) handleError(error, $t('error_retrieving_asset_information'));
     } finally {
@@ -111,3 +130,77 @@
 </script>
 
 <Portal><div bind:this={anchor} class="pointer-events-none fixed size-0"></div></Portal>
+
+{#snippet label(item: AssetMenuItem)}
+  {#if item.icon}<Icon icon={item.icon} class="m-2 shrink-0" />{/if}
+  <Text class="grow text-start font-medium" size="medium">{item.title}</Text>
+{/snippet}
+
+{#if anchor && menu.length > 0}
+  <DropdownMenu.Root
+    open
+    onOpenChange={(open) => {
+      if (!open) menu = [];
+    }}
+  >
+    <DropdownMenu.Portal>
+      <DropdownMenu.Content
+        customAnchor={anchor}
+        side="bottom"
+        align="start"
+        collisionPadding={8}
+        aria-label={$t('actions')}
+        class={`${panel} w-3xs`}
+      >
+        {#each menu as item (item.title)}
+          {#if 'assetIds' in item}
+            <DropdownMenu.Sub>
+              <DropdownMenu.SubTrigger textValue={item.title} class={`${row} data-[state=open]:bg-light-200`}>
+                {@render label(item)}
+                <Icon icon={mdiChevronRight} class="me-2" />
+              </DropdownMenu.SubTrigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.SubContent
+                  align="start"
+                  sideOffset={4}
+                  collisionPadding={8}
+                  aria-label={item.title}
+                  class={`${panel} min-w-40`}
+                >
+                  {#each [5, 4, 3, 2, 1, null] as rating (rating)}
+                    {const name = $t('rating_count', { values: { count: rating ?? 0 } })}
+                    <DropdownMenu.Item
+                      aria-label={name}
+                      textValue={name}
+                      class={`${row} h-9 px-3`}
+                      onSelect={() => rate(item, rating)}
+                    >
+                      {#if rating}
+                        <span class="flex text-primary">
+                          {#each [1, 2, 3, 4, 5] as star (star)}
+                            <Icon icon={star <= rating ? mdiStar : mdiStarOutline} size="18" />
+                          {/each}
+                        </span>
+                      {:else}
+                        <Text size="medium">{name}</Text>
+                      {/if}
+                      {#if item.currentRating === rating}<Icon icon={mdiCheck} class="ms-auto" />{/if}
+                    </DropdownMenu.Item>
+                  {/each}
+                </DropdownMenu.SubContent>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Sub>
+          {:else}
+            <DropdownMenu.Item
+              textValue={item.title}
+              class={row}
+              onSelect={(event) => item.onAction({ action: item, event })}
+            >
+              {@render label(item)}
+            </DropdownMenu.Item>
+          {/if}
+        {/each}
+      </DropdownMenu.Content>
+    </DropdownMenu.Portal>
+  </DropdownMenu.Root>
+{/if}

@@ -3201,7 +3201,7 @@
   "rate_asset_description": "使用数字键 1 到 5 快速为资源评分，按 0 清除评分",
   "rating": "星级",
   "rating_clear": "删除星级",
-  "rating_count": "{count, plural, =0 {未评级} one {# 星} other {# 星}}",
+  "rating_count": "{count, plural, =0 {未评分} one {# 星} other {# 星}}",
   "rating_description": "在信息面板中展示 EXIF 星级",
   "reaction_options": "回复选项",
   "read_changelog": "阅读更新日志",

@@ -1,3 +1,8 @@
+2026-12-18 | Web 照片右键悬停评分
+- 来源 dev c7501e0f7，沿用 Immich v3.4.2，未同步上游。TimelineAssetContextMenu 使用现有 UI 库同版 bits-ui 的子菜单，悬停显示五至一星与未评分，单张标出当前值，右侧不足时翻转。点击直接保存，移除 AssetRatingModal。asset-context-menu.service 保留归属、分享和多选快照校验，asset.query 沿用单张和批量更新及刷新事件，清除仍传 null。简中零星改称未评分。API、SDK、数据库与原生客户端无改动。
+- Mac mini 隔离构建，pnpm 冻结锁文件校验、ESLint、tsc、svelte-check、Vite 通过。NAS Web 首页 03f835b9f2b7，静态文件、健康、ping 和匿名 401 核验通过。Chrome for Testing 156.0.8078.4 线上静态页配模拟 API，评分菜单 13 项通过，含边缘翻转和 Escape，刷新组 6 项串行通过（收藏搜索在并发运行时超时）。另有相簿编辑建议缺模拟、Control 多选及最近添加等 8 项在旧版同样失败。未验证 Safari、生产账号写入及官方客户端。
+- 本轮清理隔离构建、依赖链接和传输包约 240 MiB，保留验证记录。菜单异常时恢复 NAS web-hover-rating-1218/previous.tar.gz 并重启 API，已保存评分不会自动撤销。
+
 2026-12-18 | HLS 移动端滚动缓存与 Worker 孤立会话回收
 - 来源 dev 65bf05b0b，沿用 Immich v3.4.2，未同步上游。保留 Fork QSV 超时重试、移动 HEVC 和 Pocket 3 原画封装。Go Worker 的 application/worker_hls*、app/worker_role、adapters/storage/hls_cache 与 postgres/worker_hls 在专用临时目录启用启动和每 10 分钟清理。先处理过期租约，再按会话加锁复核无租约且至少 30 分钟未改动的已知目录。API、SDK、数据库结构和客户端产品代码不变。
 - 720p 和 1080p 各留 60 片，原画仍留 48 片。新批次按 10 GB 预算留出普通档 64 MB、原画档 400 MB，磁盘不足 5 GiB 暂停新增原画批次。并发写入可能短时超预算。未在生产盘模拟写满，未验证多用户并发峰值或低空间下播放器自动降档。详见 server/docs/fork-hls-mobile.md。

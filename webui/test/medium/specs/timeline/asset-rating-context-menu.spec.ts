@@ -11,7 +11,7 @@ test.beforeEach(async ({ page, api }) => {
 });
 
 for (const rating of [1, 2, 3, 4, 5]) {
-  /** 单张评分必须由鼠标选择并确认，不能仅展示快捷键提示或更改其他已选照片。 */
+  /** 单张评分必须由鼠标明确点选，不能仅展示快捷键提示或更改其他已选照片。 */
   test(`single photo context menu saves ${rating} stars with rating display disabled`, async ({
     page,
     data,
@@ -25,20 +25,15 @@ for (const rating of [1, 2, 3, 4, 5]) {
     await app.timeline.thumbnail(assets[0]).click({ button: 'right' });
     const menu = page.getByRole('menu', { name: 'actions', exact: true });
     await expect(menu.getByRole('menuitem', { name: 'to_favorite', exact: true })).toBeVisible();
-    await menu.getByRole('menuitem', { name: 'rate_asset', exact: true }).click();
-    const dialog = page.getByRole('dialog').filter({ has: page.getByText('rate_asset', { exact: true }) });
-    const confirm = dialog.getByRole('button', { name: 'confirm', exact: true });
-    await expect(confirm).toBeDisabled();
-    await dialog
-      .getByTestId('star')
-      .nth(rating - 1)
-      .click();
-    await expect(confirm).toBeEnabled();
+    await menu.getByRole('menuitem', { name: 'rate_asset', exact: true }).hover();
+    const options = page.getByRole('menu', { name: 'rate_asset', exact: true }).getByRole('menuitem');
+    await expect(options).toHaveCount(6);
     expect(api.updateAsset.calls).toHaveLength(0);
-    await confirm.click();
+    expect(api.updateAssets.calls).toHaveLength(0);
+    await options.nth(5 - (rating ?? 0)).click();
     expect(api.updateAsset).toHaveBeenCalledWith({ params: { id: assets[0].id }, body: { rating } });
     expect(api.updateAssets.calls).toHaveLength(0);
-    await expect(dialog).toHaveCount(0);
+    await expect(menu).toHaveCount(0);
     await expect(app.timeline.thumbnail(assets[1])).toHaveAttribute('data-selected', 'true');
   });
 }
@@ -63,18 +58,12 @@ for (const rating of [4, null]) {
     await app.timeline.thumbnail(assets[0]).click({ button: 'right' });
     const menu = page.getByRole('menu', { name: 'actions', exact: true });
     await expect(menu.getByRole('menuitem', { name: 'unfavorite', exact: true })).toBeVisible();
-    await menu.getByRole('menuitem', { name: 'rate_asset', exact: true }).click();
-    const dialog = page.getByRole('dialog').filter({ has: page.getByText('rate_asset', { exact: true }) });
-    const confirm = dialog.getByRole('button', { name: 'confirm', exact: true });
-    await expect(confirm).toBeDisabled();
-    if (rating === null) await dialog.getByRole('button', { name: 'rating_clear', exact: true }).click();
-    else
-      await dialog
-        .getByTestId('star')
-        .nth(rating - 1)
-        .click();
-    await expect(confirm).toBeEnabled();
-    await confirm.click();
+    await menu.getByRole('menuitem', { name: 'rate_asset', exact: true }).hover();
+    const options = page.getByRole('menu', { name: 'rate_asset', exact: true }).getByRole('menuitem');
+    await expect(options).toHaveCount(6);
+    expect(api.updateAsset.calls).toHaveLength(0);
+    expect(api.updateAssets.calls).toHaveLength(0);
+    await options.nth(5 - (rating ?? 0)).click();
     expect(api.updateAssets).toHaveBeenCalledWith({
       body: { ids: assets.slice(0, 2).map((asset) => asset.id), rating },
     });
@@ -83,31 +72,24 @@ for (const rating of [4, null]) {
   });
 }
 
-/** 取消评分草稿不发送写请求，单张当前评分可明确清除为null。 */
-test('canceling a rating draft is read only and clearing a current rating saves null', async ({
-  page,
-  data,
-  api,
-  app,
-}) => {
+/** 移出评分菜单不发送写请求，单张当前评分可明确清除为null。 */
+test('leaving the submenu is read only and clearing a current rating saves null', async ({ page, data, api, app }) => {
   const asset = factory.asset({ ownerId: data.user.id, exifInfo: { rating: 3 }, isFavorite: true });
   data.addAssets(asset);
   await page.goto(Route.photos());
   await app.timeline.thumbnail(asset).click({ button: 'right' });
   const menu = page.getByRole('menu', { name: 'actions', exact: true });
   await expect(menu.getByRole('menuitem', { name: 'unfavorite', exact: true })).toBeVisible();
-  await menu.getByRole('menuitem', { name: 'rate_asset', exact: true }).click();
-  let dialog = page.getByRole('dialog').filter({ has: page.getByText('rate_asset', { exact: true }) });
-  await dialog.getByTestId('star').nth(4).click();
-  await expect(dialog.getByRole('button', { name: 'confirm', exact: true })).toBeEnabled();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
+  const trigger = menu.getByRole('menuitem', { name: 'rate_asset', exact: true });
+  await trigger.hover();
+  const options = page.getByRole('menu', { name: 'rate_asset', exact: true }).getByRole('menuitem');
+  await expect(options).toHaveCount(6);
+  expect((await options.first().boundingBox())!.x).toBeGreaterThan((await trigger.boundingBox())!.x);
+  await menu.getByRole('menuitem', { name: 'unfavorite', exact: true }).hover();
+  await expect(options).toHaveCount(0);
   expect(api.updateAsset.calls).toHaveLength(0);
-  await app.timeline.thumbnail(asset).click({ button: 'right' });
-  await menu.getByRole('menuitem', { name: 'rate_asset', exact: true }).click();
-  dialog = page.getByRole('dialog').filter({ has: page.getByText('rate_asset', { exact: true }) });
-  await dialog.getByRole('button', { name: 'rating_clear', exact: true }).click();
-  await dialog.getByRole('button', { name: 'confirm', exact: true }).click();
+  await trigger.hover();
+  await options.last().click();
   expect(api.updateAsset).toHaveBeenCalledWith({ params: { id: asset.id }, body: { rating: null } });
 });
 
@@ -193,4 +175,28 @@ test('context menu creates a new tag and applies it to a single photo', async ({
   await dialog.getByRole('button', { name: 'tag_assets', exact: true }).click();
   expect(api.upsertTags).toHaveBeenCalledWith({ body: { tags: ['NewTrip'] } });
   expect(api.bulkTagAssets).toHaveBeenCalledWith({ body: { assetIds: [asset.id], tagIds: [tag.id] } });
+});
+
+test('rating submenu stays on screen at the right edge and Escape leaves the photo unchanged', async ({
+  page,
+  app,
+  data,
+  api,
+}) => {
+  const asset = factory.asset({ ownerId: data.user.id });
+  data.addAssets(asset);
+  await page.goto(Route.photos());
+  await app.timeline.thumbnail(asset).evaluate((node) => {
+    node.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, button: 2, clientX: innerWidth - 8, clientY: 220 }),
+    );
+  });
+  const trigger = page.getByRole('menuitem', { name: 'rate_asset', exact: true });
+  await trigger.hover();
+  const submenu = page.getByRole('menu', { name: 'rate_asset', exact: true });
+  await expect(submenu).toBeInViewport({ ratio: 1 });
+  expect((await submenu.boundingBox())!.x).toBeLessThan((await trigger.boundingBox())!.x);
+  await page.keyboard.press('Escape');
+  await expect(submenu).toHaveCount(0);
+  expect(api.updateAsset.calls).toHaveLength(0);
 });

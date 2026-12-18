@@ -2,14 +2,13 @@ import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manage
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
-import AssetRatingModal from '#lib/modals/AssetRatingModal.svelte';
 import { getAlbumAssetActions, isAlbumEditor } from '#lib/services/album.service.ts';
 import { getAssetActions, getAssetBulkActions, toggleFavoriteAssets } from '#lib/services/asset.service.ts';
 import { downloadArchive } from '#lib/utils/asset-utils.ts';
 import { navigate } from '#lib/utils/navigation.ts';
 import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
 import { AssetTypeEnum, AssetVisibility, type AlbumResponseDto, type AssetResponseDto } from '@immich/sdk';
-import { modalManager, type ActionItem } from '@immich/ui';
+import type { ActionItem } from '@immich/ui';
 import {
   mdiAccountBoxOutline,
   mdiDeleteOutline,
@@ -20,6 +19,17 @@ import {
   mdiStarOutline,
 } from '@mdi/js';
 import type { MessageFormatter } from 'svelte-i18n';
+
+export type AssetMenuItem =
+  | ActionItem
+  | {
+      title: string;
+      icon: string;
+      $if: () => boolean;
+      assetIds: string[];
+      currentRating?: number | null;
+      isCurrent?: () => boolean;
+    };
 
 type TrashAction = (assets: TimelineAsset[]) => Promise<void>;
 
@@ -49,7 +59,7 @@ export function getAssetContextMenuActions(
   album?: AlbumResponseDto,
   onSetPortrait?: (assetId: string) => Promise<void>,
   onSetCover?: (assetId: string) => Promise<void>,
-): ActionItem[] {
+): AssetMenuItem[] {
   if (
     !authManager.authenticated ||
     authManager.isSharedLink ||
@@ -59,7 +69,7 @@ export function getAssetContextMenuActions(
     return [];
   }
   const actions = getAssetActions($t, asset, album);
-  const items: ActionItem[] = [
+  const items: AssetMenuItem[] = [
     {
       title: $t('open'),
       icon: mdiImageOutline,
@@ -86,8 +96,8 @@ export function getAssetContextMenuActions(
       icon: mdiStarOutline,
       // 评分展示偏好只控制信息面板；右键明确编辑评分不应受该显示开关影响。
       $if: () => asset.ownerId === authManager.user.id,
-      onAction: () =>
-        modalManager.show(AssetRatingModal, { assetIds: [asset.id], initialRating: asset.exifInfo?.rating }),
+      assetIds: [asset.id],
+      currentRating: asset.exifInfo?.rating ?? null,
     },
     actions.AddToAlbum,
     actions.Download,
@@ -114,7 +124,7 @@ export function getAssetBulkContextMenuActions(
   $t: MessageFormatter,
   onTrash: TrashAction,
   album?: AlbumResponseDto,
-): ActionItem[] {
+): AssetMenuItem[] {
   const selected = [...assetMultiSelectManager.assets];
   if (
     !authManager.authenticated ||
@@ -128,7 +138,7 @@ export function getAssetBulkContextMenuActions(
   const allOwned = selected.every((asset) => asset.ownerId === authManager.user.id);
   const allFavorite = selected.every((asset) => asset.isFavorite);
   const actions = getAssetBulkActions($t, album);
-  const items: ActionItem[] = [
+  const items: AssetMenuItem[] = [
     {
       title: $t(allFavorite ? 'unfavorite' : 'to_favorite'),
       icon: allFavorite ? mdiHeart : mdiHeartOutline,
@@ -139,7 +149,7 @@ export function getAssetBulkContextMenuActions(
       title: $t('rate_asset'),
       icon: mdiStarOutline,
       $if: () => allOwned,
-      onAction: () => modalManager.show(AssetRatingModal, { assetIds: ids }),
+      assetIds: ids,
     },
     actions.AddToAlbum,
     { title: $t('download'), icon: mdiDownload, onAction: () => downloadArchive('immich', { assetIds: ids }) },
@@ -150,20 +160,21 @@ export function getAssetBulkContextMenuActions(
     actions.RemoveFromAlbum,
     trashItem($t, selected, onTrash),
   ];
+  // 子菜单和普通动作在提交时都要核对打开菜单时的选择快照。
+  const isCurrent = () =>
+    assetMultiSelectManager.assets
+      .map((asset) => asset.id)
+      .sort()
+      .join(',') === signature;
   return items
     .filter((item) => item.$if?.() ?? true)
-    .map((item) => ({
-      ...item,
-      /** @param event 菜单操作上下文，原样传递；选择变化时拒绝旧动作，避免操作另一组照片。 */
-      onAction: async (event: Parameters<ActionItem['onAction']>[0]) => {
-        if (
-          assetMultiSelectManager.assets
-            .map((asset) => asset.id)
-            .sort()
-            .join(',') !== signature
-        )
-          return;
-        await item.onAction(event);
-      },
-    }));
+    .map((item): AssetMenuItem => {
+      if ('assetIds' in item) return { ...item, isCurrent };
+      return {
+        ...item,
+        onAction: (event) => {
+          if (isCurrent()) return item.onAction(event);
+        },
+      };
+    });
 }
