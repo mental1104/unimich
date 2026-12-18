@@ -1,3 +1,8 @@
+## 2026-12-18 | iOS 共享相簿同月等量替换后刷新主时间线
+- 来源 dev c7501e0f7，集成到 64ee256ad，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。保留 Fork 离线目录、伙伴授权、分享快照与分批索引。API、SDK、数据库结构及相簿授权不变。
+- SQLiteLibraryIndexStore 按账号和有效代际比较共享元数据与时间线成员，排除独立伙伴授权的撤回误判，分批首建限已发布月份。LibraryIndexSynchronizer 在普通同步复核差异月份。AlbumIndexController 直读最新列表和变化的相簿，相簿后完成时通知 LibraryIndexController 补读，后台等待补读完成。沿用服务器时间线权限和原子发布，离线时不能即时得知撤权。
+- Unimich 0.7.1 模拟器构建，PartnerTimelineIndexTests、LibraryIndexSynchronizationTests、AlbumCatalogPersistenceTests、LibraryBackgroundSyncTests 共 89 项通过。iPhone 17 Pro 模拟器原位安装，保留旧库，启动增量同步后双向成员差异归零。iPad Pro 11 英寸 M5 模拟器仅验证合成图库同步面板。真机不可用，未安装或验证。未验收全部探索与搜索索引。若出现错误补读或同步阻塞，回退本次 iOS 提交并重装旧版，旧版可能漏掉同月等量替换。
+
 ## 2026-12-18 | Unimich 账号离线图库、统一同步与共享相簿元数据
 - 来源 dev e65db3064，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。保留智能相簿分享快照、伙伴时间线与 HLS。Go API 按 ab46f0534 加已部署的 HLS 源码和本次变更构建，已比对 server/internal 一致。
 - iOS AlbumsStore、AlbumsView、AlbumTimelineReader、SmartAlbumView 从账号 SQLite 读取分区、列表、成员和智能规则。AlbumIndexController 自动分批刷新智能成员，手动同步核对全部规则，完整分页后发布。GallerySyncStatusView 将时间线、相簿、分类和搜索放到图库同步面板，尊重暂停设置。照片备份独立，浏览数据同步不申请系统照片权限。

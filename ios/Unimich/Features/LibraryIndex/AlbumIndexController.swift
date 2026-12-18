@@ -26,6 +26,7 @@ final class AlbumIndexController {
     private let preferences: UserDefaults
     private var scope: MediaAccountScope?
     private var task: Task<Void, Never>?
+    var sharedMonthsChanged: ((MediaAccountScope, Set<String>) -> Void)?
     private(set) var publication = 0
     private(set) var pendingRules = 0
     private(set) var sharedCount = 0
@@ -149,7 +150,8 @@ final class AlbumIndexController {
             }
             do {
                 await transfers?.finishAlbumIndexPass(namespace: scope.cacheNamespace)
-                let albums = try await source.albums()
+                let repository = source as? ImmichTimelineRepository
+                let albums = if let repository { try await repository.foregroundAlbums() } else { try await source.albums() }
                 try Task.checkCancellation()
                 guard self.scope == scope, generation == request else { return }
                 try await store.saveAlbumList(albums, scope: scope)
@@ -211,7 +213,8 @@ final class AlbumIndexController {
                             }
                             reusedAlbums += 1
                         } else {
-                            let reader = AlbumTimelineReader(source: source, albumID: album.id, revision: album.catalogRevision) { [weak self] count in
+                            let live: any TimelineReading = if let repository { try await repository.managementTimelineReader() } else { source }
+                            let reader = AlbumTimelineReader(source: live, albumID: album.id, revision: album.catalogRevision) { [weak self] count in
                                 guard let self, generation == request, self.scope == scope else { return }
                                 processedItemCount = processedBeforeAlbum + count
                             }
@@ -259,6 +262,13 @@ final class AlbumIndexController {
                     } catch {
                         try Task.checkCancellation()
                         failures.append("Shared metadata")
+                    }
+                    // 相簿可能晚于主时间线完成。即使本次撤销与新增相抵也需要再核对旧月。
+                    if let sharedMonthsChanged {
+                        let months = try await local.sharedTimelineChanges(scope: scope)
+                        try Task.checkCancellation()
+                        guard generation == request, self.scope == scope else { return }
+                        if !months.isEmpty { sharedMonthsChanged(scope, months) }
                     }
                     // 自动同步分批填充，手动同步重算成员。完整读到末页才原子替换。
                     for rule in rules.prefix(automatic ? 8 : rules.count) {

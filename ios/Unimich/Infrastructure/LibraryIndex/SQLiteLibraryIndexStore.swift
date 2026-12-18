@@ -4250,3 +4250,38 @@ extension SQLiteLibraryIndexStore {
         return result
     }
 }
+
+extension SQLiteLibraryIndexStore {
+    // 相簿与时间线独立发布。只用 ID 差异定位可疑月份，增删必须由主时间线重新确认。
+    func sharedTimelineChanges(scope: MediaAccountScope) throws -> Set<String> {
+        guard try canRead(scope) else { return [] }
+        let db = try preparedDatabase(scope: scope)
+        let namespace = SQLiteValue.text(scope.cacheNamespace)
+        guard let accepted = try acceptedIndex(scope, database: db),
+              try db.scalarInt64("SELECT 1 FROM album_lists WHERE scope=?", [namespace]) == 1,
+              let certificate = try loadPartnerTimelineCertificate(scope: scope),
+              certificate.allowsIncrementalReuse(generation: accepted.revision, policy: certificate.policy, scope: scope) else { return [] }
+        let partners = certificate.policy.members.filter { $0.inTimeline == true }.map(\.id)
+        let storage = SQLiteValue.int64(accepted.storage)
+        // 伙伴可独立授权。不能因资产缺少相簿来源就把整个伙伴图库标为已撤销。
+        let changed = try db.query("""
+        SELECT DISTINCT substr(a.bucket_key,1,7) FROM assets a
+        WHERE a.scope=? AND a.generation=? AND a.tombstone=0 AND a.is_trashed=0 AND a.visibility='timeline'
+          AND a.owner_id<>? AND lower(a.owner_id) NOT IN (SELECT value FROM json_each(?))
+          AND NOT EXISTS(SELECT 1 FROM shared_metadata x WHERE x.scope=a.scope AND x.asset_id=a.asset_id AND x.owner_id=a.owner_id)
+        UNION
+        SELECT substr(m.bucket_key,1,7) FROM shared_metadata x
+        JOIN album_assets m ON m.scope=x.scope AND m.asset_id=x.asset_id
+        WHERE x.scope=? AND NOT EXISTS(
+            SELECT 1 FROM assets a WHERE a.scope=x.scope AND a.generation=? AND a.asset_id=x.asset_id
+              AND a.owner_id=x.owner_id AND a.tombstone=0 AND a.is_trashed=0 AND a.visibility='timeline')
+        """, [namespace, storage, .text(scope.userID), .text(Self.encode(partners)), namespace, storage]) { $0.text(0) }
+        try Task.checkCancellation()
+        // 分批首建只核对已经发布的月份，未索引月份仍按原批次接续。
+        if certificate.coverage != nil {
+            let counts = try acceptedMonthCounts(scope: scope, generation: accepted.revision) ?? [:]
+            return Set(changed).intersection(counts.keys.map { String($0.prefix(7)) })
+        }
+        return Set(changed)
+    }
+}

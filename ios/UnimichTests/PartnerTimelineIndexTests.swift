@@ -1367,3 +1367,55 @@ extension PartnerTimelineIndexTests {
         #expect(try await search.search(query, continuation: nil, scope: scope, permit: permit).assets.isEmpty)
     }
 }
+
+extension PartnerTimelineIndexTests {
+    @Test @MainActor func independentPartnerAccessSurvivesEmptyAlbumList() async throws {
+        let fixture = try PartnerIndexFixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        let source = PartnerIndexSource(scope: fixture.scope, buckets: try partnerIndexBuckets(partnerEnabled: true), enabled: true)
+        _ = try await LibraryIndexSynchronizer(source: source, store: store).fullSyncAndVerify(scope: fixture.scope)
+        try await store.saveAlbumList([], scope: fixture.scope)
+        #expect(try await store.sharedTimelineChanges(scope: fixture.scope).isEmpty)
+    }
+
+    @Test @MainActor func equalCountSharedReplacementRepairsColdAndOpeningTimeline() async throws {
+        for opening in [false, true] {
+            let fixture = try PartnerIndexFixture()
+            defer { fixture.cleanup() }
+            let scope = fixture.scope
+            let store = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+            var buckets = try partnerIndexBuckets(partnerEnabled: true)
+            let source = PartnerIndexSource(scope: scope, buckets: buckets, enabled: false)
+            let sync = LibraryIndexSynchronizer(source: source, store: store, batchSize: 2)
+            let partial = try await sync.synchronizeRecent(scope: scope)
+            #expect(partial.hasMoreHistory)
+            let album = try #require(try await PreviewAlbumReader().albums().first)
+            try await store.saveAlbumList([album], scope: scope)
+            let id = UUID().uuidString.lowercased()
+            let replacement = try partnerIndexAsset(id, month: "2019-06", owner: partnerIndexPartner)
+            buckets[partnerIndexOldMonth] = [replacement]
+            let bucket = TimelineBucketID(rawValue: partnerIndexOldMonth)
+            let catalog = AlbumCatalog(summaries: [.init(id: bucket, assetCount: 1)], assetsByBucket: [bucket: [replacement]],
+                                       revision: album.catalogRevision, fetchedAt: .now)
+            try await store.saveAlbumCatalog(catalog, scope: scope, albumID: album.id)
+            let item = SharedIndexItem(id: id, owner: partnerIndexPartner, latitude: nil, longitude: nil,
+                                       city: nil, state: nil, country: nil, make: nil, model: nil, lensModel: nil,
+                                       people: nil, themes: nil)
+            try await store.saveSharedIndex([item], requested: [id], scope: scope)
+            #expect(try await store.sharedTimelineChanges(scope: scope).isEmpty)
+            _ = try await sync.fullSyncAndVerify(scope: scope)
+            await source.replace(buckets: buckets, enabled: false)
+            await source.clearReads()
+            #expect(try await store.sharedTimelineChanges(scope: scope) == ["2019-06"])
+            let state = try await store.syncState(scope: scope)
+            _ = try await sync.synchronizeRecent(scope: scope, openingState: opening ? state : nil)
+            let snapshot = try #require(await store.snapshot(scope: scope))
+            #expect(snapshot.assets.filter { $0.bucketKey == partnerIndexOldMonth }.map(\.id) == [id])
+            #expect(await source.reads().contains("fresh:" + partnerIndexOldMonth))
+            #expect(try await store.sharedTimelineChanges(scope: scope).isEmpty)
+            try await store.saveAlbumList([], scope: scope)
+            #expect(try await store.sharedTimelineChanges(scope: scope) == ["2019-06"])
+        }
+    }
+}

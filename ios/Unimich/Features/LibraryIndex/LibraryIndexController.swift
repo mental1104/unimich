@@ -224,6 +224,10 @@ final class LibraryIndexController {
         } else {
             .off
         }
+        albumIndex.sharedMonthsChanged = { [weak self] account, months in
+            guard let self, scope == account else { return }
+            assetsChanged(ids: [], months: months)
+        }
         collections.localSearch = media?.localSearch
         locations?.preferencesDidChange = { [weak self] in self?.refreshPlaces() }
     }
@@ -326,6 +330,8 @@ final class LibraryIndexController {
         guard !Task.isCancelled, scope == expectedScope else { return false }
         albumIndex.start()
         let albumsComplete = await albumIndex.finish()
+        // 等待相簿触发的补读，以及在并发索引结束后合并启动的下一轮。
+        while let task, !Task.isCancelled, scope == expectedScope { await task.value }
         if kind == .refresh {
             return !Task.isCancelled && scope == expectedScope
                 && (indexPaused || status == .upToDate || completedIndexRunID == runID) && albumsComplete

@@ -181,6 +181,12 @@ actor LibraryIndexSynchronizer {
         validateContext: (@Sendable () async throws -> Void)? = nil,
         progress: (@Sendable (LibraryIndexProgress) async -> Void)? = nil
     ) async throws -> LibraryIndexSyncResult {
+        // 冷启动也要修复上次相簿发布后中断的增量，不依赖内存通知。
+        var changedMonths = changedMonths
+        if let local = store as? SQLiteLibraryIndexStore, source is any ManagementTimelineProviding {
+            changedMonths.formUnion(try await local.sharedTimelineChanges(scope: scope))
+            try await validateContext?()
+        }
         if !recentOnly, dateProjections.isEmpty, let openingState, let generation = openingState.acceptedGeneration {
             if let result = try await unchangedOpening(scope: scope, state: openingState, generation: generation,
                                                        changedIDs: changedIDs, changedMonths: changedMonths, applyChanges: true, validate: validateContext)
