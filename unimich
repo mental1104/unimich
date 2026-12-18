@@ -13,6 +13,23 @@ if [ "$(uname -s)" = Darwin ]; then
 fi
 unimich_build_dir="${UNIMICH_BUILD_ROOT:-$(pwd)}/build"
 case "${1:-}:${2:-}" in
+  editor-bridge:windows)
+    cd editor-bridge
+    win="${UNIMICH_BUILD_ROOT:-$PWD/../.cache/editor-bridge}/windows"
+    mkdir -p "$win"
+    GOOS=windows GOARCH=amd64 "${GO:-go}" build -trimpath -o "$win/editor-bridge.exe" .
+    # 单一交付包包含安装、协议和自动挂载。验证程序只留在构建缓存。
+    pkg="$win/Unimich-Windows-x64.zip"
+    tmp=$(mktemp -d "$win/.package.XXXXXX")
+    trap 'rm -rf "$tmp"' EXIT
+    cp "$win/editor-bridge.exe" windows/Picker.cs windows/build.cmd windows/install.cmd "$tmp/"
+    sed 's|(../resolve/auto-mount.md)|(auto-mount.md)|' windows/README.md > "$tmp/README.md"
+    sed 's|(../README.md#resolve-跨平台项目库)|(bridge.md#resolve-跨平台项目库)|' resolve/auto-mount.md > "$tmp/auto-mount.md"
+    sed -n '/^### Resolve 跨平台项目库/,/^Windows x64 安装/{ /^Windows x64 安装/d; s|(resolve/auto-mount.md)|(auto-mount.md)|; p; }' README.md > "$tmp/bridge.md"
+    (cd "$tmp" && zip -q Unimich-Windows-x64.zip editor-bridge.exe Picker.cs build.cmd install.cmd README.md auto-mount.md bridge.md)
+    mv "$tmp/Unimich-Windows-x64.zip" "$pkg"
+    echo "$pkg"
+    ;;
   editor-bridge:build|editor-bridge:install|editor-bridge:check)
     cd editor-bridge
     if [ "$2" = check ]; then
@@ -84,7 +101,7 @@ case "${1:-}:${2:-}" in
     exec ruby docker/mac-development/ios-build.rb "$action" "$@"
     ;;
   *)
-    echo 'Usage: ./unimich {api|worker|web|ios|editor-bridge} {build|check}; ./unimich ios {test|test-built|finish|clean} [options]; ./unimich {api|worker} image ...' >&2
+    echo 'Usage: ./unimich {api|worker|web|ios|editor-bridge} {build|check}; ./unimich editor-bridge {install|windows}; ./unimich ios {test|test-built|finish|clean} [options]; ./unimich {api|worker} image ...' >&2
     exit 2
     ;;
 esac

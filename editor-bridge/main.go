@@ -16,6 +16,9 @@ import (
 )
 
 func run() error {
+	if len(os.Args) >= 2 && os.Args[1] == "-resolve-mount" {
+		return mountResolve(os.Args[2:])
+	}
 	browse := flag.Bool("browse", false, "browse thumbnails before handing off selected assets")
 	browser := flag.Bool("browser", false, "use legacy browser UI with -browse")
 	base := flag.String("server", "", "HTTPS server origin, reads API key from stdin")

@@ -19,9 +19,10 @@ import (
 var resolveMount sync.Mutex
 
 type Share struct {
-	Origin, Host   string
-	StartNAS       bool
-	ResolveAliases bool
+	Origin, Host     string
+	StartNAS         bool
+	ResolveAliases   bool
+	ResolveAutoMount *bool
 }
 
 func (s Client) ResolveRoot() (string, error) {

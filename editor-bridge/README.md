@@ -12,6 +12,8 @@
 | [affinity/](affinity/) | Affinity 照片交接和应用启动 |
 | [lightroom/](lightroom/) 和 [macos/Lightroom.swift](macos/Lightroom.swift) | Lightroom Classic 增效工具、收藏夹交接、JPEG 回传 |
 
+自动挂载随选片器安装与升级。Mac 使用 `./unimich editor-bridge install`，Windows 由 Mac 在仓库根目录执行 `./unimich editor-bridge windows` 生成完整安装包。登录任务调用同一个 editor-bridge，不打开选片界面。参见[维护说明](resolve/auto-mount.md)。
+
 各目录的 Go 测试与实现放在一起。Resolve 运行的脚本由 [Unimich.lua](resolve/Unimich.lua) 模板生成。修改模板后重新构建并交接一次选片，避免直接编辑已安装的脚本。
 
 ## Mac 安装与升级

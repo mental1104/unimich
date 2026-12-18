@@ -23,13 +23,46 @@ partial class Picker : Form {
         data.SetData(DataFormats.FileDrop, paths);
         return data;
     }
+    // 仅复用当前登录用户的持久映射。映射稍后建立时，下一次任务即可发现。
+    static string HomeServer(IEnumerable<string> paths) {
+        var servers = paths.Where(path => path != null &&
+            System.Text.RegularExpressions.Regex.IsMatch(path, @"\A\\\\[a-zA-Z0-9.-]+\\home\z",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            .Select(path => path.Split('\\')[2]).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return servers.Length == 1 ? servers[0] : null;
+    }
+    static int Mount() {
+        try {
+            var paths = new List<string>();
+            using (var network = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Network")) {
+                if (network != null) foreach (var key in network.GetSubKeyNames()) {
+                    using (var drive = network.OpenSubKey(key)) {
+                        if (drive != null) paths.Add(drive.GetValue("RemotePath") as string);
+                    }
+                }
+            }
+            string server = HomeServer(paths);
+            var start = new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "editor-bridge.exe"),
+                "-resolve-mount" + (server == null ? "" : " " + server)) {
+                UseShellExecute = false, CreateNoWindow = true
+            };
+            using (var process = Process.Start(start)) {
+                process.WaitForExit();
+                return process.ExitCode;
+            }
+        } catch { return 1; }
+    }
     [STAThread]
     static int Main(string[] args) {
+        if (args.Length == 1 && args[0] == "--resolve-mount") return Mount();
         Application.EnableVisualStyles();
         try {
             if (args.Length > 1) return 2;
             if (args.Length == 0) return Login("resolve");
             if (args[0] == "--test") {
+                if (HomeServer(new [] { @"\\nas\home", @"\\NAS\HOME", @"\\other\shared" }) != "nas" ||
+                    HomeServer(new [] { @"\\nas\home", @"\\other\home" }) != null ||
+                    HomeServer(new [] { @"\\nas\home\sub" }) != null) return 5;
                 var paths = new [] { @"\\host\home\Originals\test.jpg", @"C:\Edits\sample.jpg" };
                 if (!paths.SequenceEqual((string[])Drop(paths).GetData(DataFormats.FileDrop)) ||
                     targets.Any(t => Target("unimich://picker/" + t) != t) ||

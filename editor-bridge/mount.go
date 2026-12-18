@@ -1,4 +1,3 @@
-// Command resolve-mount checks Resolve's media paths in the logged-in user's SMB session.
 package main
 
 import (
@@ -30,7 +29,7 @@ func shareRoot(host string, ip netip.Addr, lookup func(context.Context, string, 
 	return "\\\\" + host + "\\home", nil
 }
 
-func check(media, music string) error {
+func checkMountPaths(media, music string) error {
 	for _, path := range []string{filepath.Join(media, "Originals"), filepath.Join(media, "Resolve"), music} {
 		if info, err := os.Stat(path); err != nil || !info.IsDir() {
 			return fmt.Errorf("directory unavailable: %s", filepath.Base(path))
@@ -39,15 +38,21 @@ func check(media, music string) error {
 	return nil
 }
 
-func run() error {
+func mountResolve(args []string) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
 	}
 	data, err := os.ReadFile(filepath.Join(home, ".config", "unimich", "resolve.json"))
+	if os.IsNotExist(err) {
+		return nil
+	}
 	var cfg selection.Share
 	if err != nil || json.Unmarshal(data, &cfg) != nil {
 		return errors.New("invalid resolve.json")
+	}
+	if cfg.ResolveAutoMount != nil && !*cfg.ResolveAutoMount {
+		return nil
 	}
 	ip, err := netip.ParseAddr(cfg.Host)
 	if err != nil || !ip.Is4() || !ip.IsPrivate() {
@@ -60,25 +65,17 @@ func run() error {
 		if e1 != nil || e2 != nil {
 			return errors.Join(e1, e2)
 		}
-		return check(media, filepath.Join(root, "music"))
+		return checkMountPaths(media, filepath.Join(root, "music"))
 	case "windows":
-		if len(os.Args) != 2 {
+		if len(args) != 1 {
 			return errors.New("missing SMB server name")
 		}
-		root, err := shareRoot(os.Args[1], ip, net.DefaultResolver.LookupNetIP)
+		root, err := shareRoot(args[0], ip, net.DefaultResolver.LookupNetIP)
 		if err != nil {
 			return err
 		}
 		// 访问保存的 UNC 触发当前用户的 SMB 重连，不重建盘符。
-		return check(filepath.Join(root, "UnimichMedia"), filepath.Join(root, "music"))
+		return checkMountPaths(filepath.Join(root, "UnimichMedia"), filepath.Join(root, "music"))
 	}
 	return errors.New("unsupported platform")
-}
-
-func main() {
-	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
-	fmt.Println("Resolve SMB directories ready")
 }

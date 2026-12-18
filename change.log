@@ -1,3 +1,7 @@
+2026-12-19 | 选片器统一安装与维护 Resolve 自动挂载
+- 基于 dev 09e0f9042，沿用官方 v3.4.2，未同步上游。editor-bridge 的 mount.go 和 main.go 接管原独立命令。Mac install.sh 与 Windows install.cmd 沿用原任务名调度选片器内置模式，保留 SMB 验证、手动选片及项目路径映射，Windows 每次识别持久映射。resolve.json 可用 ResolveAutoMount=false 停用，未配置时跳过。新增 ./unimich editor-bridge windows 生成带文档的单包。无服务端、API、数据库或移动客户端变更。
+- ./unimich editor-bridge check、build、windows、Windows amd64 vet、WinForms check.cmd 和 ZIP 校验通过。Windows 10 实际安装包连续安装两次，协议保留，任务返回 0，Resolve 21.2.1 工程仍响应。Mac 保留运行中的选片器，原位更新签名桥接并单独执行集成安装器的任务注册步骤，重复注册和重试成功。未验证 Mac 全新安装或两机重启。移除已核验摘要的旧挂载程序及临时验证文件，沿用构建缓存。安装包和旧版备份在 20261219-picker，回退时还原旧桥接与上轮挂载任务，保留凭据和链接。
+
 2026-12-19 | Resolve 登录后自动恢复 SMB 访问
 - 基于 dev fb7d7c9ff，沿用官方 v3.4.2，未同步上游。editor-bridge/cmd/resolve-mount、selection/reference.go、macos 和 windows 安装脚本复用登录会话，Mac 校验并只读挂载 UUID 与 home，Windows 核对主机 IPv4 后访问保存的 UNC。登录触发并定期重试。保留跨平台映射及 NAS 内存授权，不改 API、数据库、移动客户端或工程。使用、换机和停用见 editor-bridge/resolve/auto-mount.md。
 - ./unimich editor-bridge check、Go 测试、Mac 与 Windows amd64 vet、签名与包校验通过。Mac 登录代理已部署，两处空闲只读挂载卸载后定时任务自行恢复，57/57 个素材首尾和 FLAC 文件头尾可读。Windows 10 当前用户普通权限任务登录和周期触发器已注册，重复执行返回 0，列出 57 条引用并抽读 3 条首尾成功。保留正在打开的 Resolve 21.2.1 工程，未验证两机实际重启、Windows 断网恢复或 NAS 重启。
