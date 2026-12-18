@@ -44,7 +44,15 @@ func NASReady(ip netip.Addr) (bool, error) {
 	return err == nil, err
 }
 
-func (s Client) ResolveRoot() (string, error) {
+func (s Client) ResolveRoot() (string, error) { return s.resolveRoot(false) }
+
+// 只有显式部署时才允许向 NAS 的私有目录写入当前只读授权。
+func (s Client) ProvisionNAS() error {
+	_, err := s.resolveRoot(true)
+	return err
+}
+func (s Client) resolveRoot(provision bool) (string, error) {
+
 	resolveMount.Lock()
 	defer resolveMount.Unlock()
 	home, err := os.UserHomeDir()
@@ -60,7 +68,21 @@ func (s Client) ResolveRoot() (string, error) {
 	if err != nil || !ip.Is4() || !ip.IsPrivate() {
 		return "", errors.New("请配置 NAS 局域网 IPv4 地址")
 	}
+	if provision {
+		if !cfg.StartNAS || runtime.GOOS != "darwin" {
+			return "", os.ErrPermission
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+		defer cancel()
+		cmd := nasCommand(ctx, ip, "provision")
+		cmd.Stdin = strings.NewReader(s.base + "\n" + s.key)
+		if cmd.Run() != nil {
+			return "", errors.New("NAS credential provisioning failed")
+		}
+		return "", nil
+	}
 	if cfg.StartNAS {
+
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		cmd := nasCommand(ctx, ip, "ensure")

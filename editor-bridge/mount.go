@@ -105,7 +105,9 @@ func recoverNAS(probe func() (bool, error), start func() error) error {
 	return nil
 }
 
-func startNAS() error {
+func startNAS() error { return runNASHelper("1") }
+
+func runNASHelper(mode string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -114,6 +116,6 @@ func startNAS() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, helper, "resolve")
-	cmd.Env = append(os.Environ(), "UNIMICH_NAS_RECOVERY=1")
+	cmd.Env = append(os.Environ(), "UNIMICH_NAS_RECOVERY="+mode)
 	return cmd.Run()
 }

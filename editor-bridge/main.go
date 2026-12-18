@@ -16,6 +16,9 @@ import (
 )
 
 func run() error {
+	if runtime.GOOS == "darwin" && len(os.Args) == 2 && os.Args[1] == "-provision-nas" {
+		return runNASHelper("provision")
+	}
 	if len(os.Args) >= 2 && os.Args[1] == "-resolve-mount" {
 		return mountResolve(os.Args[2:])
 	}
@@ -47,7 +50,11 @@ func run() error {
 			return err
 		}
 		if *browse {
+			if runtime.GOOS == "darwin" && *app == "resolve" && os.Getenv("UNIMICH_NAS_RECOVERY") == "provision" {
+				return client.ProvisionNAS()
+			}
 			if runtime.GOOS == "darwin" && *app == "resolve" && os.Getenv("UNIMICH_NAS_RECOVERY") == "1" {
+
 				_, err := client.ResolveRoot()
 				return err
 			}

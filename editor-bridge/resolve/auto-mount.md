@@ -18,22 +18,41 @@
 
 ## NAS 重启后
 
-**让 Mac mini 保持开机并登录原来的剪辑账号。** NAS 的 SSH、图库和 SMB 可用后，Mac 登录任务约每分钟检查一次。UUID 服务缺失时自动调用已授权的钥匙串助手，在后台恢复 NAS 上的只读挂载。无需打开素材中心，Windows 也会使用恢复后的同一份素材。若 Windows 先启动而 Mac 尚未登录，恢复会等到 Mac 登录且钥匙串可用。
+**NAS 自行恢复，两台电脑都可以关机。** DSM 启动约 20 秒后首次尝试，任务退出约 45 秒后再试。卷或用户目录较晚就绪时会继续重试。发现本账号已有健康挂载时直接退出，不打断剪辑。服务自己建立挂载后会持续运行。图库、SMB 和项目库各有启动时间，能打开真实视频才说明读取链路正常。
 
-首次配置需在 Mac 完成选片器登录，在 `resolve.json` 中开启 `"StartNAS":true`，允许自动挂载，并确认已核验 NAS 主机密钥、可免交互 SSH 到同一私人账号。NAS 上的 nasfs 必须支持 `status`。健康检查只查询挂载身份，正常时不会取出图库密钥。缺失时，助手通过匿名管道和 SSH 标准输入传递授权，NAS 只在内存使用。原有健康挂载和正在使用的工程保持不动。
+配置了 `StartNAS` 的 Mac 仍可备用。登录任务约每分钟检查一次，仅在缺失时通过钥匙串助手和 SSH 尝试恢复。两端同时启动时由 NAS 上的锁避免重复挂载。关闭 Mac 的 `StartNAS` 可保留 SMB 登录任务和 NAS 独立恢复。
 
-若等待后仍离线，在 Mac 终端按实际地址执行以下检查，将示例 IP 换成配置里的 Host。
+### 首次安装与升级（维护者）
+
+每台 NAS 只配置一次，换电脑或升级桌面选片器不用重新授权。此安装脚本适用于使用 systemd、/volume1 和个人 home 的 DSM，限一个挂载账号。不要把私有目录发布为共享。
+
+1. 按[选片器 NAS 部署](../README.md#nas-部署)准备对应版本的 nasfs、origin 和 FUSE。将同版本的 `editor-bridge/nasfs/install-recovery.sh` 传至 NAS，核对来源与摘要。用原挂载账号在脚本目录运行 `sudo sh ./install-recovery.sh`。管理员权限用于准备目录和注册系统任务，程序由原账号安装并运行。首次配置授权前可能暂时失败。更新 nasfs 时同步更新 home 下的程序并重跑安装脚本，健康挂载下次启动才会使用新版本。DSM 大版本升级后复查定时器。
+2. 首次授权或轮换时，在已登录选片器的 Mac 上核实 NAS 的 SSH 主机密钥，确保同一账号免交互 SSH 可用，在 resolve.json 打开 `"StartNAS":true`。运行以下命令，完成后可按需关闭备用恢复。
 
 ```sh
-ssh -o BatchMode=yes -o StrictHostKeyChecking=yes 192.168.1.10 '.local/share/unimich-nasfs/nasfs status'
+helper=$(plutil -extract PickerHelper raw "$HOME/Applications/Unimich 素材中心.app/Contents/Info.plist")
+"$(dirname "$(dirname "$helper")")/editor-bridge" -provision-nas
+```
+
+授权经管道和 SSH 标准输入传递。NAS 核对 HTTPS 站点和权限后，原子写入 `/volume1/@unimich-nasfs/<UID>/credential`（目录 0700、文件 0600，含明文只读密钥）。必需 asset.read 和 asset.download，仅额外允许 asset.view 和 album.read。不要打印、共享或提交该文件。日常启动不会改写授权。轮换时先配置新密钥，在维护窗口正常卸载旧挂载，确认新挂载能读视频后再撤销旧密钥。
+
+### 检查与停用
+
+在 NAS 上用原账号检查。定时器应为 enabled，已有其他健康挂载时 service 显示 inactive 且退出码为 0 属正常情况。
+
+```sh
+systemctl is-enabled unimich-nasfs.timer
+systemctl list-timers --all | grep unimich-nasfs
+systemctl show unimich-nasfs.service -p User -p Result -p ExecMainStatus
+~/.local/share/unimich-nasfs/nasfs status
 echo "$?"
 ```
 
-- 返回 0 表示该账号的只读 FUSE 挂载已就绪。此时仍要用真实素材确认图库可读。API Key 撤销、素材权限丢失或图库服务未启动都会影响读取。
-- 返回 3 表示尚未挂载或服务异常退出。Mac 会自动重试。若持续出现，检查登录钥匙串、已安装的选片器助手和 NAS 的 FUSE 权限。
-- 其他返回值先核对 SSH、nasfs 版本、origin 和挂载目录。遇到其他文件系统、目录非空或权限不匹配，保留原内容，不强制覆盖。只有已确认属于当前用户且已断开的 UUID 挂载才会尝试普通卸载，忙时留待下次重试。
+- status 返回 0 表示只读挂载就绪。若素材不可读，检查图库、授权有效期和素材权限。
+- 返回 3 表示缺少挂载或进程已断开。下一轮会重试。持续失败时检查卷、origin、私有文件权限、FUSE 和上面的服务退出码。
+- 其他错误先检查目录和挂载身份。遇到其他文件系统或非空目录时保留原内容。仅对本账号已确认断开的 UUID 挂载尝试普通卸载，忙时等待下次重试。
 
-将 `StartNAS` 设为 false 可关闭此 Mac 的服务恢复，保留 SMB 自动挂载。计划维护 NAS 时先停止所有恢复端的自动启动，再执行卸载，维护结束后恢复设置。
+维护前关闭所有客户端的 StartNAS，退出剪辑程序。在 NAS 运行 `sudo systemctl stop unimich-nasfs.timer`，随后用挂载账号执行 `fusermount -u "$(realpath ~/UnimichMedia/Originals)"`。忙时先关闭占用，勿强制卸载。维护后运行 `sudo systemctl start unimich-nasfs.timer`。永久停用时改用 `sudo systemctl disable unimich-nasfs.timer` 并保持计时器停止，按需删除该账号的 credential，保留工程批次及链接。若只回退到 Mac 恢复，重新开启 Mac 的 StartNAS。
 
 ## 查看状态或立即重试
 

@@ -93,7 +93,7 @@ UNIMICH_BUILD_COMPONENT=editor-bridge GOOS=linux GOARCH=amd64 CGO_ENABLED=0 ../.
 
 Mac 与 Windows 都使用用户主目录下的 `.config/unimich/resolve.json`。例如 `{"Origin":"https://photos.example.org","Host":"192.168.1.10","StartNAS":false}`，Host 为可信 NAS 的局域网 IPv4。两端先用本人的 SMB 账号连接 home。Mac 将 home/UnimichMedia 只读挂载至 ~/NAS/UnimichUUID。先打开目标工程并选好素材箱。未授权时点「准备并切到 Resolve」，再执行「工作区 → 脚本 → Unimich」。若要一键导入，点击「设置一键导入…」，在 macOS 辅助功能中允许素材中心，必要时重新打开。授权后点击「导入 Resolve 当前素材箱」，程序会尝试调用中英文菜单中的 Unimich。已请求只表示菜单调用被接受，最终结果以媒体池为准。脚本会选中最后处理的素材。发送后保留勾选，点「清空」开始下一批。
 
-只有已经配置免交互 SSH 且核实主机密钥的受信任客户端可开启 StartNAS。开启后，通过 SSH 标准输入传递图库来源和只读 API Key，NAS 挂载进程在内存中持有凭据直至退出。已有挂载沿用启动它的凭据。NAS 重启后，保持已配置 StartNAS 的 Mac 登录，选片器登录任务会自动检测并恢复 UUID 服务。详见[自动恢复与排障](resolve/auto-mount.md#nas-重启后)。停用时先关闭各端 StartNAS，再退出剪辑程序，在 NAS 以挂载用户执行 `fusermount -u "$(realpath ~/UnimichMedia/Originals)"`，再按需更换密钥或程序。
+DSM 可独立恢复 UUID 服务，开机无需 Mac 或 Windows 在线。按[安装、授权和维护说明](resolve/auto-mount.md#nas-重启后)安装同版本定时器并显式配置一次只读授权。密钥保存在 SMB 共享外的账号私有目录。只在核实主机密钥和免交互 SSH 的可信 Mac 上开启 StartNAS 作为备用。日常登录和发送不会覆盖 NAS 的持久授权。
 
 ### Resolve 跨平台项目库
 

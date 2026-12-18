@@ -1,3 +1,8 @@
+2026-12-19 | DSM 独立恢复选片器的只读 UUID 服务
+- 基于 dev b001485dd，沿用官方 v3.4.2，未同步上游。editor-bridge/nasfs 新增 DSM 安装脚本、restore 和只读权限校验，Mac 桥接和助手支持显式 provision。更新 README 与 resolve/auto-mount.md。保留 Fork 的 Mac 备用恢复、Windows UNC 与现有工程路径，未修改服务 API、数据库、Windows 任务或移动端。
+- Mac mini 的 editor-bridge check、build、Linux amd64 构建通过，含拒绝写权限、无效授权、站点不符、宽松权限和符号链接测试。部署签名桥接并沿用原授权助手。NAS 两处 nasfs 摘要一致，授权文件 0600。首次任务先于程序复制触发失败，补齐后连续自动返回 0。安装脚本已调整复制顺序，sh -n 与 DSM 普通用户复制实测通过，未重复执行管理员安装。
+- NAS 隔离目录以普通账号、空白环境仅指定 HOME 和 PATH、关闭标准输入运行 restore，异常终止后 status 返回 3，再运行 restore 成功，两次实际视频长度及首尾各 64 字节一致。生产挂载保持在线。未重启整机，未验证冷启动后 Resolve 21.2.1 播放或本轮 Windows、移动端客户端。复用构建缓存，清理隔离挂载与临时目录，沿用 20261219-uuid-recovery 的约 21 MiB 回退资料。需回退时按文档停用定时器，安全卸载后移除私有授权并启用 Mac 备用恢复。
+
 2026-12-19 | 由 Mac 登录任务自动恢复 NAS UUID 服务
 - 基于 dev 9513aed47，沿用官方 v3.4.2，未同步上游。editor-bridge 的 mount、selection、main 与 macOS 助手在 StartNAS 启用时先无密钥探测，仅在缺失或断开时使用原钥匙串助手和 SSH 管道恢复，再次确认挂载。nasfs 增加 status、当前用户只读挂载识别、启动互斥和断开后普通卸载。保留 Fork 的内存授权与 Windows UNC 访问，未改 API、数据库或移动端。更新使用文档及统一检查入口。
 - Mac mini 的 ./unimich editor-bridge check、build、Linux amd64 构建和摘要校验通过。NAS 隔离目录实测并发启动、普通卸载后重启、进程异常退出后恢复与非空目录保护。原位更新 nasfs 及签名桥接，保留原授权助手和健康生产挂载。Mac 登录任务和助手后台验证返回 0，57/57 个引用首尾可读，Windows 10 抽读通过，Resolve 21.2.1 工程仍响应。未重启生产 NAS，未验证真实断电后的全链路。自动恢复要求 Mac 登录会话、钥匙串和 SSH 可用，未安装 NAS 管理员服务或持久化密钥。

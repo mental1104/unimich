@@ -9,7 +9,7 @@ struct Share: Codable {
   let StartNAS: Bool?
 }
 
-let recovering = ProcessInfo.processInfo.environment["UNIMICH_NAS_RECOVERY"] == "1"
+let recovering = ProcessInfo.processInfo.environment["UNIMICH_NAS_RECOVERY"] != nil
 let application = NSApplication.shared
 application.setActivationPolicy(.accessory)
 func fail(_ message: String) -> Never {

@@ -6,7 +6,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -74,14 +73,22 @@ func run() error {
 			}
 		}
 		return os.ErrDeadlineExceeded
-	case "serve":
-		data, err := io.ReadAll(io.LimitReader(os.Stdin, 8192))
+	case "serve", "restore", "provision":
+		client := &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		var key string
+		if os.Args[1] == "restore" {
+			if ready, _ := mounted(dir, false); ready {
+				return nil
+			}
+			key, err = savedKey(privateDir(), u.String())
+		} else {
+			key, err = credential(os.Stdin, u.String())
+		}
 		if err != nil {
 			return err
 		}
-		base, key, ok := strings.Cut(string(data), "\n")
-		if !ok || base != u.String() || strings.TrimSpace(key) == "" {
-			return os.ErrInvalid
+		if os.Args[1] == "provision" {
+			return provision(privateDir(), u.String(), key, client)
 		}
 		lock, err := os.Open(parent)
 		if err != nil {
@@ -101,7 +108,7 @@ func run() error {
 		if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
 			return os.ErrInvalid
 		}
-		r := &root{origin: base, key: strings.TrimSpace(key), client: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+		r := &root{origin: u.String(), key: key, client: client}
 		// SMB 守护进程需要检查属性。内核按所属用户和 0500/0400 控制访问。
 		s, err := fs.Mount(dir, r, &fs.Options{RootStableAttr: &fs.StableAttr{Ino: 1}, UID: uint32(os.Getuid()), GID: uint32(os.Getgid()), MountOptions: fuse.MountOptions{AllowOther: true, Options: []string{"ro", "default_permissions", "noexec"}, Name: "unimich"}})
 		if err != nil {
