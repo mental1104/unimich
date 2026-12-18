@@ -29,6 +29,7 @@
     type AlbumGroup,
     type SmartAlbum,
   } from '#lib/utils/album-utils.ts';
+  import { saveAlbumOrder } from '#lib/utils/browse-snapshot.ts';
   import { cardReorder, moveCard, type InsertSide } from '#lib/utils/card-order.ts';
   import type { AlbumResponseDto } from '@immich/sdk';
   import { Button, Icon } from '@immich/ui';
@@ -261,7 +262,7 @@
     const userId = authManager.user.id;
     function saveOrder() {
       if (authManager.user.id !== userId) return;
-      $customAlbumOrders[userId] = next;
+      void saveAlbumOrder(userId, next);
       if (!custom) $albumViewSettings.sortBy = AlbumSortBy.Custom;
     }
     if (from === to) return saveOrder();

@@ -41,6 +41,24 @@ func TestBrowseSnapshot(t *testing.T) {
 	if code, err := call("PATCH", scope, id, `{"sort":"random","media":"IMAGE","ratings":"5,0","albumFilter":"favorite"}`); err != nil || code != 204 || store.key != id+scope+"random" {
 		t.Fatal(code, err, store.key)
 	}
+	// 普通相簿和智能相簿可混排，拒绝重复、错误前缀、跨账号和其他字段。
+	mixed := `{"order":"` + id + `,smart:` + id + `"}`
+	if code, err := call("PATCH", "album-order", id, mixed); err != nil || code != 204 {
+		t.Fatal(code, err)
+	}
+	if _, err := call("GET", "album-order", id, ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"", "smart:", "smart:smart:" + id, id + "," + id, "smart:" + id + ",smart:" + id} {
+		if _, err := call("PATCH", "album-order", id, `{"order":"`+bad+`"}`); err == nil {
+			t.Fatal(bad)
+		}
+	}
+	for _, invalid := range [][3]string{{"album-order", "other", mixed}, {"people", id, mixed}, {"album-order", id, `{"sort":"latest"}`}} {
+		if _, err := call("PATCH", invalid[0], invalid[1], invalid[2]); err == nil {
+			t.Fatal(invalid)
+		}
+	}
 	if code, err := call("PATCH", "albums", id, `{"categoryOrder":"`+id+`"}`); err != nil || code != 204 {
 		t.Fatal(code, err)
 	}

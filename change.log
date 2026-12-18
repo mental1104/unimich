@@ -1,3 +1,8 @@
+2026-12-19 | Web 相册小标题内的相簿手动排序按账号保存
+- 在 dev 1fcd2a610 开发，跟进 f336f0ca1，沿用官方 v3.4.2，未同步上游。Go browse_snapshot 增加 album-order 范围，按个人权限读写 user_metadata，支持普通和 smart: 标识混排。复用 Fork 接口，无表结构、官方 API 或 SDK 变更。
+- Web 相册路由、AlbumsList 和 browse-snapshot 恢复及串行保存自定义顺序，空快照才导入本机旧顺序。新设备首次恢复启用自定义排序，保留后续本机排序选择。段内移动保留隐藏项位置，跨段仍先写标题。两次写入独立，排序失败提示并保留本机显示。
+- Mac mini 上 Go TestBrowseSnapshot 通过，跟进 dev 后复测通过。Web 3.4.2 生产构建、tsc、Svelte 检查、定向 ESLint 及 Node Vitest 3 项通过。沙箱拒绝浏览器测试端口、Apple Container 及 NAS SSH，未部署，未验证真实 PostgreSQL、跨设备浏览器与原生客户端。回退本提交即可忽略新增个人偏好，保留原有本机顺序。
+
 2026-12-19 | 标签管理与素材标注来源
 - 基于 dev b001485dd 隔离构建，沿用官方 v3.4.2，未同步上游。Web 标签首页与实用工具增加管理入口，按素材数量、创建时间和名称排序，支持来源、智能相簿分组、嵌套规则引用筛选及编辑。复用原标签树、时间线和搜索，CLIP 与文件名正式命中另列，点击进入综合搜索。统计限本人未删除时间线直接关联，排除锁定项，未将历史标签名作为来源证据。
 - server/db/maintenance/tag-source.sql 新增独立表，API 单项与批量新增关系同语句写来源，区分会话、密钥与内部流程。缺表时沿用旧写入。新增 GET /api/fork/tags/usage，要求 tag.read、asset.read 和 asset.statistics。未更改官方协议、SDK、原关联和规则。Worker、外部导入和直接 SQL 未接入来源写入，删除关系会级联清除来源，重建可能变回未知。会话记录只表示写入渠道。
