@@ -119,7 +119,7 @@ func (s *HLS) MobilePlaylist(ctx context.Context, actor domain.Actor, id, playba
 	return s.main(ctx, actor, id, false, playbackID, "", actor.Session != nil && actor.Key == nil && actor.SharedLink == nil && playbackID != "")
 }
 
-// 移动端优先使用 HEVC 的两个高清档，保留原片不足 720p 时的原有清单。
+// 移动端使用 HEVC 时追加低带宽档，保留原片不足 720p 时的原有清单。
 func mobileHLSSettings(settings hlsSettings, asset domain.HLSStream) hlsSettings {
 	if min(asset.Width, asset.Height) < 720 {
 		return settings
@@ -130,6 +130,9 @@ func mobileHLSSettings(settings hlsSettings, asset domain.HLSStream) hlsSettings
 		return settings
 	}
 	settings.Resolutions = []int{720, 1080}
+	if containsHLS(settings.VideoCodecs, "hevc") {
+		settings.Resolutions = append(settings.Resolutions, 480)
+	}
 	settings.mobileHD = true
 	return settings
 }
@@ -217,6 +220,10 @@ func (s *HLS) track(id string, variant *int) hlsAPIState {
 	if state == nil {
 		state = &hlsAPIState{}
 		s.sessions[id] = state
+	}
+	// 同一移动会话刷新主清单不代表切档。保留当前分片位置和前台已注册的等待者。
+	if variant == nil && state.lastVariant != nil && s.mobileVariant(*state.lastVariant) {
+		return *state
 	}
 	if s.rejectPreviousVariant(state.lastVariant, variant) {
 		s.worker.RejectHLS(fmt.Sprintf("%s:%d:", id, *state.lastVariant), "Variant changed")

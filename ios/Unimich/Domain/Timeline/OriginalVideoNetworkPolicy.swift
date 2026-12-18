@@ -39,3 +39,80 @@ nonisolated struct VideoNetworkSample: Sendable {
         return bitsPerSecond >= max(20_000_000, originalBitrate * 2.5)
     }
 }
+
+/// 弱网只调节同一份多档清单。降档看缓冲是否快耗尽，升档需要持续余量，避免来回切换。
+nonisolated struct MobileHLSBufferPolicy {
+    enum Tier {
+        case fallback, standard, unrestricted
+
+        var peak: Double {
+            switch self {
+            case .fallback: 1_200_000
+            case .standard: 2_400_000
+            case .unrestricted: 0
+            }
+        }
+    }
+
+    private(set) var tier: Tier = .fallback
+    private(set) var target = 15.0
+    private var previous: (position: Double, ahead: Double)?
+    private var lastDrop = -30.0
+    private var transfer: (bytes: Int64, active: Double, position: Double)?
+    private var standardSince: Double?
+    private var fastSince: Double?
+    private var fastUntil = -1.0
+
+    // accessLog 按事件累计。只用近期实际传输时间，不把预缓冲填满后的空闲时间计入带宽。
+    private mutating func sample(bytes: Int64, active: Double, position: Double) {
+        guard bytes >= 0, active.isFinite, active >= 0 else { return }
+        guard let transfer, bytes >= transfer.bytes, active >= transfer.active,
+              position - transfer.position <= 6 else {
+            self.transfer = (bytes, active, position)
+            return
+        }
+        let count = bytes - transfer.bytes
+        let seconds = active - transfer.active
+        guard count >= 320_000, seconds > 0 else { return }
+        fastUntil = Double(count) * 8 / seconds >= 5_200_000 ? position + 4 : -1
+        self.transfer = (bytes, active, position)
+    }
+
+    mutating func update(position: Double, ahead: Double, height: Double, throughput: Double,
+                         bytes: Int64 = -1, active: Double = -1) {
+        guard position.isFinite, ahead.isFinite, ahead >= 0 else { return }
+        let elapsed = position - (previous?.position ?? position)
+        guard previous == nil || elapsed < 0 || elapsed >= 0.5 else { return }
+        defer { previous = (position, ahead) }
+        guard let previous, elapsed > 0, elapsed < 2 else {
+            transfer = nil
+            fastUntil = -1
+            standardSince = nil
+            fastSince = nil
+            if elapsed < 0 { lastDrop = position }
+            return
+        }
+        let change = ahead - previous.ahead
+        sample(bytes: bytes, active: active, position: position)
+        let fast = position <= fastUntil || (throughput.isFinite && throughput >= 5_200_000)
+        let sustainable = fast || (throughput.isFinite && throughput >= 2_400_000)
+        standardSince = sustainable ? (standardSince ?? position) : nil
+        fastSince = fast ? (fastSince ?? position) : nil
+        if position >= 3, ahead < 1.5 || (ahead < 8 && change < -0.3 && tier != .fallback) {
+            tier = ahead < 1.5 || height < 1000 ? .fallback : .standard
+            target = 20
+            lastDrop = position
+            return
+        }
+        guard position - lastDrop >= 8 else { return }
+        if tier == .fallback {
+            // 缓冲充足不代表下一档能持续下载。AVPlayer 切档后可能短暂超出建议峰值。
+            guard position >= 12, ahead >= 12, let standardSince, position - standardSince >= 5 else { return }
+            tier = .standard
+        }
+        if position >= 18, ahead >= 10, let fastSince, position - fastSince >= 5 {
+            tier = .unrestricted
+            target = 15
+        }
+    }
+}

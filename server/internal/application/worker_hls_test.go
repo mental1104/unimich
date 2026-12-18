@@ -270,3 +270,32 @@ func TestHLSFirstWaitStopsAtPublication(t *testing.T) {
 		t.Fatalf("published=%t err=%v calls=%d", published, err, calls)
 	}
 }
+
+func TestHLSHeartbeatCoalescing(t *testing.T) {
+	protocol, err := NewHLS(nil, nil, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := "12345678-1234-1234-1234-123456789012"
+	variant, segment := 21, 8
+	e := domain.HLSEvent{SessionID: id, AssetID: id, VariantIndex: &variant, SegmentIndex: &segment}
+	lease := &streamLease{event: e, requests: make(chan hlsRequest, 32)}
+	w := WorkerHLS{ctx: t.Context(), protocol: protocol, sessions: map[string]*streamLease{id: lease}}
+	for i := 0; i < 100; i++ {
+		if err := w.Handle("HlsHeartbeat", e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(lease.requests) != 1 {
+		t.Fatal("heartbeats consumed segment capacity")
+	}
+	if err := w.Handle("HlsSegmentRequest", e); err != nil {
+		t.Fatal(err)
+	}
+	if len(lease.requests) != 2 || (<-lease.requests).name != "HlsHeartbeat" || (<-lease.requests).name != "HlsSegmentRequest" {
+		t.Fatal("lost segment request")
+	}
+	if err := w.Handle("HlsHeartbeat", e); err != nil || len(lease.requests) != 1 {
+		t.Fatal("idle lease cannot renew")
+	}
+}

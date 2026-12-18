@@ -181,6 +181,7 @@ final class VideoPlaybackSession {
     private var forkPlayback: ForkHLSPlayback?
     private var playbackOpenID = UUID()
     private var hlsStartupCapReleased = false
+    private var adaptiveHLS: MobileHLSBufferPolicy?
     private var longEdge = 0
     private var handoffTask: Task<Void, Never>?
     private var handedOff = false
@@ -384,7 +385,7 @@ final class VideoPlaybackSession {
                     let revision = media.videoNetworkRevision
                     // 高码率原片不一定能接管，沿用移动端测速选档，避免长时间锁在 720p。
                     let forceLow = stageOriginal && !Self.useNativePreroll(bitrate: originalBitrate)
-                    let choice = mobileHD && autoplay && !attemptedAdaptiveRecovery
+                    let choice = media.prefersOriginalVideo && mobileHD && autoplay && !attemptedAdaptiveRecovery
                         ? await reusable.selectHD(recentFast: forceLow ? nil : media.recentHLSRate(), currentHD: forceLow ? false : nil,
                                                   original: stageOriginal && !forceLow)
                         : .automatic
@@ -446,11 +447,18 @@ final class VideoPlaybackSession {
                 LiveDeviceAcceptanceProbe.current?.videoSourceSelected(selectedOrigin)
             #endif
             applyNowPlayingMetadata(to: item)
-            item.preferredForwardBufferDuration = 10
-            // 高清清单只含源片可用的 720p/1080p 档，由 AVPlayer 根据分片下载速度与缓冲切换。
+            // 蜂窝、隧道和未知路径直接播放多档清单，不为测速启动另一档转码。
+            if mobileHD, selectedNativeHLS, forkPlayback != nil, !media.prefersOriginalVideo {
+                adaptiveHLS = MobileHLSBufferPolicy()
+            }
+            item.preferredForwardBufferDuration = adaptiveHLS?.target ?? 10
             let startLow = (stageOriginal && !usingHighPlaylist) || (mobileHD && forkPlayback != nil && !usingHighPlaylist && media.recentHLSRate() == false)
             hlsStartupCapReleased = mobileHD && forkPlayback != nil && !startLow
-            if selectedNativeHLS, !hlsStartupCapReleased {
+            if let adaptiveHLS {
+                item.preferredPeakBitRate = adaptiveHLS.tier.peak
+                item.startsOnFirstEligibleVariant = true
+                hlsStartupCapReleased = true
+            } else if selectedNativeHLS, !hlsStartupCapReleased {
                 item.preferredPeakBitRate = startLow ? 2_400_000 : (panoramaKind == .insta360 ? 500_000 : 1_500_000)
             }
             if isPanorama {
@@ -1126,7 +1134,20 @@ final class VideoPlaybackSession {
             }
         #endif
         // 稳定起播后撤销初始低码率上限，继续由 AVFoundation 根据实际吞吐升降档。
-        let measuredVideoThroughput = playerItem.accessLog()?.events.last?.observedBitrate ?? 0
+        let event = playerItem.accessLog()?.events.last
+        let measuredVideoThroughput = event?.observedBitrate ?? 0
+        if var policy = adaptiveHLS, intendedPlayback, !phase.isSeeking, playerItem.duration.seconds - position > 3 {
+            let size = playerItem.presentationSize
+            policy.update(
+                position: position,
+                ahead: Self.bufferedSecondsAhead(timeRanges: playerItem.loadedTimeRanges, currentSeconds: position),
+                height: Double(min(size.width, size.height)), throughput: measuredVideoThroughput,
+                bytes: event?.numberOfBytesTransferred ?? -1, active: event?.transferDuration ?? -1
+            )
+            adaptiveHLS = policy
+            if playerItem.preferredPeakBitRate != policy.tier.peak { playerItem.preferredPeakBitRate = policy.tier.peak }
+            if playerItem.preferredForwardBufferDuration != policy.target { playerItem.preferredForwardBufferDuration = policy.target }
+        }
         if usingHighPlaylist, position >= 1, intendedPlayback, !phase.isSeeking,
            playerItem.duration.seconds - position > 2,
            Self.bufferedSecondsAhead(timeRanges: playerItem.loadedTimeRanges, currentSeconds: position) < 0.75,
@@ -1610,6 +1631,7 @@ final class VideoPlaybackSession {
             transportRecoveryTask = nil
         }
         selectedNativeHLS = false
+        adaptiveHLS = nil
         usingHighPlaylist = false
         usingOriginalTransport = false
         originalFallbackPending = false

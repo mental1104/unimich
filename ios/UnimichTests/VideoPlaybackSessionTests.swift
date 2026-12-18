@@ -3,6 +3,64 @@ import Testing
 @testable import Unimich
 
 struct VideoPlaybackSessionTests {
+    @Test func mobileBufferDropsEarlyAndWaitsForRecovery() {
+        var policy = MobileHLSBufferPolicy()
+        #expect(policy.tier.peak == 1_200_000 && policy.target == 15)
+        policy.update(position: 3, ahead: 3, height: 720, throughput: 2_000_000)
+        policy.update(position: 4, ahead: 1, height: 720, throughput: 2_000_000)
+        #expect(policy.tier.peak == 1_200_000 && policy.target == 20)
+        for second in 5 ... 11 {
+            policy.update(position: Double(second), ahead: 10, height: 480, throughput: 8_000_000)
+            #expect(policy.tier == .fallback)
+        }
+        policy.update(position: 12, ahead: 12, height: 480, throughput: 3_000_000)
+        #expect(policy.tier == .standard)
+        for t in 13 ... 17 {
+            policy.update(position: Double(t), ahead: 13, height: 720, throughput: 6_000_000)
+        }
+        policy.update(position: 18, ahead: 13, height: 720, throughput: 6_000_000)
+        #expect(policy.tier.peak == 0 && policy.target == 15)
+        policy.update(position: 19, ahead: 3, height: 1080, throughput: 10_000_000)
+        #expect(policy.tier == .standard)
+    }
+
+    @Test func rapidRecoveryUsesRecentBytesAfterSeek() {
+        var policy = MobileHLSBufferPolicy()
+        for second in [8, 31, 32, 33, 34, 35, 36, 37, 38] {
+            policy.update(position: Double(second), ahead: 13, height: 480, throughput: 1_800_000,
+                          bytes: Int64(second * 400_000), active: Double(second) * 0.2)
+            #expect(policy.tier == (second == 38 ? .unrestricted : .fallback))
+        }
+    }
+
+    @Test func fullBufferAloneNeverPromotesWeakConnection() {
+        var policy = MobileHLSBufferPolicy()
+        for t in 0 ... 65 {
+            let throughput = (11 ... 14).contains(t) ? 3_000_000.0 : 1_810_000.0
+            policy.update(position: Double(t), ahead: 15, height: 480, throughput: throughput)
+            #expect(policy.tier == .fallback)
+        }
+    }
+
+    @Test func shortBandwidthBurstDoesNotOpenHD() {
+        var policy = MobileHLSBufferPolicy()
+        for t in 0 ... 36 {
+            let high = (28 ... 31).contains(t)
+            policy.update(position: Double(t), ahead: 14, height: 720,
+                          throughput: high ? 8_000_000 : 2_400_000)
+        }
+        #expect(policy.tier == .standard)
+    }
+
+    @Test func slowTransfersKeepStandardCeiling() {
+        var policy = MobileHLSBufferPolicy()
+        for t in 0 ... 45 {
+            policy.update(position: Double(t), ahead: min(Double(t), 15), height: 480, throughput: 2_400_000,
+                          bytes: Int64(t * 210_000), active: Double(t) * 0.7)
+        }
+        #expect(policy.tier == .standard)
+    }
+
     @Test func onlyDirectWiFiPrefersOriginal() {
         #expect(!OriginalVideoNetworkPolicy.prefersOriginal(mobile: false, connected: true, wifi: true, cellular: false, tunnel: false))
         for connected in [false, true] {

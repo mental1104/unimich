@@ -15,7 +15,7 @@ func TestHLSOriginalAccess(t *testing.T) {
 	}
 	a := domain.Actor{Session: &domain.Session{}, User: domain.User{ID: "owner"}}
 	s.sessions["session"] = &hlsAPIState{originalOwner: "owner", originalAsset: "asset"}
-	if len(s.constants.Variants) != 21 || !s.permitsVariant(a, "asset", "session", 20) || s.permitsVariant(a, "other", "session", 20) || s.permitsVariant(a, "asset", "wrong", 20) {
+	if len(s.constants.Variants) != 22 || s.originalVariantIndex() != 20 || !s.permitsVariant(a, "asset", "session", 20) || s.permitsVariant(a, "other", "session", 20) || s.permitsVariant(a, "asset", "wrong", 20) {
 		t.Fatal("variant binding")
 	}
 	for _, actor := range []domain.Actor{{Session: a.Session, User: domain.User{ID: "other"}}, {User: a.User}, {Session: a.Session, User: a.User, Key: &domain.APIKey{}}, {Session: a.Session, User: a.User, SharedLink: &domain.SharedLink{}}} {

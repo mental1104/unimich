@@ -128,7 +128,8 @@ func (w *WorkerHLS) Handle(name string, e domain.HLSEvent) error {
 		}
 		return nil
 	case "HlsHeartbeat":
-		if s == nil {
+		// 待处理的每个请求都会续租并重置空闲时间。合并播放心跳，为真实分片留出队列容量。
+		if s == nil || len(s.requests) > 0 {
 			return nil
 		}
 	case "HlsSegmentRequest":

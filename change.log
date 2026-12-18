@@ -1,3 +1,10 @@
+2026-12-18 | 云端视频弱网快速起播、动态缓冲和自适应选档
+- 来源 dev c7501e0f7，沿用 Immich v3.4.2、Remmich 86410ce84，未同步上游。保留 Fork Go HLS、QSV、SSD 缓存清理、原画鉴权与局域网原画策略。server/internal/application 的 hls、hls_mobile、hls_original、worker_hls、worker_hls_encode 及测试为移动 HEVC 增加 480p 档 21，固定原画索引 20。合并排队心跳，主清单刷新保留移动会话的分片等待。路径、鉴权、SDK、数据库均未改变。
+- iOS OriginalVideoNetworkPolicy、VideoPlaybackSession 及测试在非直连普通云端 HLS 跳过起播测速，按缓冲消耗、持续吞吐和冷却时间调节上限及 15 至 20 秒缓冲。带宽恢复后由单个播放器在同一清单中选档。本地媒体不参与。策略与回退见 server/docs/fork-hls-mobile.md。
+- Mac mini 内置 SSD 构建，Go HLS 测试 16 项、iOS 27.2 iPhone 17e 模拟器 7 组 98 项测试通过。NAS linux/amd64 Worker 和 API 依次部署 abr-1218-r2，运行健康。iPhone 17e 和 iPad Pro 13 M5 模拟器用合成视频检查界面，截图早于最终阈值调整。
+- iPhone 18 Pro 模拟器 iOS 27.2、Unimich 0.7.1 诊断版，NAS 三条仅云端 4K 源视频，单播放器，模拟蜂窝和 VPN、媒体请求共享限速并增加 120 ms 延迟，缓存未清空。最终每组一次 65 秒，AVPlayer 零卡顿，无超过 0.5 秒的进度停顿。300 和 500 KB/s 首帧由 8.38、8.57 秒降至 1.52、1.36 秒，画质从 720p 降为 480p。两次降至 200 KB/s 时首帧 1.35 秒并升至 720p，旧版停顿 4.36 秒。1 MB/s 中断 3 和 5 秒时首帧 1.18 秒并升至 1080p。300 KB/s 提至 20 MB/s 后仍停在 480p，首帧 1.97 秒。降到 155 KB/s 的首帧 1.33 秒，退出时一次预取返回 500 Session ended。
+- 中间版本在 300 KB/s 误升档后出现约 37 秒停顿，双播放器在恢复时也出现约 4 秒停顿。最终去除弱网并行预播，720p 至少需要 12 秒缓冲及持续 5 秒达到 2.4 Mbps，AVPlayer 实际选档可能滞后。未验证真实 5G、Wi-Fi 漫游、Tailscale DERP、真机音画同步、长片、多用户、CPU、RSS 和磁盘吞吐。本轮未重新验收局域网原画与官方客户端。回退时先还原客户端，再还原 API 和 Worker 至 shared-index-1218-r1、hls-clean-1218-r1，无数据迁移。
+
 2026-12-18 | iOS 共享相簿同月等量替换后刷新主时间线
 - 来源 dev c7501e0f7，集成到 64ee256ad，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。保留 Fork 离线目录、伙伴授权、分享快照与分批索引。API、SDK、数据库结构及相簿授权不变。
 - SQLiteLibraryIndexStore 按账号和有效代际比较共享元数据与时间线成员，排除独立伙伴授权的撤回误判，分批首建限已发布月份。LibraryIndexSynchronizer 在普通同步复核差异月份。AlbumIndexController 直读最新列表和变化的相簿，相簿后完成时通知 LibraryIndexController 补读，后台等待补读完成。沿用服务器时间线权限和原子发布，离线时不能即时得知撤权。

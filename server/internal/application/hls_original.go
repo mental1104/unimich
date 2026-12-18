@@ -26,7 +26,7 @@ func (s *HLS) OriginalPlaylist(ctx context.Context, actor domain.Actor, id, play
 		return body, nil
 	}
 	session := reusableHLSID(actor, id, playbackID)
-	index := len(s.constants.Variants) - 1
+	index := s.originalVariantIndex()
 	path := "../../../../assets/" + id + "/video/stream/" + session + "/"
 	if !strings.Contains(body, fmt.Sprintf("\n%s%d/playlist.m3u8\n", path, index-1)) {
 		return body, nil
@@ -47,7 +47,7 @@ func (s *HLS) OriginalPlaylist(ctx context.Context, actor domain.Actor, id, play
 }
 
 func (s *HLS) permitsVariant(actor domain.Actor, id, session string, variant int) bool {
-	if variant != len(s.constants.Variants)-1 {
+	if variant != s.originalVariantIndex() {
 		return true
 	}
 	s.mu.Lock()

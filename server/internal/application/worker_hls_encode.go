@@ -63,7 +63,7 @@ func (j hlsEncode) qsvFilter() string {
 }
 
 func (j hlsEncode) mobileHD() bool {
-	return !j.preview && (j.variant == mobileHEVC[0] || j.variant == mobileHEVC[1])
+	return !j.preview && (j.variant == mobileHEVC[0] || j.variant == mobileHEVC[1] || j.variant == mobileHEVC[3])
 }
 
 func (j hlsEncode) batchSize() int {
