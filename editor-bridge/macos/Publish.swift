@@ -13,6 +13,25 @@ struct Output: Identifiable {
   var id: URL { file }
   var editor: String { video ? "Resolve" : "Affinity" }
 
+  // 只识别选片批次中的 Resolve 导出，普通视频保持原有上传路径。
+  var resolveIDs: [String: String]? {
+    guard video, file.deletingLastPathComponent().lastPathComponent == "Exports" else { return nil }
+    let stem = file.deletingPathExtension().lastPathComponent
+    let suffix = String(stem.suffix(78))
+    guard suffix.count == 78, suffix.hasPrefix("--um-"),
+      suffix.dropFirst(41).first == "-",
+      let project = UUID(uuidString: String(suffix.dropFirst(5).prefix(36))),
+      let timeline = UUID(uuidString: String(suffix.suffix(36))),
+      String(stem.dropLast(78)).range(of: "-v[0-9]{3,}$", options: .regularExpression) != nil
+    else { return nil }
+    return ["project": project.uuidString.lowercased(), "timeline": timeline.uuidString.lowercased()]
+  }
+
+  var uploadName: String {
+    guard resolveIDs != nil else { return file.lastPathComponent }
+    return String(file.deletingPathExtension().lastPathComponent.dropLast(78)) + "." + file.pathExtension
+  }
+
   static func batchIDs(_ root: URL) -> [String] {
     guard
       let text = try? String(
@@ -153,7 +172,7 @@ enum Publisher {
       base.fragment == nil
     else { throw PublishError.invalid }
     let source = output.file
-    let filename = source.lastPathComponent
+    let filename = output.uploadName
     guard filename.rangeOfCharacter(from: .controlCharacters) == nil, !filename.contains("\""),
       !filename.contains("\\")
     else { throw PublishError.invalid }
@@ -180,13 +199,11 @@ enum Publisher {
     defer { try? writer.close() }
     func write(_ value: String) throws { try writer.write(contentsOf: Data(value.utf8)) }
     let date = ISO8601DateFormatter().string(from: before.contentModificationDate ?? Date())
-    let metadata = try JSONSerialization.data(withJSONObject: [
-      [
-        "key": "unimich.editor",
-        "value": ["editor": output.editor, "selectionAssetIds": output.sources, "version": 1]
-          as [String: Any],
-      ]
-    ])
+    var editor: [String: Any] = [
+      "editor": output.editor, "selectionAssetIds": output.sources, "version": 1,
+    ]
+    if let ids = output.resolveIDs { editor["resolve"] = ids }
+    let metadata = try JSONSerialization.data(withJSONObject: [["key": "unimich.editor", "value": editor]])
     for (name, value) in [
       "fileCreatedAt": date, "fileModifiedAt": date,
       "metadata": String(decoding: metadata, as: UTF8.self),
@@ -382,9 +399,9 @@ struct PublishPane: View {
             } label: {
               HStack {
                 Image(systemName: item.video ? "film" : "photo")
-                Text(item.file.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                Text(item.uploadName).lineLimit(1).truncationMode(.middle)
                 Spacer()
-                Text(item.video ? "Resolve · 导出" : "Affinity · 工作副本").foregroundStyle(.secondary)
+                Text(item.resolveIDs != nil ? "Resolve · 工程版本" : (item.video ? "Resolve · 导出" : "Affinity · 工作副本")).foregroundStyle(.secondary)
                 if choice?.id == item.id {
                   Image(systemName: "checkmark.circle.fill").foregroundStyle(.mint)
                 }
@@ -400,6 +417,9 @@ struct PublishPane: View {
         if panel.runModal() == .OK, let url = panel.url { choose(url) }
       }.disabled(busy)
       if let choice {
+        if choice.resolveIDs != nil {
+          Text("同一工程自动叠放，继续编辑旧时间线会保留分支。").foregroundStyle(.mint)
+        }
         Text(choice.file.path).font(.caption).textSelection(.enabled)
         Text("关联选片清单 · " + String(choice.sources.count) + " 项").foregroundStyle(.mint)
       } else {

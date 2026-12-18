@@ -23,8 +23,15 @@ end
 assert(preset, "H.264 quick export unavailable")
 assert(manager:SaveProject(), "Failed to save network project")
 local title = timeline:GetName():gsub("[/:\\%c]", "_")
+-- Resolve 的受限脚本环境不能写旁车。只有本地导出名携带标识，选片器入库时移除。
+local function stableID(item)
+    local id = tostring(item:GetUniqueId()):lower()
+    assert(#id == 36 and id:match("^%x+%-%x+%-%x+%-%x+%-%x+$"), "Missing Resolve UUID")
+    return id
+end
+local suffix = "--um-" .. stableID(project) .. "-" .. stableID(timeline)
 local version = 1
-local function outputName() return string.format("%s-v%03d", title, version) end
+local function outputName() return string.format("%s-v%03d", title, version) .. suffix end
 while bmd.fileexists(directory .. "/" .. outputName() .. ".mp4") or bmd.fileexists(directory .. "/" .. outputName() .. ".mov") do
     version = version + 1
 end

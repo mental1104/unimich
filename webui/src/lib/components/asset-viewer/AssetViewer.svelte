@@ -148,7 +148,7 @@
       !stackAssetIds ||
       visibleStackAssets.length === group.assets.length ||
       group.assets.length > 16 ||
-      group.assets.some((a) => !(a.ownerId === authManager.user.id && !a.isTrashed && a.type === AssetTypeEnum.Image))
+      group.assets.some((a) => !(a.ownerId === authManager.user.id && !a.isTrashed && a.type === asset.type))
     )
       return;
     const controller = new AbortController();
@@ -293,14 +293,23 @@
   const canCropVersion = $derived(
     canReview && !asset.isEdited && !asset.livePhotoVideoId && photoExif?.exifImageWidth && photoExif.exifImageHeight,
   );
-  const showVersions = $derived(ownPhoto && canReadMetadata);
+  const ownVideoStack = $derived(
+    asset.type === AssetTypeEnum.Video &&
+      authManager.authenticated &&
+      !authManager.isSharedLink &&
+      !sharedLink &&
+      asset.ownerId === authManager.user.id &&
+      !asset.isTrashed &&
+      !!(asset.stack || stack),
+  );
+  const showVersions = $derived((ownPhoto || ownVideoStack) && canReadMetadata);
   const canPick = $derived(
     showVersions &&
       !!stack &&
       versionAssets.some((item) => item.id === currentId) &&
       versionAssets.length > 1 &&
       versionAssets.every(
-        (item) => item.ownerId === authManager.user.id && item.type === AssetTypeEnum.Image && !item.isTrashed,
+        (item) => item.ownerId === authManager.user.id && item.type === asset.type && !item.isTrashed,
       ),
   );
   const showTree = $derived(

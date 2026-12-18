@@ -1,3 +1,8 @@
+2026-12-18 | Resolve 成片按工程进入视频版本树
+- 基于 dev 2532102d4，Mac 安装含 612a99391，沿用 Immich v3.4.2。Resolve 导出携带工程与时间线 UUID，Mac 选片器上传时还原片名。个人视频入库事务按所有者和工程串行叠放，首次导出为根，同时间线延续上一版，新时间线接当前封面。手工拆分或混合堆叠时停止关联。沿用 stack 和 asset_metadata，无表结构变更。Web 支持视频切换、并排播放和选主，修复翻页后 Esc 误关查看器。
+- NAS 已部署 API resolve-1218-r1 与 Web web-resolve-1218-r2，健康、首页校验和匿名访问检查通过。Mac 选片器已安装，真实 Resolve 时间线试导出，未重复上传。PostgreSQL 17 独立库连续两轮验证分支与隔离，Bridge check 通过，Web 构建及 Playwright 版本用例 9 项通过。雨崩成片相簿移到视频剪辑下 Resolve 分组，回读四版三条父子关系。Windows 自动回传、生产新版本入库与跨机接力未验证。
+- 回退先停用新版导出，恢复旧选片器、NAS 对应 previous.yml 与两次 Web 备份。仅在原四版关系未变时核对 20261218-resolve-versions/undo.sql 恢复相簿和版本关系，保留成片。
+
 2026-12-18 | Windows 原生选片器与 Mac、Windows 私有链接
 - 来源 dev 2532102d4，沿用 Immich v3.4.2，未同步上游。editor-bridge/windows 用 .NET Framework WinForms 替代 PowerShell 原型，复用独立 Go 本机会话。相簿、搜索、跨页勾选、Lightroom 优先 RAW、Windows FileDrop。Resolve 和 Lightroom 走只读 UUID 路径，Affinity 生成校验后的工作副本。macos/Protocol.swift 和 Windows 安装器注册 unimich://picker/ 下三个固定目标，仅打开选片器。保留 Mac 原菜单、插件和钥匙串。未改 API、数据库、Web 或移动端。
 - Mac 27.2.1 执行 editor-bridge check、install、go vet/test，已有钥匙串弃用警告。实测链接打开素材中心并选中 Lightroom Classic，NAS 已连接。Lightroom Lua 与 Affinity JS 模拟测试通过。Windows 10 19045 x64 安装与自检通过，协议额外参数被拒绝。Windows Go 测试 4 项通过，跳过 Mac 整簿测试，含真实 WinForms + 回环夹具分页、选择和拖放，以及临时文件引用和编辑副本检查。清理 Windows 临时测试目录与 Mac 重复测试产物，保留约 11 MiB Bridge 和单份交付压缩包。

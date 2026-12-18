@@ -6,6 +6,7 @@ import {
   type PhotoEditVersion,
 } from '#lib/services/photo-edit-advice.service.ts';
 import {
+  AssetTypeEnum,
   deleteStacks,
   getAssetMetadata,
   getStack,
@@ -73,7 +74,9 @@ export function versionTree(
 
 export async function historyFor(stackId: string, assets: AssetResponseDto[], signal: AbortSignal) {
   const ids = assets.map((a) => a.id);
-  const index = await photoEditRequest<PhotoEditOverview>(photoEditUrl(), { signal });
+  const index = assets.every((asset) => asset.type === AssetTypeEnum.Video)
+    ? { projects: [], enabled: false }
+    : await photoEditRequest<PhotoEditOverview>(photoEditUrl(), { signal });
   const pending = index.projects.filter((p) => ids.includes(p.assetId));
   const projects: PhotoEditProject[] = [];
   let failed = false;

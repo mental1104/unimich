@@ -11,10 +11,13 @@ import (
 
 // 内部提取结果只通过有 EXIF 权限的资产响应展示，禁止从通用元数据接口覆盖。
 func reservedAssetMetadata(key string) bool {
-	return key == "fork.geo-fill" || key == "fork.white-balance"
+	return key == "fork.resolve-version" || key == "fork.geo-fill" || key == "fork.white-balance"
 }
 
 func reservedMetadataError(key string) error {
+	if key == "fork.resolve-version" {
+		return fault(domain.Invalid, "Reserved Resolve metadata")
+	}
 	if key == "fork.geo-fill" {
 		return fault(domain.Invalid, "Reserved location metadata")
 	}

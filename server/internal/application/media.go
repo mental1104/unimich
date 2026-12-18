@@ -154,6 +154,7 @@ func (s *Media) uploadOrdinary(ctx context.Context, actor domain.Actor, input do
 		defer release()
 		input.Content = binding
 	}
+	input.PersonalUpload = actor.SharedLink == nil
 	id, e := s.store.CreateMedia(ctx, actor.User.ID, input)
 	if errors.Is(e, ports.ErrMediaDuplicate) {
 		result, e := s.Duplicate(ctx, actor, input.File.Hash)

@@ -100,6 +100,11 @@ func (s *MediaStore) CreateMedia(ctx context.Context, userID string, input domai
 			return "", e
 		}
 	}
+	if ref, ok := resolveUpload(input); ok {
+		if e = appendResolveVersion(ctx, tx, userID, id, ref); e != nil {
+			return "", e
+		}
+	}
 	if e = q.CreateMediaTask(ctx, id); e != nil {
 		return "", e
 	}

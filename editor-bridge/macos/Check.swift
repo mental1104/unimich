@@ -29,6 +29,13 @@ import Foundation
     ] {
       try Data([1]).write(to: file)
     }
+    let movie = exports.appendingPathComponent("雨崩-v003--um-" + id + "-" + other + ".mov")
+    try Data([1]).write(to: movie)
+    let revision = Output(movie, selected: [])
+    precondition(revision?.resolveIDs == ["project": id.lowercased(), "timeline": other.lowercased()])
+    precondition(revision?.uploadName == "雨崩-v003.mov")
+    precondition(Output(exports.appendingPathComponent("cut.mov"), selected: [])?.resolveIDs == nil)
+    try FileManager.default.removeItem(at: movie)
     let recent = Output.recent(root)
     precondition(recent.count == 2)
     precondition(recent.first(where: { $0.video })?.sources == [id, other])

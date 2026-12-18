@@ -4,8 +4,14 @@
   import { Route } from '#lib/route.ts';
   import type { PhotoEditProject } from '#lib/services/photo-edit-advice.service.ts';
   import { handleSetPrimaryAsset } from '#lib/services/stack.service.ts';
-  import { getAssetMediaUrl } from '#lib/utils.ts';
-  import { AssetMediaSize, deleteAssets, type AssetResponseDto, type StackResponseDto } from '@immich/sdk';
+  import { getAssetMediaUrl, getAssetPlaybackUrl } from '#lib/utils.ts';
+  import {
+    AssetMediaSize,
+    AssetTypeEnum,
+    deleteAssets,
+    type AssetResponseDto,
+    type StackResponseDto,
+  } from '@immich/sdk';
   import { toastManager } from '@immich/ui';
   import { locale, t } from 'svelte-i18n';
   import { SvelteSet } from 'svelte/reactivity';
@@ -145,6 +151,7 @@
     return (w / h).toFixed(2) + ':1';
   }
   function name(node: Revision) {
+    if (node.asset.type === AssetTypeEnum.Video) return node.asset.originalFileName;
     const { width, height } = node.asset;
     if (
       node.record?.note?.startsWith('Unimich crop ') ||
@@ -236,9 +243,18 @@
     element.addEventListener('lostpointercapture', () => (origin = undefined));
   }
   function isolate(element: HTMLDialogElement) {
+    // 翻页会移除当前焦点按钮，Escape 可能落在 body 上。
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !element.open || event.isComposing) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.repeat) element.close();
+    };
+    window.addEventListener('keydown', escape, true);
     element.addEventListener('keydown', (e) => e.stopPropagation());
     element.addEventListener('keyup', (e) => e.stopPropagation());
     element.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+    return { destroy: () => window.removeEventListener('keydown', escape, true) };
   }
 </script>
 
@@ -273,18 +289,24 @@
       <span class="min-w-0 grow text-xs">
         <strong class="block truncate text-sm">{name(node)}</strong>
         <span class="block truncate opacity-70"
-          >{node.record
-            ? new Date(node.record.createdAt).toLocaleString($locale ?? undefined, {
-                month: 'short',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-              })
-            : node.rebased
-              ? $t('version_picker.rebased')
-              : node.children.length > 0
-                ? node.asset.originalFileName
-                : $t('version_picker.unlinked')}</span
+          >{node.asset.type === AssetTypeEnum.Video
+            ? new Date(node.asset.createdAt).toLocaleString($locale ?? undefined) +
+              (node.asset.duration
+                ? ' · ' +
+                  new Date(node.asset.duration).toISOString().slice(node.asset.duration >= 3600000 ? 11 : 14, 19)
+                : '')
+            : node.record
+              ? new Date(node.record.createdAt).toLocaleString($locale ?? undefined, {
+                  month: 'short',
+                  day: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })
+              : node.rebased
+                ? $t('version_picker.rebased')
+                : node.children.length > 0
+                  ? node.asset.originalFileName
+                  : $t('version_picker.unlinked')}</span
         >
         {#if node.asset.width && node.asset.height}<span class="block tabular-nums opacity-80"
             >{node.asset.width} × {node.asset.height}</span
@@ -507,18 +529,35 @@
               class={['min-h-0 overflow-hidden bg-black', mode === 'slide' ? 'absolute inset-0' : 'relative']}
               style:clip-path={mode === 'slide' && i === 1 ? 'inset(0 0 0 ' + split + '%)' : undefined}
             >
-              <div use:pan class="size-full cursor-grab touch-none overflow-hidden active:cursor-grabbing">
-                <img
-                  class="pointer-events-none size-full object-contain"
-                  alt={node.asset.originalFileName}
-                  style:transform={'translate(' + x + 'px,' + y + 'px) scale(' + zoom + ')'}
-                  src={getAssetMediaUrl({
+              {#if node.asset.type === AssetTypeEnum.Video && mode === 'grid'}
+                <video
+                  controls
+                  muted
+                  playsinline
+                  preload="metadata"
+                  class="size-full object-contain"
+                  aria-label={node.asset.originalFileName}
+                  poster={getAssetMediaUrl({
                     id: node.asset.id,
                     size: AssetMediaSize.Preview,
                     cacheKey: node.asset.thumbhash,
                   })}
-                />
-              </div>
+                  src={getAssetPlaybackUrl({ id: node.asset.id })}
+                ></video>
+              {:else}
+                <div use:pan class="size-full cursor-grab touch-none overflow-hidden active:cursor-grabbing">
+                  <img
+                    class="pointer-events-none size-full object-contain"
+                    alt={node.asset.originalFileName}
+                    style:transform={'translate(' + x + 'px,' + y + 'px) scale(' + zoom + ')'}
+                    src={getAssetMediaUrl({
+                      id: node.asset.id,
+                      size: AssetMediaSize.Preview,
+                      cacheKey: node.asset.thumbhash,
+                    })}
+                  />
+                </div>
+              {/if}
               <div
                 class={[
                   'absolute top-3 flex max-w-[95%] flex-wrap items-center rounded-xl bg-black/70 p-1 text-xs',
