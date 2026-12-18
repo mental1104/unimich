@@ -29,7 +29,7 @@
     type AlbumGroup,
     type SmartAlbum,
   } from '#lib/utils/album-utils.ts';
-  import { moveCard } from '#lib/utils/card-order.ts';
+  import { cardReorder, moveCard, type InsertSide } from '#lib/utils/card-order.ts';
   import type { AlbumResponseDto } from '@immich/sdk';
   import { Button, Icon } from '@immich/ui';
   import { mdiDragVertical, mdiPencilOutline } from '@mdi/js';
@@ -241,27 +241,42 @@
   const custom = $derived(
     userSettings.sortBy === AlbumSortBy.Custom && albumGroupOption === AlbumGroupBy.None ? customAlbumIds : undefined,
   );
-  const directDrag = $derived(
-    categoryId === '' && groupName === null && albumGroupOption === AlbumGroupBy.None && customAlbumIds,
-  );
   const savedOrder = $derived(
-    custom || directDrag
-      ? [...new Set([...($customAlbumOrders[authManager.user.id] ?? []), ...(customAlbumIds ?? [])])]
-      : [],
+    customAlbumIds ? [...new Set([...($customAlbumOrders[authManager.user.id] ?? []), ...customAlbumIds])] : [],
   );
-  function reorder(source: string, target: string) {
-    const section = sections.find(({ albums }) => albums.some((album) => album.id === source));
-    if (!section) return;
+  async function reorder(source: string, target: string, side?: InsertSide) {
+    if (savingHeadings) return;
+    const from = sections.find(({ albums }) => albums.some((album) => album.id === source));
+    const to = sections.find(({ albums }) => albums.some((album) => album.id === target));
+    if (!from || !to) return;
+    const visible = from === to ? from.albums : sections.flatMap((section) => section.albums);
     const next = moveCard(
       savedOrder,
-      section.albums.map((a) => a.id),
+      visible.map((album) => album.id),
       source,
       target,
+      side,
     );
     if (next === savedOrder) return;
-    // 按当前可见顺序换位，只有落到另一张卡片后才切换排序。
-    $customAlbumOrders[authManager.user.id] = next;
-    if (!custom) $albumViewSettings.sortBy = AlbumSortBy.Custom;
+    const userId = authManager.user.id;
+    function saveOrder() {
+      if (authManager.user.id !== userId) return;
+      $customAlbumOrders[userId] = next;
+      if (!custom) $albumViewSettings.sortBy = AlbumSortBy.Custom;
+    }
+    if (from === to) return saveOrder();
+    if (!groupName || !headingKeys?.has(source) || !headingKeys.has(target)) return;
+    // 跨段移动先保存个人小标题，失败时保留原排序方式和卡片位置。
+    savingHeadings = true;
+    try {
+      await executeMutation(
+        () => ({ ...albumCategoryMutation(), meta: { error: { toast: 'album_heading_failed' } } }),
+        [{ method: 'PUT', groupName, keys: [source], heading: to.heading }],
+        { onSuccess: saveOrder },
+      );
+    } finally {
+      savingHeadings = false;
+    }
   }
   const metrics = createQuery(
     () =>
@@ -272,7 +287,6 @@
     () => queryClient,
   );
   const groupDrag = $derived(categoryId !== null && !selectionMode && !flat);
-  const onMove = $derived((custom || directDrag) && !selectionMode && !flat ? reorder : undefined);
   const entries = $derived(
     mixedEntries(
       groupedAlbums[0]?.albums ?? [],
@@ -289,6 +303,13 @@
       : [],
   );
   const sections = $derived(albumSections(entries, groupName ? directory?.headings : undefined, headingOrder));
+  const directDrag = $derived(
+    ((categoryId === '' && groupName === null) ||
+      (groupName && headingKeys && directory?.headings && sections.length > 1)) &&
+      albumGroupOption === AlbumGroupBy.None &&
+      customAlbumIds,
+  );
+  const onMove = $derived((custom || directDrag) && !selectionMode && !flat ? reorder : undefined);
   const visibleHeadings = $derived(sections.map((section) => section.heading).filter(Boolean));
   const canMoveHeading = $derived(groupName && headingKeys && !selectionMode && visibleHeadings.length > 1);
   let savingHeadings = $state(false);
@@ -400,7 +421,7 @@
       class="mt-2 text-sm text-immich-primary dark:text-immich-dark-primary"
       onclick={() => metrics.refetch()}>{$t('errors.something_went_wrong')} · {$t('retry')}</button
     >{/if}
-  {#if onMove && sections.some((s) => s.albums.length > 1)}<p class="mt-2 text-sm text-subtle">
+  {#if onMove && entries.length > 1}<p class="mt-2 text-sm text-subtle">
       {$t('drag_to_reorder')}
     </p>{/if}
   {#if flat}
@@ -415,23 +436,25 @@
   {:else if userSettings.view === AlbumViewMode.Cover}
     <!-- Album Cards -->
     {#if albumGroupOption === AlbumGroupBy.None}
-      {#each sections as section (section.heading)}
-        {#if section.heading}{@render sectionHeading(section.heading)}{/if}
-        <AlbumCardGroup
-          {onMove}
-          {groupDrag}
-          albums={section.albums}
-          {smartCard}
-          {showOwner}
-          showDateRange
-          showItemCount
-          {selectionMode}
-          {selectedAlbumIds}
-          {onAlbumSelect}
-          {compact}
-          {coversOnly}
-        />
-      {/each}
+      <div class="album-sections contents" use:cardReorder={onMove}>
+        {#each sections as section (section.heading)}
+          {#if section.heading}{@render sectionHeading(section.heading)}{/if}
+          <AlbumCardGroup
+            {onMove}
+            {groupDrag}
+            albums={section.albums}
+            {smartCard}
+            {showOwner}
+            showDateRange
+            showItemCount
+            {selectionMode}
+            {selectedAlbumIds}
+            {onAlbumSelect}
+            {compact}
+            {coversOnly}
+          />
+        {/each}
+      </div>
     {:else}
       {#each groupedAlbums as albumGroup (albumGroup.id)}
         <AlbumCardGroup
@@ -470,3 +493,14 @@
   <!-- Empty Message -->
   {@render empty?.()}
 {/if}
+
+<style>
+  .album-sections :global([data-insert-side='before']:dir(ltr)),
+  .album-sections :global([data-insert-side='after']:dir(rtl)) {
+    box-shadow: inset 3px 0 var(--color-immich-primary);
+  }
+  .album-sections :global([data-insert-side='after']:dir(ltr)),
+  .album-sections :global([data-insert-side='before']:dir(rtl)) {
+    box-shadow: inset -3px 0 var(--color-immich-primary);
+  }
+</style>

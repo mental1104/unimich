@@ -165,10 +165,7 @@ test('a rejected heading change keeps the original heading and the draft availab
   expect(changes).toEqual([{ groupName: folder.name, keys: [first], heading: 'After' }]);
 });
 
-test('preserves the custom order inside headings and does not drag an album into another heading', async ({
-  page,
-  context,
-}) => {
+test('reorders within a heading and inserts before another cover across headings', async ({ page, context }) => {
   // 两段同时在视窗内，防止浏览器在拖动开始前滚动到下一行并选中错误的源卡片。
   await page.setViewportSize({ width: 1440, height: 1100 });
   const { changes, titles, button } = await openGroup(page, context, {
@@ -196,11 +193,14 @@ test('preserves the custom order inside headings and does not drag an album into
   expect(membership.get(a)).not.toBe(membership.get(c));
   await cards.first().dragTo(cards.nth(1));
   await expect.poll(ids).toEqual([b, a, c, d]);
-  await cards.first().dragTo(cards.last());
-  await expect.poll(ids).toEqual([b, a, c, d]);
+  expect(changes).toEqual([]);
   await page.reload();
   await expect.poll(ids).toEqual([b, a, c, d]);
-  expect(changes).toEqual([]);
+  await cards.first().dragTo(cards.last(), { targetPosition: { x: 30, y: 40 } });
+  await expect.poll(ids).toEqual([a, c, b, d]);
+  expect(changes).toEqual([{ groupName: folder.name, keys: [b], heading: membership.get(d) }]);
+  await page.reload();
+  await expect.poll(ids).toEqual([a, c, b, d]);
   await button('sort_custom').click();
   await button('sort_recent').click();
 });
@@ -225,7 +225,7 @@ test('drags whole headings in covers and list while keeping unlabelled albums fi
   // 使用稳定的标题顺序，避免复用的自定义偏好和异步照片日期改变组内顺序。
   await page.getByRole('button', { name: /^sort_(recent|custom)$/ }).click();
   await button('sort_title').click();
-  await expect(page.locator('main [data-order-id]')).toHaveCount(0);
+  await expect(page.locator('main [data-order-id]')).toHaveCount(4);
   const before = await ids();
   expect(before).toEqual([third, expect.any(String), expect.any(String), second]);
   expect(before.slice(1, 3).sort()).toEqual([first, smart].sort());
@@ -300,4 +300,47 @@ test('a filtered move preserves the slot of a hidden heading and a single headin
   await search.fill('');
   await expect.poll(order).toEqual(['West', 'South', 'North']);
   expect(orders).toEqual([{ groupName: folder.name, headings: ['West', 'South', 'North'] }]);
+});
+
+test('drops a smart album after a list row and keeps automatic sorting on rejection', async ({
+  page,
+  context,
+  logger,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  const { button, changes } = await openGroup(
+    page,
+    context,
+    { [first]: 'North', [smart]: 'North', [second]: 'South', [third]: 'South' },
+    { Region: ['North', 'South'] },
+  );
+  await page.getByRole('button', { name: /^sort_(recent|custom)$/ }).click();
+  await button('sort_title').click();
+  await button('list').click();
+  const rows = page.locator('tr[data-order-id]');
+  const ids = () => rows.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.orderId));
+  await expect(rows).toHaveCount(4);
+  const before = await ids();
+  const target = rows.nth(2);
+  const box = await target.boundingBox();
+  const drop = () =>
+    page.locator('tr[data-order-id="' + smart + '"]').dragTo(target, { targetPosition: { x: 40, y: box!.height - 9 } });
+  await context.route(endpoint, (r) => r.fulfill({ status: 409, json: {} }), { times: 1 });
+  const rejection = page.waitForResponse(
+    (response) => response.url().endsWith('/album-categories/heading') && response.status() === 409,
+  );
+  await drop();
+  await rejection;
+  await expect(button('sort_title')).toHaveCount(2);
+  expect(await ids()).toEqual(before);
+  await drop();
+  const after = [first, before[2], smart, before[3]];
+  await expect.poll(ids).toEqual(after);
+  expect(changes).toEqual([{ groupName: folder.name, keys: [smart], heading: 'South' }]);
+  expect(logger.error).toHaveBeenCalledWith(/409/);
+  await page.reload();
+  await expect.poll(ids).toEqual(after);
+  await button('covers').click();
+  await button('sort_custom').click();
+  await button('sort_recent').click();
 });

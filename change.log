@@ -1,3 +1,6 @@
+2026-12-18 | Web 同组相册跨小标题拖放
+- 来源 dev d0aa77901，沿用官方 v3.4.2，未同步上游。AlbumsList、AlbumCardGroup、AlbumsTable 和 card-order.ts 共享同组拖动范围，跨段时按封面左右或列表行上下选择插入位置。普通和智能相册复用个人小标题接口，保存成功后更新当前浏览器的自定义顺序，失败保留原排序。保留整段排序、侧栏移组与筛选隐藏项，无 API、数据库、SDK 或原生客户端变更。
+- headings.spec.ts 覆盖前后插入、刷新、拒绝和重试。Prettier、ESLint、tsc、Svelte 检查和 Vite 构建通过。Chrome 156.0.8078.4 相册与人物偏好 61 项通过，跨段两例各重复 4 次通过。隔离构建部署至 NAS web-heading-drop-1218，核对入口摘要、健康和匿名鉴权，线上静态页模拟 API 小标题 7 项通过。真实账号、Safari 和移动端未验证。异常时恢复部署目录 previous.tar.gz 并重启服务，保留不可变资源，已保存的个人偏好不自动撤销。
 2026-12-18 | Web 相册仅封面模式标记共享状态
 - 来源 dev abd1783ef，沿用官方 v3.4.2，未同步上游。AlbumCard、SavedSearchCard 复用 AlbumShareBadge，在封面标题旁显示共享图标，悬停提示成员、共享链接或共享者。相册页与 AlbumsList 复用已有共享目录核对智能相簿绑定，不新增逐项请求，保留详情与列表布局。无 API、数据库、共享权限或原生客户端改动。
 - share-badge.spec.ts 覆盖普通成员、智能相簿链接、私有、详情切换和取消共享刷新。ESLint、tsc、Svelte 检查、Vite 构建和 Chromium 相簿 40 项通过。NAS web-cover-share-1218 部署后核对入口摘要、健康、匿名鉴权和线上静态页面模拟 API 回归。未验证真实账号交互、Safari 和原生客户端。若标记异常，恢复部署目录 previous.tar.gz 和原入口，保留不可变资源。

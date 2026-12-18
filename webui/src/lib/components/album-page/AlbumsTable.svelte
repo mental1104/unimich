@@ -44,7 +44,7 @@
   }: Props = $props();
 </script>
 
-<table class="mt-2 w-full text-start">
+<table use:cardReorder={onMove} class="mt-2 w-full text-start">
   <thead
     class="mb-4 flex h-12 w-full rounded-md border bg-gray-50 text-primary dark:border-immich-dark-gray dark:bg-immich-dark-gray"
   >
@@ -63,7 +63,7 @@
         >
       {/if}
       <tbody
-        use:cardReorder={onMove}
+        data-order-section
         class="block w-full overflow-y-auto rounded-md border dark:border-immich-dark-gray dark:text-immich-dark-fg"
       >
         {#each section.albums as album (album.id)}
@@ -122,3 +122,12 @@
     {/each}
   {/if}
 </table>
+
+<style>
+  table :global([data-insert-side='before']) {
+    box-shadow: inset 0 3px var(--color-immich-primary);
+  }
+  table :global([data-insert-side='after']) {
+    box-shadow: inset 0 -3px var(--color-immich-primary);
+  }
+</style>

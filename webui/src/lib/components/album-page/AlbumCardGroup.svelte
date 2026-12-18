@@ -12,7 +12,7 @@
     type AlbumGroup,
     type SmartAlbum,
   } from '#lib/utils/album-utils.ts';
-  import { cardReorder, type MoveCard } from '#lib/utils/card-order.ts';
+  import type { MoveCard } from '#lib/utils/card-order.ts';
   import type { AlbumResponseDto } from '@immich/sdk';
   import { Checkbox, Icon, menuManager, type ActionItem } from '@immich/ui';
   import { mdiChevronRight } from '@mdi/js';
@@ -96,7 +96,7 @@
 <div class="mt-4">
   {#if !isCollapsed}
     <div
-      use:cardReorder={onMove}
+      data-order-section
       class={compact
         ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,140px),1fr))] gap-3'
         : 'grid grid-auto-fill-56 gap-y-4'}

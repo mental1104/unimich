@@ -26,9 +26,11 @@ export function cardReorder(container: HTMLElement, move: MoveCard | undefined) 
   const item = (event: Event) =>
     event.target instanceof Element ? event.target.closest<HTMLElement>('[data-order-id],[data-order-target]') : null;
   function insertSide(card: HTMLElement | null, event: DragEvent): InsertSide | undefined {
-    const group = card?.closest('[data-order-target]');
-    if (!card?.dataset.orderId || !group || group === source?.closest('[data-order-target]')) return;
+    const section = '[data-order-target],[data-order-section]';
+    const group = card?.closest(section);
+    if (!card?.dataset.orderId || !group || group === source?.closest(section)) return;
     const rect = card.getBoundingClientRect();
+    if (card.tagName === 'TR') return event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
     const left = event.clientX < rect.left + rect.width / 2;
     return left === (getComputedStyle(card).direction === 'rtl') ? 'after' : 'before';
   }
