@@ -14,6 +14,7 @@ var tagColorPattern = regexp.MustCompile(`^#?([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9
 
 // tagRoutes 注册原十个契约入口，API Key scope 与资源所有权分别检查。
 func (s *Server) tagRoutes(r chi.Router) {
+	s.route(r, "GET", "/api/fork/tags/usage", "tag.read", false, s.tagUsage)
 	s.route(r, "POST", "/api/tags", "tag.create", false, s.createTag)
 	s.route(r, "GET", "/api/tags", "tag.read", false, s.listTags)
 	s.route(r, "PUT", "/api/tags", "tag.create", false, s.upsertTags)
@@ -267,5 +268,20 @@ func (s *Server) bulkTagAssets(w http.ResponseWriter, r *http.Request, actor dom
 		return e
 	}
 	writeJSON(w, 200, map[string]int{"count": count})
+	return nil
+}
+
+func (s *Server) tagUsage(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	for _, permission := range []string{"asset.read", "asset.statistics"} {
+		if err := s.identity.Authorize(actor, permission, false); err != nil {
+			return err
+		}
+	}
+	usage, err := s.tags.Usage(r.Context(), actor)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeJSON(w, 200, usage)
 	return nil
 }

@@ -226,7 +226,7 @@ func (s *Tags) Assets(ctx context.Context, actor domain.Actor, id string, ids []
 	if remove {
 		e = s.store.RemoveTagAssets(ctx, id, changed)
 	} else {
-		e = s.store.AddTagAssets(ctx, id, changed)
+		e = s.store.AddTagAssets(ctx, id, changed, tagOrigin(actor))
 	}
 	if e != nil {
 		return nil, e
@@ -255,7 +255,7 @@ func (s *Tags) BulkAssets(ctx context.Context, actor domain.Actor, tagIDs, asset
 	if e != nil {
 		return 0, e
 	}
-	inserted, e := s.store.BulkTagAssets(ctx, tags, assets)
+	inserted, e := s.store.BulkTagAssets(ctx, tags, assets, tagOrigin(actor))
 	if e != nil {
 		return 0, e
 	}
@@ -273,4 +273,18 @@ func (s *Tags) BulkAssets(ctx context.Context, actor domain.Actor, tagIDs, asset
 		}
 	}
 	return len(inserted), nil
+}
+
+func tagOrigin(actor domain.Actor) string {
+	if actor.Key != nil {
+		return "api"
+	}
+	if actor.Session != nil {
+		return "manual"
+	}
+	return "rule"
+}
+
+func (s *Tags) Usage(ctx context.Context, actor domain.Actor) ([]domain.TagUsage, error) {
+	return s.store.TagUsage(ctx, actor.User.ID)
 }

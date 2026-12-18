@@ -11,10 +11,12 @@
     mdiImageSizeSelectLarge,
     mdiLinkEdit,
     mdiStateMachine,
+    mdiTagMultipleOutline,
   } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   const links = [
+    { href: Route.tags(), icon: mdiTagMultipleOutline, label: $t('tags') },
     { href: Route.mediaAiReview(), icon: mdiImageSearchOutline, label: $t('media_ai_review') },
     { href: Route.duplicatesUtility(), icon: mdiCompare, label: $t('review_duplicates') },
     { href: Route.largeFileUtility(), icon: mdiImageSizeSelectLarge, label: $t('review_large_files') },

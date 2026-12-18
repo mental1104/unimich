@@ -1,6 +1,7 @@
 <script lang="ts">
   import ActionMenuItem from '#lib/components/ActionMenuItem.svelte';
   import OnEvents from '#lib/components/OnEvents.svelte';
+  import TagCatalog from '#lib/components/TagCatalog.svelte';
   import UserPageLayout, { headerId } from '#lib/components/layouts/UserPageLayout.svelte';
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
   import UserSidebar from '#lib/components/shared-components/side-bar/UserSidebar.svelte';
@@ -21,12 +22,13 @@
   import SkipLink from '#lib/elements/SkipLink.svelte';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
+  import TagEditModal from '#lib/modals/TagEditModal.svelte';
   import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { getTagActions } from '#lib/services/tag.service.ts';
   import { TreeNode, joinPaths } from '#lib/utils/tree-utils.ts';
   import { getAllTags, type TagResponseDto } from '@immich/sdk';
-  import { ActionButton, CommandPaletteDefaultProvider } from '@immich/ui';
+  import { ActionButton, CommandPaletteDefaultProvider, modalManager } from '@immich/ui';
   import { mdiDotsVertical, mdiTag, mdiTagMultiple } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { afterNavigate, goto } from '$app/navigation';
@@ -67,7 +69,7 @@
   };
 
   const onTagUpdate = async (response: TagResponseDto) => {
-    if (response.value !== tag.path) {
+    if (tag.path && response.value !== tag.path) {
       await navigateToView(response.value || '');
     }
 
@@ -100,7 +102,14 @@
   <TreeBreadcrumbs {rootHref} node={tag} icon={mdiTagMultiple} title={$t('tags')} {getLink} />
 
   <section class="mt-2 h-[calc(100%-(--spacing(20)))] immich-scrollbar overflow-auto">
-    {#if tag.hasAssets}
+    {#if !tag.path}
+      <TagCatalog
+        {tags}
+        edit={(path) => {
+          void modalManager.show(TagEditModal, { tag: tree.traverse(path) });
+        }}
+      />
+    {:else if tag.hasAssets}
       <Timeline
         enableAssetContextMenu
         enableRouting={true}

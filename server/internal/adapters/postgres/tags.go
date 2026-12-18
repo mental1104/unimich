@@ -102,17 +102,32 @@ func (s *MediaStore) AttachedTagAssets(ctx context.Context, id string, ids []str
 }
 
 // AddTagAssets 在 ctx 下为 id 直接关联 ids，空输入无写入，竞争插入冲突仍报错。
-func (s *MediaStore) AddTagAssets(ctx context.Context, id string, ids []string) error {
+func (s *MediaStore) AddTagAssets(ctx context.Context, id string, ids []string, source string) error {
 	if len(ids) == 0 {
 		return nil
+	}
+	available, err := s.hasTagSources(ctx)
+	if err != nil {
+		return err
+	}
+	if available {
+		_, err = s.insertSourcedTags(ctx, []string{id}, ids, source, false)
+		return err
 	}
 	return s.q.AddTagAssets(ctx, sqlcgen.AddTagAssetsParams{ID: id, Ids: ids})
 }
 
 // BulkTagAssets 在 ctx 下插入 tags/assets 关系并返回真正新增项的资产，既有关系不计数。
-func (s *MediaStore) BulkTagAssets(ctx context.Context, tags, assets []string) ([]string, error) {
+func (s *MediaStore) BulkTagAssets(ctx context.Context, tags, assets []string, source string) ([]string, error) {
 	if len(tags) == 0 || len(assets) == 0 {
 		return []string{}, nil
+	}
+	available, err := s.hasTagSources(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if available {
+		return s.insertSourcedTags(ctx, tags, assets, source, true)
 	}
 	return s.q.BulkTagAssets(ctx, sqlcgen.BulkTagAssetsParams{TagIds: tags, AssetIds: assets})
 }

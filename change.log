@@ -1,3 +1,8 @@
+2026-12-19 | 标签管理与素材标注来源
+- 基于 dev b001485dd 隔离构建，沿用官方 v3.4.2，未同步上游。Web 标签首页与实用工具增加管理入口，按素材数量、创建时间和名称排序，支持来源、智能相簿分组、嵌套规则引用筛选及编辑。复用原标签树、时间线和搜索，CLIP 与文件名正式命中另列，点击进入综合搜索。统计限本人未删除时间线直接关联，排除锁定项，未将历史标签名作为来源证据。
+- server/db/maintenance/tag-source.sql 新增独立表，API 单项与批量新增关系同语句写来源，区分会话、密钥与内部流程。缺表时沿用旧写入。新增 GET /api/fork/tags/usage，要求 tag.read、asset.read 和 asset.statistics。未更改官方协议、SDK、原关联和规则。Worker、外部导入和直接 SQL 未接入来源写入，删除关系会级联清除来源，重建可能变回未知。会话记录只表示写入渠道。
+- Go 来源与 HTTP 权限测试、隔离 PostgreSQL 17 事务与归属测试、Web 生产构建、TypeScript、Svelte、定向 ESLint 和 Chromium 模拟接口交互测试通过。授权生产迁移前后及上线后关联与规则摘要一致。Mac 构建 linux/amd64，NAS 导入核对配置、二进制、Web 入口摘要、健康和未登录 401，生产统计 SQL 只读核验通过。未验证真实账号端到端编辑、官方客户端及原生端。异常时恢复原 Web 备份与 mcpstats-1218-r1 镜像，保留扩展表。清除隔离构建目录、镜像中间层和传输包，构建器残留 0，交付记录约 1 MiB。
+
 2026-12-19 | DSM 独立恢复选片器的只读 UUID 服务
 - 基于 dev b001485dd，沿用官方 v3.4.2，未同步上游。editor-bridge/nasfs 新增 DSM 安装脚本、restore 和只读权限校验，Mac 桥接和助手支持显式 provision。更新 README 与 resolve/auto-mount.md。保留 Fork 的 Mac 备用恢复、Windows UNC 与现有工程路径，未修改服务 API、数据库、Windows 任务或移动端。
 - Mac mini 的 editor-bridge check、build、Linux amd64 构建通过，含拒绝写权限、无效授权、站点不符、宽松权限和符号链接测试。部署签名桥接并沿用原授权助手。NAS 两处 nasfs 摘要一致，授权文件 0600。首次任务先于程序复制触发失败，补齐后连续自动返回 0。安装脚本已调整复制顺序，sh -n 与 DSM 普通用户复制实测通过，未重复执行管理员安装。

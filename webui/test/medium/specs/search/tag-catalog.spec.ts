@@ -1,0 +1,60 @@
+import { Route } from '#lib/route.ts';
+import { expect, test } from '#test/medium/fixtures.ts';
+
+test('标签按嵌套规则和来源筛选，机器命中与同名标签分开', async ({ page, context, data, api }, info) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  const time = '2026-12-01T00:00:00Z';
+  data.addTags(
+    ['海边', '山林', '城市', '日落', '骑行'].map((name, index) => ({
+      id: String(index),
+      name,
+      value: name,
+      createdAt: time,
+      updatedAt: time,
+    })),
+  );
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({
+      json: {
+        folders: [{ id: 'f', name: '旅行' }],
+        presets: [
+          {
+            name: '海岛假期',
+            id: 'p',
+            folderId: 'f',
+            conditions: { anyOf: [{ tagIds: ['0'] }, { tagIds: ['0', '3'] }] },
+          },
+        ],
+      },
+    }),
+  );
+  await context.route('**/api/fork/tags/usage', (r) =>
+    r.fulfill({
+      json: [
+        { id: '0', source: 'unknown', count: 345 },
+        { id: '1', source: 'manual', count: 14 },
+        { id: '2', source: 'api', count: 12 },
+        { id: '3', source: 'unknown', count: 59 },
+        { id: '4', source: 'manual', count: 3 },
+        { id: 'coast', source: 'clip', concept: '海边', count: 87 },
+      ],
+    }),
+  );
+  await page.goto(Route.tags());
+  await expect(page.getByText('旅行 · 海岛假期')).toHaveCount(2);
+  await expect(page.getByText('345')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('tags.png') });
+  await page.getByLabel('标签来源').selectOption('manual');
+  await expect(page.getByText('海边', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: /未被引用/ }).click();
+  await expect(page.getByText('山林', { exact: true })).toBeVisible();
+  await expect(page.getByText('日落', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: /自动识别/ }).click();
+  await expect(page.getByText('87')).toBeVisible();
+  await page.getByRole('button', { name: /全部标签/ }).click();
+  await page.getByLabel('搜索标签').fill('假期');
+  await expect(page.getByText('山林', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('海边', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '编辑 海边' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
