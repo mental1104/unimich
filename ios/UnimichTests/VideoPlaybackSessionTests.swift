@@ -28,6 +28,23 @@ struct VideoPlaybackSessionTests {
         #expect(policy.tier == .standard)
     }
 
+    @Test func fastRecoveryRequiresTwoTransfersAndWaitsForHD() {
+        var policy = MobileHLSBufferPolicy()
+        for t in 30 ... 38 {
+            let second = Double(t)
+            policy.update(position: second, ahead: 14, height: t < 38 ? 480 : 720, throughput: 1_800_000,
+                          bytes: Int64(t * 180_000), active: second * 0.04)
+            if t < 33 { #expect(policy.tier == .fallback) }
+            if t >= 33 && t < 38 { #expect(policy.tier == .standard) }
+        }
+        #expect(policy.tier == .unrestricted)
+        #expect(policy.warmSegment(from: .standard, position: 38, ahead: 14, duration: 100, height: 720) == 38)
+        for t in 39 ... 50 {
+            policy.update(position: Double(t), ahead: 15, height: 720, throughput: 6_000_000)
+        }
+        #expect(policy.warmSegment(from: .standard, position: 50, ahead: 15, duration: 100, height: 720) == 50)
+    }
+
     @Test func rapidRecoveryUsesRecentBytesAfterSeek() {
         var policy = MobileHLSBufferPolicy()
         for second in [8, 31, 32, 33, 34, 35, 36, 37, 38] {

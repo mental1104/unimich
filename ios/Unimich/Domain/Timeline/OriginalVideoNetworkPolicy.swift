@@ -66,7 +66,7 @@ nonisolated struct MobileHLSBufferPolicy {
               position >= 0, ahead >= 10, duration.isFinite, position + ahead + 3 < duration,
               position + ahead < Double(Int32.max) else { return nil }
         // 弱网直接解除上限时，AVPlayer 可能从当前帧重取高清片，而非接在旧缓冲后。
-        if previous == .fallback, tier == .unrestricted, height < 720 { return Int(position) }
+        if recoveryStart != nil || (previous == .fallback && tier == .unrestricted && height < 720) { return Int(position) }
         return max(0, Int(position + ahead) - 1)
     }
 
@@ -86,6 +86,8 @@ nonisolated struct MobileHLSBufferPolicy {
     private var transfer: (bytes: Int64, active: Double, position: Double)?
     private var standardSince: Double?
     private var fastSince: Double?
+    private var lastBurst: Double?
+    private var recoveryStart: Double?
     private var fastUntil = -1.0
 
     // accessLog 按事件累计。只用近期实际传输时间，不把预缓冲填满后的空闲时间计入带宽。
@@ -93,13 +95,22 @@ nonisolated struct MobileHLSBufferPolicy {
         guard bytes >= 0, active.isFinite, active >= 0 else { return }
         guard let transfer, bytes >= transfer.bytes, active >= transfer.active,
               position - transfer.position <= 6 else {
+            lastBurst = nil
             self.transfer = (bytes, active, position)
             return
         }
         let count = bytes - transfer.bytes
         let seconds = active - transfer.active
-        guard count >= 320_000, seconds > 0 else { return }
-        fastUntil = Double(count) * 8 / seconds >= 5_200_000 ? position + 4 : -1
+        guard count >= 160_000, seconds > 0 else { return }
+        let rate = Double(count) * 8 / seconds
+        // 连续两次高速传输才提前尝试相邻档，避免累计均值掩盖隧道恢复。
+        if rate >= 18_000_000 {
+            if tier == .fallback, let lastBurst, position - lastBurst <= 4 { recoveryStart = position }
+            lastBurst = position
+        } else {
+            lastBurst = nil
+        }
+        fastUntil = rate >= 5_200_000 ? position + 4 : -1
         self.transfer = (bytes, active, position)
     }
 
@@ -111,6 +122,8 @@ nonisolated struct MobileHLSBufferPolicy {
         defer { previous = (position, ahead, height) }
         guard let previous, elapsed > 0, elapsed < 2 else {
             transfer = nil
+            lastBurst = nil
+            recoveryStart = nil
             fastUntil = -1
             standardSince = nil
             fastSince = nil
@@ -125,15 +138,34 @@ nonisolated struct MobileHLSBufferPolicy {
         fastSince = fast ? (fastSince ?? position) : nil
         // 从保底档重取高清时，首个新画面可能仅上报新档的短缓冲。
         // 只忽略这一次跨档突变，下一次采样仍正常降档，紧急水位始终生效。
-        if tier == .unrestricted, previous.height > 0, previous.height < 720, height >= 720,
+        if (tier == .unrestricted || recoveryStart != nil), previous.height > 0,
+           (previous.height < 720 && height >= 720 || recoveryStart != nil && previous.height < 1080 && height >= 1080),
            previous.ahead >= 10, ahead >= 1.5, ahead < 8 { return }
         if position >= 3, ahead < 1.5 || (ahead < 8 && change < -0.3 && tier != .fallback) {
             tier = ahead < 1.5 || height < 1000 ? .fallback : .standard
+            recoveryStart = nil
+            lastBurst = nil
             target = 20
             lastDrop = position
             return
         }
         guard position - lastDrop >= 8 else { return }
+        if let start = recoveryStart {
+            if position - start > 25 {
+                recoveryStart = nil
+            } else if tier == .fallback, position >= 12, ahead >= 12, fast {
+                tier = .standard
+                return
+            } else if tier == .standard, height >= 720, height < 1080,
+                      position - start >= 6, ahead >= 12, fast, throughput >= 4_000_000 {
+                // 720p 已重新填满缓冲且最近传输仍够快，按当前帧准备下一档。
+                tier = .unrestricted
+                target = 15
+                return
+            } else if tier == .standard, height < 720 {
+                return
+            }
+        }
         if tier == .fallback {
             // 缓冲充足不代表下一档能持续下载。AVPlayer 切档后可能短暂超出建议峰值。
             guard position >= 12, ahead >= 12, let standardSince, position - standardSince >= 5 else { return }
