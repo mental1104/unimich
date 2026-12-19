@@ -27,6 +27,13 @@ function tint({ hue, saturation, brightness }: NonNullable<Recipe['grading']>[nu
   return [offset + 0.25 * saturation * r, offset + 0.25 * saturation * g, offset + 0.25 * saturation * b];
 }
 
+function shoulder(value: number) {
+  const knee = 0.12;
+  if (value < knee) return knee * Math.exp((value - knee) / knee);
+  if (value > 1 - knee) return 1 - knee * Math.exp((1 - knee - value) / knee);
+  return value;
+}
+
 function sampleCurve(curve: number[] | undefined, x: number) {
   if (!curve) {
     return x;
@@ -42,11 +49,17 @@ export function lookTable(recipe: Recipe) {
   const { channels, curve } = recipe;
   // 将黑白场和阴影、高光写成三次贝塞尔控制点，限制交叉，避免亮度折返。
   // 作者自带的曲线仍在其后单独应用。
+  const protectedTone = recipe.gradingVersion === 3 && !curve;
   const slope = 1 + 0.8 * recipe.contrast;
-  const black = 0.18 * recipe.blacks;
-  const white = slope + 0.18 * recipe.whites;
-  const shadow = Math.max(black, Math.min(white, (slope + 1.6 * recipe.shadows) / 3));
-  const highlight = Math.max(black, Math.min(white, (2 * slope + 1.6 * recipe.highlights) / 3));
+  const black = protectedTone ? 0 : 0.18 * recipe.blacks;
+  const white = protectedTone ? 1 : slope + 0.18 * recipe.whites;
+  // 保持黑白端点，在中间调改变对比度，避免高光和暗部被推到可显示范围外。
+  const shadow = protectedTone
+    ? Math.max(0.035, Math.min(0.8, 1 / 3 - 0.42 * recipe.contrast + 0.31 * recipe.shadows + 0.14 * recipe.blacks))
+    : Math.max(black, Math.min(white, (slope + 1.6 * recipe.shadows) / 3));
+  const highlight = protectedTone
+    ? Math.min(0.965, Math.max(0.2, 2 / 3 + 0.42 * recipe.contrast + 0.31 * recipe.highlights + 0.14 * recipe.whites))
+    : Math.max(black, Math.min(white, (2 * slope + 1.6 * recipe.highlights) / 3));
   const lower = Math.min(shadow, (shadow + highlight) / 2);
   const upper = Math.max(highlight, (shadow + highlight) / 2);
   const scale = EDGE - 1;
@@ -62,14 +75,10 @@ export function lookTable(recipe: Recipe) {
     level += 0.4 * range * (recipe.shadows * (1 - y) + recipe.highlights * y);
     level += 0.18 * (recipe.blacks * (1 - y) ** 3 + recipe.whites * y ** 3);
 
-    if (recipe.gradingVersion === 2 && !curve) {
+    if (recipe.gradingVersion && !curve) {
       const x = 1 - y;
-      level =
-        0.25 * recipe.brightness -
-        0.36 * recipe.contrast +
-        black * x ** 3 +
-        3 * x * y * (x * lower + y * upper) +
-        white * y ** 3;
+      const bias = protectedTone ? 0 : 0.25 * recipe.brightness - 0.36 * recipe.contrast;
+      level = bias + black * x ** 3 + 3 * x * y * (x * lower + y * upper) + white * y ** 3;
     }
     let r = 0;
     let g = 0;
@@ -98,7 +107,7 @@ export function lookTable(recipe: Recipe) {
     r = sampleCurve(curve, r + level);
     g = sampleCurve(curve, g + level);
     b = sampleCurve(curve, b + level);
-    if (grading && recipe.gradingVersion === 2) {
+    if (grading && recipe.gradingVersion) {
       // 分级在曲线后的亮度域内平滑混合。靠近黑白端点时收敛，避免中间调
       // 的增亮超过高光。旧参数与内置配方保留原有映射。
       const light = clamp(luma(r, g, b));
@@ -120,6 +129,12 @@ export function lookTable(recipe: Recipe) {
       r += grading[0][0] * low + grading[1][0] * middle + grading[2][0] * high;
       g += grading[0][1] * low + grading[1][1] * middle + grading[2][1] * high;
       b += grading[0][2] * low + grading[1][2] * middle + grading[2][2] * high;
+    }
+    if (protectedTone) {
+      // 在色域边缘连续压缩通道，避免高饱和色出现大块纯色。
+      r = shoulder(r);
+      g = shoulder(g);
+      b = shoulder(b);
     }
     table[4 * index] = Math.round(255 * clamp(r));
     table[4 * index + 1] = Math.round(255 * clamp(g));

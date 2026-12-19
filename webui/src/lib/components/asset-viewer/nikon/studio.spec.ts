@@ -65,6 +65,8 @@ describe('NEF studio', () => {
   it('restores validated edits only on identical RAW content', () => {
     expect(restore(saved, 'known')).toEqual({ recipe: saved.recipe, adjustments: defaults });
     expect(restore(saved, 'changed')).toBeUndefined();
+    expect(restore({ ...saved, development: 2 }, 'known')?.development).toBe(2);
+    expect(restore({ ...saved, development: 3 }, 'known')).toBeUndefined();
     for (const patch of [
       { version: 2 },
       { recipe: { ...saved.recipe, curve: [] } },

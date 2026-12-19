@@ -60,10 +60,12 @@
   let exposure = $state(0);
   let temperature = $state(0);
 
+  let enhanced = $state(true);
   let matching = $state(true);
   let curve = $state.raw<number[]>();
   const baseline = $derived({ ...defaults, ...(matching && curve && { tone: curve }) });
   const settings = $derived({
+    ...(enhanced && { development: 2 as const }),
     recipe: active,
     adjustments: { ...baseline, strength: strength / 100, exposure, temperature },
   });
@@ -262,9 +264,12 @@
       const source = await original(asset, signal);
       digest = source.digest;
       const sample = cameraSample(embeddedPreview(source.bytes));
-      const [decoded, value, reference] = await Promise.all([decodeNef(source.bytes, signal), metadata, sample]);
-      if (signal.aborted) return;
+      const value = await metadata;
       const saved = restore(value, digest);
+      // 保留旧参数所用的显影方式，避免重新打开时预览与先前导出不一致。
+      enhanced = !saved || saved.development === 2;
+      const [decoded, reference] = await Promise.all([decodeNef(source.bytes, signal, enhanced), sample]);
+      if (signal.aborted) return;
       curve = saved?.adjustments.tone ?? (reference ? toneCurve(decoded, reference) : undefined);
       if (saved) {
         matching = !!saved.adjustments.tone;

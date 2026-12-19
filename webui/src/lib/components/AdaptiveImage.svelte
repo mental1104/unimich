@@ -158,6 +158,12 @@
     if (width && width > 0 && height && height > 0) {
       return { width, height };
     }
+    // 新入栈的版本可能还没有尺寸。只用当前加载器已经解码的图层，
+    // 避免切换时沿用上一张照片的比例或把竖片拉成正方形。
+    const image = loadedImage;
+    if (image?.naturalWidth && image.naturalHeight) {
+      return { width: image.naturalWidth, height: image.naturalHeight };
+    }
     return { width: 1, height: 1 };
   });
 
@@ -226,12 +232,16 @@
   let previewElement = $state<HTMLImageElement>();
   let originalElement = $state<HTMLImageElement>();
 
-  $effect(() => {
+  const loadedImage = $derived.by(() => {
     const quality = status.quality;
-    imgRef =
+    return (
       (quality.original === 'success' ? originalElement : undefined) ??
       (quality.preview === 'success' ? previewElement : undefined) ??
-      (quality.thumbnail === 'success' ? thumbnailElement : undefined);
+      (quality.thumbnail === 'success' ? thumbnailElement : undefined)
+    );
+  });
+  $effect(() => {
+    imgRef = loadedImage;
   });
 </script>
 

@@ -1,5 +1,5 @@
 // 输入缓冲区转移到一次性 Worker，关闭编辑器时可直接中止 WASM 并释放堆。
-export async function decodeNef(bytes: ArrayBuffer, signal: AbortSignal): Promise<ImageData> {
+export async function decodeNef(bytes: ArrayBuffer, signal: AbortSignal, enhanced = true): Promise<ImageData> {
   signal.throwIfAborted();
   if (bytes.byteLength < 8 || bytes.byteLength > 160 * 1024 * 1024) {
     throw new Error('Invalid NEF size');
@@ -20,7 +20,7 @@ export async function decodeNef(bytes: ArrayBuffer, signal: AbortSignal): Promis
     });
     worker.addEventListener('error', () => reject(new Error('NEF worker failed')));
     worker.addEventListener('messageerror', () => reject(new Error('Invalid NEF worker response')));
-    worker.postMessage(bytes, [bytes]);
+    worker.postMessage({ bytes, enhanced }, [bytes]);
   });
   try {
     return await result;

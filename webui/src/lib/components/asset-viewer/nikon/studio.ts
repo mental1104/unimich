@@ -18,7 +18,7 @@ import { validTone } from './tone.ts';
 const key = 'fork.nikon-color-v1';
 const maxBytes = 128 * 1024 * 1024;
 export const defaults: Adjustments = { strength: 1, exposure: 0, temperature: 0 };
-export type Settings = { recipe: Recipe; adjustments: Adjustments };
+export type Settings = { development?: 2; recipe: Recipe; adjustments: Adjustments };
 
 function checkOwner(asset: AssetResponseDto) {
   if (
@@ -35,6 +35,7 @@ function checkOwner(asset: AssetResponseDto) {
 export function restore(value: unknown, digest: string): Settings | undefined {
   if (!value || typeof value !== 'object') return;
   const saved = value as Partial<Settings> & { digest?: string; version?: number };
+  if (saved.development !== undefined && saved.development !== 2) return;
   if (saved.version !== 1 || saved.digest !== digest || !isRecipe(saved.recipe) || !saved.adjustments) return;
   const { strength, exposure, temperature, tone } = saved.adjustments;
   if (tone !== undefined && !validTone(tone)) return;
@@ -46,7 +47,11 @@ export function restore(value: unknown, digest: string): Settings | undefined {
     Math.abs(temperature) > 100
   )
     return;
-  return { recipe: saved.recipe, adjustments: { strength, exposure, temperature, ...(tone && { tone }) } };
+  return {
+    ...(saved.development && { development: saved.development }),
+    recipe: saved.recipe,
+    adjustments: { strength, exposure, temperature, ...(tone && { tone }) },
+  };
 }
 
 export async function loadSettings(asset: AssetResponseDto, signal: AbortSignal) {
@@ -125,7 +130,7 @@ export async function jpeg(image: ImageData, { recipe, adjustments }: Settings) 
       canvas.toBlob(
         (blob) => (blob?.type === 'image/jpeg' ? resolve(blob) : reject(new Error('JPEG export failed'))),
         'image/jpeg',
-        0.95,
+        0.98,
       ),
     );
   } finally {

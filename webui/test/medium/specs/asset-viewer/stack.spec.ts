@@ -309,3 +309,42 @@ for (const random of [true, false]) {
     },
   );
 }
+
+test('switching to a newly committed version fits its decoded aspect before dimensions arrive', async ({
+  page,
+  data,
+  app,
+  api,
+}) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await page.route('**/api/assets/*/metadata', (r) => r.fulfill({ json: [] }));
+  await page.route('**/api/fork/scene-stacks/query', (r) => r.fulfill({ json: { groups: [] } }));
+  await page.route('**/api/fork/photo-versions/query', (r) => r.fulfill({ json: [] }));
+  const original = factory.asset({ width: 400, height: 600 });
+  const portrait = factory.asset({ width: 0, height: 0, thumbhash: null });
+  const landscape = factory.asset({ width: 0, height: 0, thumbhash: null });
+  data.addStacks(factory.stack({ assets: [original, portrait, landscape] }));
+  await page.route('**/api/assets/*/thumbnail*', (route) => {
+    const horizontal = route.request().url().includes(landscape.id);
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${horizontal ? 600 : 400}" height="${horizontal ? 400 : 600}"></svg>`,
+    });
+  });
+  await page.goto(Route.viewAsset({ id: original.id }));
+  await app.viewer.waitForAsset(original);
+  const preview = page.getByTestId('preview');
+  await expect(preview).toBeVisible();
+  const initial = await preview.boundingBox();
+  for (const asset of [portrait, landscape, portrait, original]) {
+    await app.viewer.stackThumbnail(asset).click();
+    await expect(preview).toHaveAttribute('src', new RegExp(asset.id));
+    await expect
+      .poll(async () => {
+        const rect = await preview.boundingBox();
+        return rect && rect.width / rect.height;
+      })
+      .toBeCloseTo(asset === landscape ? 1.5 : 2 / 3, 2);
+    if (asset !== landscape) await expect.poll(() => preview.boundingBox()).toEqual(initial);
+  }
+});
