@@ -1,10 +1,18 @@
 import { getSmartAlbumQuery, structuredTerms } from '#lib/managers/search-manager.svelte.ts';
 import { albumCategoriesQueryKey } from '#lib/queries/album-category.query.ts';
+import { invalidateAlbums } from '#lib/queries/album.query.ts';
 import { asMutation, executeMutation, queryClient } from '#lib/queries/client.ts';
 import { personExclusionIds } from '#lib/queries/people-preferences.ts';
 import { cancelUnifiedSearch, fetchUnifiedSearch, unifiedTextQuery } from '#lib/queries/unified-search.query.ts';
 import type { SearchPresetConditions } from '#lib/utils/search-presets.ts';
-import { AssetVisibility, getBaseUrl, searchAssets, type MetadataSearchDto, type SmartSearchDto } from '@immich/sdk';
+import {
+  AssetVisibility,
+  deleteAlbum,
+  getBaseUrl,
+  searchAssets,
+  type MetadataSearchDto,
+  type SmartSearchDto,
+} from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
 /** 当前账号登记项；内置登记项不存储在用户表中。 */
@@ -53,20 +61,57 @@ export async function writeSearchPreset(command: SearchPresetCommand): Promise<S
     headers: { 'Content-Type': 'application/json' },
     body: command.method === 'DELETE' ? undefined : JSON.stringify(command),
   });
+  if (command.method === 'DELETE' && response.status === 409) throw new SharedPresetConflict();
   if (!response.ok) throw new Error(`Search preset update failed: ${response.status}`);
   return command.method === 'DELETE' ? undefined : response.json();
 }
 
+class SharedPresetConflict extends Error {}
+
+/** 仅在删除冲突且用户确认后删除共享快照。二次核对关联，避免删除刚替换的相册。 */
+export async function deleteSmartAlbum(id: string, confirmShare: (name: string) => Promise<boolean>) {
+  const remove = () => writeSearchPreset({ method: 'DELETE', id });
+  const current = async () => {
+    const catalog = await queryClient.fetchQuery(getSearchCatalogQuery());
+    return catalog.presets.find((p) => p.id === id);
+  };
+  try {
+    await remove();
+  } catch (error) {
+    if (!(error instanceof SharedPresetConflict)) throw error;
+    const preset = await current();
+    if (!preset?.sharedAlbumId) return 'stale';
+    if (!(await confirmShare(preset.name))) return 'cancelled';
+    const latest = await current();
+    if (latest?.sharedAlbumId !== preset.sharedAlbumId || latest.name !== preset.name) return 'stale';
+    const albumId = preset.sharedAlbumId;
+    await deleteAlbum({ id: albumId });
+    queryClient.removeQueries({ queryKey: ['album', albumId] });
+    void invalidateAlbums();
+    void queryClient.invalidateQueries({ queryKey: ['shared-links'] });
+    try {
+      await remove();
+    } catch {
+      await refreshPresets();
+      return 'partial';
+    }
+  }
+  await refreshPresets();
+  return 'deleted';
+}
+
+const refreshPresets = async () => {
+  await Promise.all(
+    [albumCategoriesQueryKey, searchPresetsQueryKey, searchCatalogQueryKey].map((queryKey) =>
+      queryClient.invalidateQueries({ queryKey }),
+    ),
+  );
+};
+
 /** @returns 写入成功后刷新个人登记缓存，失败由共享错误处理显示。 */
 export const searchPresetMutation = () =>
   asMutation(writeSearchPreset, {
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: albumCategoriesQueryKey }),
-        queryClient.invalidateQueries({ queryKey: searchPresetsQueryKey }),
-        queryClient.invalidateQueries({ queryKey: searchCatalogQueryKey }),
-      ]);
-    },
+    onSuccess: refreshPresets,
     meta: { error: { toast: 'errors.something_went_wrong' } },
   });
 

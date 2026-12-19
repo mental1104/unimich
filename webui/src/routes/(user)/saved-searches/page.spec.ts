@@ -83,6 +83,7 @@ beforeEach(async () => {
     } else {
       switch (request.method) {
         case 'DELETE': {
+          if (catalog.presets.find((p) => p.id === id)?.sharedAlbumId) return new Response(null, { status: 409 });
           catalog.presets = catalog.presets.filter((preset) => preset.id !== id);
           break;
         }
@@ -292,4 +293,28 @@ test('restores the automatic cover without changing search conditions', async ({
     { method: 'PATCH', path: `/api/fork/search-presets/${ruleId}/cover`, body: { assetId: null } },
   ]);
   expect(catalog.presets[0].conditions).toEqual(conditions);
+});
+
+test('requires explicit confirmation before deleting the shared snapshot', async ({ api, render, router, settle }) => {
+  catalog.presets[0].sharedAlbumId = 'snapshot';
+  api.on({
+    deleteAlbum: () => {
+      delete catalog.presets[0].sharedAlbumId;
+      return { status: 204 };
+    },
+  });
+  await router.goto(Route.savedSearches({ ruleId }));
+  await render(Page, load);
+  await settle();
+  await page.getByRole('button', { name: 'edit', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'delete', exact: true }).click();
+  await dialog.getByRole('button', { name: 'confirm', exact: true }).click();
+  const force = page.getByRole('button', { name: 'saved_searches_rule_delete_force' });
+  await expect.element(force).toBeVisible();
+  expect(api.deleteAlbum).not.toHaveBeenCalled();
+  await force.click();
+  await settle();
+  expect(api.deleteAlbum).toHaveBeenCalledWith({ params: { id: 'snapshot' } });
+  expect(catalog.presets.map((p) => p.id)).not.toContain(ruleId);
 });

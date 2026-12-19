@@ -23,3 +23,4 @@ export const preloadData = resolved;
 export const preloadCode = resolved;
 export const pushState = (url: string | URL) => MockRouter.instance.goto(url);
 export const replaceState = (url: string | URL) => MockRouter.instance.goto(url);
+export const snapshot = noop;

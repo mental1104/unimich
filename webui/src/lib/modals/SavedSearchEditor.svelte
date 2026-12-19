@@ -7,6 +7,7 @@
   import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
   import { executeMutation, queryClient } from '#lib/queries/client.ts';
   import {
+    deleteSmartAlbum,
     resolveAlbumFolder,
     searchPresetMutation,
     type SearchPreset,
@@ -25,7 +26,7 @@
   } from '#lib/utils/search-presets.ts';
   import { createSearchRule, type SearchRuleField } from '#lib/utils/search-rule-editor.ts';
   import { captureBoundary, readDates, reversedDates, type Circle } from '#lib/utils/travel-filter.ts';
-  import { Button, Field, Input, Modal, ModalBody, Switch } from '@immich/ui';
+  import { Button, Field, Input, Modal, ModalBody, Switch, modalManager, toastManager } from '@immich/ui';
   import { mdiPencilOutline } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { DateTime } from 'luxon';
@@ -246,12 +247,39 @@
   }
   /** @returns 确认后删除自有规则；照片保持不变，失败保留弹框。 */
   async function remove() {
-    if (!preset) return;
+    if (!preset || busy) return;
     busy = true;
     try {
-      await executeMutation(searchPresetMutation, [{ method: 'DELETE', id: preset.id }], {
-        onSuccess: () => onClose(null),
-      });
+      const result = await deleteSmartAlbum(preset.id, async (name) =>
+        Boolean(
+          await modalManager.showDialog({
+            title: $t('delete_album'),
+            prompt: $t('saved_searches_rule_delete_shared', { values: { name } }),
+            confirmText: $t('saved_searches_rule_delete_force'),
+          }),
+        ),
+      );
+      switch (result) {
+        case 'deleted': {
+          onClose(null);
+          break;
+        }
+        case 'cancelled': {
+          deleting = false;
+          break;
+        }
+        case 'partial': {
+          toastManager.danger($t('saved_searches_rule_delete_partial'));
+          break;
+        }
+        case 'stale': {
+          toastManager.danger($t('saved_searches_rule_delete_stale'));
+          break;
+        }
+        // No default
+      }
+    } catch {
+      toastManager.danger($t('errors.unable_to_delete_album'));
     } finally {
       busy = false;
     }
