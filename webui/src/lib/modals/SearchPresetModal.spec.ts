@@ -24,6 +24,7 @@ beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
     const path = new URL(request.url).pathname;
+    if (path === '/api/tags') return Response.json([{ id: 'tag', value: '旅行/海边' }]);
     if (path === '/api/fork/album-categories') return Response.json({ categories: [], groups: [] });
     if (!path.startsWith('/api/fork/search-presets')) return original(input, init);
     if (request.method === 'GET') {
@@ -192,4 +193,23 @@ test('allows save-only filters without an existing query and keeps ordinary sear
   await settle();
   expect(writes).toMatchObject([{ conditions: { mediaType: 'video', isFavorite: true, rating: 5 } }]);
   expect(searchManager.conditionAtoms).toEqual([]);
+});
+
+test('单标签建议只供参考，继续保存保留草稿条件', async () => {
+  const onClose = vi.fn();
+  await render(SavedSearchEditor, { folders: [], initialName: '海边旅行', conditions: { tagIds: ['tag'] }, onClose });
+  await expect.element(page.getByText(/可直接查看该标签/)).toBeVisible();
+  expect(writes).toEqual([]);
+  await page.getByRole('button', { name: 'save', exact: true }).click();
+  await expect
+    .poll(() => writes)
+    .toEqual([expect.objectContaining({ name: '海边旅行', conditions: { tagIds: ['tag'] } })]);
+});
+
+test('从搜索栏保存时提示已有同名标签，不提前写入', async () => {
+  searchManager.filter.mediaType = MediaType.Image;
+  await render(SearchPresetModal, { onClose: vi.fn() });
+  await page.getByRole('textbox').fill('海边');
+  await expect.element(page.getByText(/与标签「旅行\/海边」同名/)).toBeVisible();
+  expect(writes).toEqual([]);
 });

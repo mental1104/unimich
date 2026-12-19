@@ -5,9 +5,15 @@ test('富化规则预览与注册分离，切换历史范围后需要重新预�
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
   const time = '2026-12-01T00:00:00Z';
   data.addTags([{ id: '1', name: '山林', value: '山林', createdAt: time, updatedAt: time }]);
-  await context.route('**/api/fork/search-presets/catalog', (r) => r.fulfill({ json: { folders: [], presets: [] } }));
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({
+      json: { folders: [], presets: [{ id: 'album', name: '所有照片', conditions: { mediaType: 'image' } }] },
+    }),
+  );
   for (const path of ['tags/usage', 'album-categories'])
-    await context.route('**/api/fork/' + path, (r) => r.fulfill({ json: [] }));
+    await context.route('**/api/fork/' + path, (r) =>
+      r.fulfill({ json: path === 'album-categories' ? { categories: [], groups: [] } : [] }),
+    );
   let saved = false,
     enabled = true;
   const rule = { name: '风景照片', tagId: '1', conditions: { mediaType: 'image' } };
@@ -34,8 +40,10 @@ test('富化规则预览与注册分离，切换历史范围后需要重新预�
   await page.getByRole('dialog').getByRole('textbox').first().fill(rule.name);
   await page.getByRole('dialog').locator('button[type=submit]').click();
   await click('使用条件');
+  await expect(page.getByText(/与智能相簿「所有照片」条件相同/)).toBeVisible();
   await page.getByPlaceholder('搜索已有标签').fill('山林');
   await click('预览匹配');
+  await expect(page.getByText(/覆盖了本次命中的 25%/)).toBeVisible();
   await expect(page.getByText(/当前匹配/)).toContainText('12');
   expect(saved).toBe(false);
   await page.getByLabel(/包含历史素材/).check();

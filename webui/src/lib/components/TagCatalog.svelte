@@ -8,6 +8,7 @@
   import { Icon } from '@immich/ui';
   import { mdiAutoFix, mdiChevronDown, mdiMagnify, mdiPencilOutline, mdiTagOutline } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
+  import TagDuplicates from './TagDuplicates.svelte';
   import TagRules from './TagRules.svelte';
 
   let { tags, edit }: { tags: TagResponseDto[]; edit: (path: string) => void } = $props();
@@ -72,6 +73,7 @@
     ['linked', '智能相簿引用', catalog.isSuccess ? linked : '—'],
     ['free', '未被引用', catalog.isSuccess ? tags.length - linked : '—'],
     ['auto', '自动识别', usage.isSuccess ? concepts.length : '—'],
+    ['duplicates', '重复与冗余', ''],
     ['rules', '富化规则', ''],
   ] as const);
 </script>
@@ -95,7 +97,12 @@
       >
     {/each}
   </div>
-  {#if tab === 'rules'}<TagRules {tags} />{:else}
+  {#if tab === 'duplicates'}<TagDuplicates
+      {tags}
+      albums={catalog.data?.presets}
+      failed={catalog.isError}
+      retry={() => void catalog.refetch()}
+    />{:else if tab === 'rules'}<TagRules {tags} />{:else}
     <div class="my-4 flex flex-wrap gap-2">
       <label class="flex min-w-48 flex-1 items-center gap-2 rounded-xl bg-current/5 px-3"
         ><Icon icon={mdiMagnify} size="19" /><input

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DuplicateHints from '#lib/components/DuplicateHints.svelte';
   import Combobox, { type ComboBoxOption } from '#lib/components/shared-components/Combobox.svelte';
   import TagPill from '#lib/components/shared-components/TagPill.svelte';
   import { eventManager } from '#lib/managers/event-manager.svelte.ts';
@@ -56,7 +57,7 @@
         allTags = [...allTags, newTag];
         tagId = newTag.id;
       }
-      if (!tags.some((tag) => tag.id === tagId)) {
+      if (tags.every((tag) => tag.id !== tagId)) {
         await save([...tags.map((tag) => tag.id), tagId]);
       }
     } catch (error) {
@@ -79,7 +80,9 @@
       }))}
       placeholder={$t('search_tags')}
       disabled={saving}
-    />
+    >
+      {#snippet createHint(name: string)}<DuplicateHints draft={{ kind: 'tag', name }} tags={allTags} />{/snippet}
+    </Combobox>
     {#each tags as tag (tag.id)}
       <TagPill
         label={tag.value}

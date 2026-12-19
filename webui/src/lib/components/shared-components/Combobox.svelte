@@ -25,7 +25,7 @@
   import { shortcuts } from '#lib/actions/shortcut.ts';
   import { Icon, IconButton, Label } from '@immich/ui';
   import { mdiChevronDown, mdiClose, mdiMagnify } from '@mdi/js';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, type Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
   import type { FormEventHandler } from 'svelte/elements';
   import { fly } from 'svelte/transition';
@@ -38,6 +38,7 @@
     selectedOption?: ComboBoxOption | undefined;
     placeholder?: string;
     /** whether creating new items is allowed. */
+    createHint?: Snippet<[string]>;
     allowCreate?: boolean;
     /** select first matching option on enter key. */
     defaultFirstOption?: boolean;
@@ -52,6 +53,7 @@
     options = [],
     selectedOption = $bindable(),
     placeholder = '',
+    createHint,
     allowCreate = false,
     defaultFirstOption = false,
     onSelect = () => {},
@@ -408,6 +410,7 @@
           role="option"
         >
           {option.label}
+          {#if allowCreate && !option.id}{@render createHint?.(option.label)}{/if}
         </li>
       {/each}
     {/if}

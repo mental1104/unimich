@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DuplicateHints from '#lib/components/DuplicateHints.svelte';
   import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
   import { queryClient } from '#lib/queries/client.ts';
   import {
@@ -135,6 +136,11 @@
         >{#each tags as t (t.id)}<option value={t.value}></option>{/each}</datalist
       >
     </div>
+    {#if draft}<DuplicateHints
+        {tags}
+        rules={rules.data}
+        draft={{ kind: 'rule', name: draft.name, conditions: draft.conditions, tagId: tag?.id }}
+      />{/if}
     {#if target && !tag}<p>请选择列表中的完整标签路径。</p>{/if}
     <label class="flex items-center gap-2"
       ><input
@@ -150,6 +156,11 @@
             ? '注册后会核对历史素材。'
             : '仅供预览，现有素材不会回填。'}
         </p>
+        {#if preview.existing > 0 && preview.count > 0}<p class="mb-2 text-primary">
+            目标标签覆盖了本次命中的 {((preview.existing / preview.count) * 100).toLocaleString(undefined, {
+              maximumFractionDigits: 2,
+            })}%，还有 {preview.count - preview.existing} 项未带此标签。
+          </p>{/if}
         {@render grid(preview.samples)}
       </div>
     {/if}

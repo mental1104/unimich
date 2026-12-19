@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DuplicateHints from '#lib/components/DuplicateHints.svelte';
   import { handleTagAssets } from '#lib/services/asset.service.ts';
   import { getAllTags, upsertTags, type TagResponseDto } from '@immich/sdk';
   import { FormModal } from '@immich/ui';
@@ -74,7 +75,9 @@
       options={allTags.map((tag) => ({ id: tag.id, label: tag.value, value: tag.id }))}
       placeholder={$t('search_tags')}
       forceFocus
-    />
+    >
+      {#snippet createHint(name: string)}<DuplicateHints draft={{ kind: 'tag', name }} tags={allTags} />{/snippet}
+    </Combobox>
   </div>
 
   <section class="flex flex-wrap gap-1 pt-2">

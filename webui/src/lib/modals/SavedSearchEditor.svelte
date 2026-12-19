@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DuplicateHints from '#lib/components/DuplicateHints.svelte';
   import CaptureTime from '#lib/components/shared-components/search-bar/CaptureTime.svelte';
   import GeoCircleEditor from '#lib/components/shared-components/search-bar/GeoCircleEditor.svelte';
   import PixelSizeEditor from '#lib/components/shared-components/search-bar/PixelSizeEditor.svelte';
@@ -73,6 +74,10 @@
   const { anyOf = [], ...common } = preset?.conditions ?? conditions;
   let sections = $state([common, ...anyOf].map((rule) => getSearchConditionAtoms(editableSizes(rule), $t)));
   let active = $state(anyOf.length > 0 ? 1 : 0);
+  const hintConditions = $derived.by(() => {
+    const [base, ...groups] = sections.map((section) => combineSearchConditions(section));
+    return groups.length > 0 ? { ...base, anyOf: groups } : base;
+  });
   const atoms = $derived(sections[active]);
   const commonOnly = new Set(['query', 'queryAssetId', 'albumStatus', 'isArchive']);
   let field = $state<SearchRuleField | 'pixelSizes' | 'geo'>('mediaType');
@@ -335,6 +340,9 @@
             </select>
           </label>{/if}
       </div>
+      {#if !onRuleDraft}<DuplicateHints
+          draft={{ kind: 'album', name, id: preset?.id, conditions: hintConditions }}
+        />{/if}
       {#if !onRuleDraft}<Field
           label={$t('saved_searches_organized')}
           description={$t('saved_searches_organized_hint')}

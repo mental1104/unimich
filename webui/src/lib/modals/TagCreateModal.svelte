@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DuplicateHints from '#lib/components/DuplicateHints.svelte';
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import { handleCreateTag } from '#lib/services/tag.service.ts';
@@ -31,4 +32,5 @@
   {#if tagValue !== ''}
     <Text size="small">{$t('tag_full_path', { values: { tag: tagValue } })}{tagName}</Text>
   {/if}
+  {#if tagName.trim()}<DuplicateHints draft={{ kind: 'tag', name: tagValue + tagName }} />{/if}
 </FormModal>
