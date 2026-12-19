@@ -29,13 +29,13 @@ func (s *MediaStore) SmartSearchLegacy(ctx context.Context, userID string, eleva
 	return s.rankedSearch(ctx, userID, b, embedding, query.Size, (query.Page-1)*query.Size, searchResultOptions{EXIF: query.WithEXIF, Stack: true})
 }
 
-// SmartSearchStructured 保留已授权 query 的所有分支范围，默认只装配 EXIF，不加载旧形状 stack 或人物。
+// SmartSearchStructured 保留已授权 query 的所有分支范围，智能相簿浏览额外返回叠放关系。
 func (s *MediaStore) SmartSearchStructured(ctx context.Context, userID string, query domain.StructuredSearch, embedding string) (domain.SearchPage, error) {
 	b, e := s.portraitConditions(ctx, userID, query)
 	if e != nil {
 		return domain.SearchPage{}, e
 	}
-	return s.rankedSearch(ctx, userID, b, embedding, query.Size, query.Offset, searchResultOptions{EXIF: query.WithEXIF})
+	return s.rankedSearch(ctx, userID, b, embedding, query.Size, query.Offset, searchResultOptions{EXIF: query.WithEXIF, Stack: query.Browse.Order != ""})
 }
 
 // rankedSearch 在原只读查询事务设置 CLIP probes=1，再按数据库距离及 ID 稳定排名；多取一项判断下一页。

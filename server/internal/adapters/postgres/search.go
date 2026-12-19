@@ -124,7 +124,7 @@ func legacySearchConditions(userID string, elevated bool, query domain.MetadataS
 	return b, nil
 }
 
-// searchResultOptions 限定每种查询实际加载的关联；新形状不加载旧版的 stack。
+// searchResultOptions 限定每种查询实际加载的关联；结构化查询仅在智能相簿浏览时加载 stack。
 type searchResultOptions struct{ EXIF, People, Stack bool }
 
 // searchItems 在 ctx 下装配 ids 的真实公开字段，userID 限定人物命名，options 只控制原查询会加载的关联。

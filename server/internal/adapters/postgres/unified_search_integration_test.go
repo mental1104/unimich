@@ -183,6 +183,26 @@ func TestUnifiedDatabase(t *testing.T) {
 	if err != nil || len(ordinary.Items) != 2 {
 		t.Fatal("filter-only search unexpectedly required text", len(ordinary.Items), err)
 	}
+	// 同一叠放的两张照片命中筛选，第三张不命中。跨页仍需提供相同版本关系。
+	stackID := domain.NewFutoUUID()
+	if _, e = pool.Exec(ctx, `INSERT INTO stack(id,"ownerId","primaryAssetId") VALUES($1,$2,$3)`, stackID, users[0], ids[0]); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = pool.Exec(ctx, `UPDATE asset SET "stackId"=$1 WHERE id=ANY($2::uuid[])`, stackID, []string{ids[0], ids[4], ids[6]}); e != nil {
+		t.Fatal(e)
+	}
+	ordinaryQuery.Browse.Order = "latest"
+	ordinaryQuery.Size = 1
+	for i, expected := range ordinary.Items {
+		ordinaryQuery.Offset = int64(i)
+		page, err := store.SearchStructured(ctx, users[0], ordinaryQuery)
+		if err != nil || len(page.Items) != 1 || page.Items[0].ID != expected.ID || page.HasNext != (i == 0) {
+			t.Fatal("smart album membership or pagination changed", i, err)
+		}
+		if stack := page.Items[0].Stack; stack == nil || stack.ID != stackID || stack.PrimaryID != ids[0] || stack.Count != 3 {
+			t.Fatal("missing smart album stack", i, stack)
+		}
+	}
 
 	// 当前授权必须在读取缓存ID时再次执行；不能靠会话创建时的权限续命。
 	if _, e = pool.Exec(ctx, `INSERT INTO partner("sharedById","sharedWithId","inTimeline")VALUES($1,$2,true)`, users[1], users[0]); e != nil {

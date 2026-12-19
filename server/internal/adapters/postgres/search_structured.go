@@ -47,7 +47,7 @@ func (s *MediaStore) SearchStructured(ctx context.Context, userID string, query 
 	if result.HasNext {
 		ids = ids[:query.Size]
 	}
-	result.Items, e = s.searchItems(ctx, userID, ids, searchResultOptions{EXIF: query.WithEXIF, People: query.WithPeople})
+	result.Items, e = s.searchItems(ctx, userID, ids, searchResultOptions{EXIF: query.WithEXIF, People: query.WithPeople, Stack: query.Browse.Order != ""})
 	return result, e
 }
 

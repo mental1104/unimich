@@ -1,3 +1,8 @@
+2026-12-19 | 智能相簿合并展示命中的照片版本
+- 基于 dev 535d99b07，沿用官方 v3.4.2，未同步上游。Go postgres 的 search_structured、smart_search 和 hybrid_search 对带 forkAlbumBrowse 排序的结构化请求复用 search.go 的 stack 装配。仍按文件筛选、排序和分页，Web SearchResults 仅折叠已加载的命中成员，优先显示命中的主版本。保留普通结构化搜索行为，不变更鉴权、接口结构、SDK、数据库或原片。
+- unified_search_integration_test 在独立 PostgreSQL 17 复现跨页缺少 stack，修复后通过，第三个不匹配版本未进入结果。Mac 原生 postgres 包因 Linux inotify 无法编译，Mac 交叉构建 linux/amd64 后在隔离容器通过 postgres、application 和 httpapi 搜索相关测试。Web 3.4.2 线上资源 Chromium 模拟接口 smart-stack 和 smart-trash 共 3 项通过，覆盖合并、仅 DNG 和回收站。测试 ESLint 通过。只读核对生产叠放关系，未验证真实登录页面、原生客户端及全库翻页。
+- NAS API smartstack-1219-r1 已核验镜像与二进制摘要、健康、匿名搜索 401 和 Web 入口。清理隔离测试容器、本轮中间镜像、布局及传输包，保留摘要与回退配置。展示异常时恢复 smartstack-1219/previous.yml 并重建 API，无需数据回退。
+
 2026-12-19 | 相簿分组整理默认值与单簿覆盖
 - 来源 dev 688b93617，沿用官方 v3.4.2，未同步上游。Fork Web 相册页、AlbumOrganizationModal 和 album-organization.query 按分组原名设置默认值，普通和智能相簿按 ID 可选择跟随、计入或不计入。复用个人 browse-preferences 的 album-organization 范围、读写权限和按键合并，不新增路径或表，不改 SDK、照片归属及分享内容。
 - Go browse_snapshot、organization、search_presets、search_collection 和 pending_correction 使用同一整理判断，保留历史单簿关闭设置。未分类只忽略关闭的普通相簿和智能共享副本，其他启用相簿继续独立排除。无分组默认计入。改动范围为 Go API 与 Web，未验证原生客户端。
