@@ -119,3 +119,42 @@ func TestAlbumCountOptIn(t *testing.T) {
 		}
 	}
 }
+
+func (s *eventStatisticsStore) SearchAlbumMedia(_ context.Context, _ string, _ bool, filters []domain.AlbumMediaFilter) ([]*domain.AlbumMedia, error) {
+	s.calls++
+	out := make([]*domain.AlbumMedia, len(filters))
+	for i, f := range filters {
+		if f.Structured != nil {
+			s.query = *f.Structured
+			out[i] = &domain.AlbumMedia{Image: true, Video: true}
+		}
+		if f.Legacy != nil {
+			out[i] = &domain.AlbumMedia{Video: true}
+		}
+	}
+	return out, nil
+}
+
+func TestAlbumMediaBatch(t *testing.T) {
+	store := &eventStatisticsStore{}
+	server := &Server{search: application.NewSearch(store, nil)}
+	actor := domain.Actor{User: domain.User{ID: "owner"}, Session: &domain.Session{}}
+	call := func(body string) (string, error) {
+		w := httptest.NewRecorder()
+		err := server.albumMedia(w, httptest.NewRequest("POST", "/api/fork/albums/media", strings.NewReader(body)), actor)
+		return strings.TrimSpace(w.Body.String()), err
+	}
+	body, err := call(`[{"type":"VIDEO"},{"filter":{"forkGroups":{"any":[{"mediaType":"video"},{"mediaType":"image"}]},"visibility":{"eq":"timeline"}}},{"filter":{"unknown":{}}},{"visibility":"locked"},{"filter":{"visibility":{"eq":"locked"}}}]`)
+	if err != nil || body != `[{"image":false,"video":true},{"image":true,"video":true},null,null,null]` || len(store.query.Filter.Conditions) != 2 {
+		t.Fatal(body, err)
+	}
+	for _, bad := range []string{"[]", "null", "{}", "[" + strings.Repeat("{},", 128) + "{}]"} {
+		if _, err := call(bad); err == nil {
+			t.Fatal("accepted invalid batch")
+		}
+	}
+	actor.SharedLink = &domain.SharedLink{}
+	if _, err := call("[{}]"); err == nil || store.calls != 1 {
+		t.Fatal("shared link allowed")
+	}
+}

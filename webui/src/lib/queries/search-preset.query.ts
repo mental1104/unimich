@@ -1,9 +1,11 @@
+import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { getSmartAlbumQuery, structuredTerms } from '#lib/managers/search-manager.svelte.ts';
 import { albumCategoriesQueryKey } from '#lib/queries/album-category.query.ts';
 import { invalidateAlbums } from '#lib/queries/album.query.ts';
 import { asMutation, executeMutation, queryClient } from '#lib/queries/client.ts';
 import { personExclusionIds } from '#lib/queries/people-preferences.ts';
 import { cancelUnifiedSearch, fetchUnifiedSearch, unifiedTextQuery } from '#lib/queries/unified-search.query.ts';
+import { ExecutorQueue } from '#lib/utils/executor-queue.ts';
 import type { SearchPresetConditions } from '#lib/utils/search-presets.ts';
 import {
   AssetVisibility,
@@ -252,34 +254,47 @@ async function coverCandidate(preset: SearchPreset, signal: AbortSignal, exclude
   }
 }
 
+// 封面独立于媒体筛选，短时间内复用已验证的候选，避免切换时重复校验。
+const coverQueue = new ExecutorQueue({ concurrency: 3 });
+
 export const getSearchPresetCoverQuery = (preset: SearchPreset, excludedPeople = personExclusionIds()) =>
   queryOptions({
-    queryKey: ['saved-search-cover', preset.id, preset.conditions, preset.coverAssetId, excludedPeople],
-    staleTime: 0,
-    queryFn: async ({ signal }) => {
-      const current = preset.coverAssetId ?? null;
-      if (current) {
-        const match = await coverCandidate(preset, signal, excludedPeople, current);
-        if (match === current) return current;
-        if (match) throw new Error('Unexpected cover candidate');
-      }
-      const next = await coverCandidate(preset, signal, excludedPeople);
-      signal.throwIfAborted();
-      // 人物偏好仅影响展示，不能用临时封面覆盖用户保存的选择。
-      if (next === current || (current && excludedPeople.length > 0)) return next;
-      // 初次选取和失效重选都写回同一条记录，写前再次检查其他窗口是否已更新。
-      const catalog = await queryClient.fetchQuery(getSearchCatalogQuery());
-      const fresh = catalog.presets.find((p) => p.id === preset.id);
-      signal.throwIfAborted();
-      if (
-        !fresh ||
-        (fresh.coverAssetId ?? null) !== current ||
-        JSON.stringify(fresh.conditions) !== JSON.stringify(preset.conditions)
-      )
-        return null;
-      await executeMutation(searchPresetCoverMutation, [{ id: preset.id, assetId: next }]);
-      return next;
-    },
+    queryKey: [
+      'saved-search-cover',
+      authManager.user.id,
+      preset.id,
+      preset.updatedAt,
+      preset.conditions,
+      preset.coverAssetId,
+      excludedPeople,
+    ],
+    staleTime: 60_000,
+    queryFn: ({ signal }) =>
+      coverQueue.addTask(async () => {
+        signal.throwIfAborted();
+        const current = preset.coverAssetId ?? null;
+        if (current) {
+          const match = await coverCandidate(preset, signal, excludedPeople, current);
+          if (match === current) return current;
+          if (match) throw new Error('Unexpected cover candidate');
+        }
+        const next = await coverCandidate(preset, signal, excludedPeople);
+        signal.throwIfAborted();
+        // 人物偏好仅影响展示，不能用临时封面覆盖用户保存的选择。
+        if (next === current || (current && excludedPeople.length > 0)) return next;
+        // 初次选取和失效重选都写回同一条记录，写前再次检查其他窗口是否已更新。
+        const catalog = await queryClient.fetchQuery(getSearchCatalogQuery());
+        const fresh = catalog.presets.find((p) => p.id === preset.id);
+        signal.throwIfAborted();
+        if (
+          !fresh ||
+          (fresh.coverAssetId ?? null) !== current ||
+          JSON.stringify(fresh.conditions) !== JSON.stringify(preset.conditions)
+        )
+          return null;
+        await executeMutation(searchPresetCoverMutation, [{ id: preset.id, assetId: next }]);
+        return next;
+      }),
   });
 
 /** 移动目录只提交一个锚点，保留其他浏览器编辑的名称及目录内规则。 */

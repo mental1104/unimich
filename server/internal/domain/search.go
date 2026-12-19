@@ -213,3 +213,14 @@ type ShareDelta struct {
 	Count    int64  `json:"count"`
 	Revision string `json:"revision"`
 }
+
+// AlbumMediaFilter 与统计接口共用两种规则，空值表示该条规则无效或无权访问。
+type AlbumMediaFilter struct {
+	Legacy     *MetadataSearch
+	Structured *StructuredSearch
+}
+
+type AlbumMedia struct {
+	Image bool `json:"image"`
+	Video bool `json:"video"`
+}

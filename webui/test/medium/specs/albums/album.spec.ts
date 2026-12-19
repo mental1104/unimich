@@ -201,11 +201,21 @@ test('filters regular and smart albums by media and restores empty albums', asyn
   let calls = 0;
   await context.route('**/api/search/statistics', (r) => {
     calls++;
-    const { type, filter } = r.request().postDataJSON();
-    const id = filter?.albumIds?.any[0];
-    const isVideo = (filter?.type.eq ?? type) === 'VIDEO';
+    return r.fulfill({ json: { total: 1 } });
+  });
+  let batches = 0;
+  await context.route('**/api/fork/albums/media', (r) => {
+    batches++;
+    const queries = r.request().postDataJSON();
+    expect(queries).toHaveLength(4);
     return r.fulfill({
-      json: { total: Number(id === mixed.id || id === (isVideo ? videos.id : photos.id) || (!id && isVideo)) },
+      json: queries.map(({ filter, type }: { filter?: { albumIds: { any: string[] } }; type?: string }) => {
+        const id = filter?.albumIds.any[0];
+        return {
+          image: id === photos.id || id === mixed.id,
+          video: id === videos.id || id === mixed.id || type === 'VIDEO',
+        };
+      }),
     });
   });
   await page.goto(Route.albums());
@@ -226,6 +236,8 @@ test('filters regular and smart albums by media and restores empty albums', asyn
   await expect(cards.filter({ hasText: 'Both' })).toHaveCount(1);
   await bar.getByText('all', { exact: true }).click();
   await expect(cards).toHaveCount(5);
+  expect(batches).toBe(1);
+  expect(calls).toBe(1);
 });
 
 test('distinguishes failed media checks from an empty result and retries', async ({ page, data, context, logger }) => {
@@ -234,8 +246,8 @@ test('distinguishes failed media checks from an empty result and retries', async
   data.addAssets(photo);
   data.addAlbums(album).addToAlbum(album.id, [photo]);
   let failed = true;
-  await context.route('**/api/search/statistics', (r) =>
-    r.fulfill(failed ? { status: 503, json: {} } : { json: { total: 0 } }),
+  await context.route('**/api/fork/albums/media', (r) =>
+    r.fulfill(failed ? { status: 503, json: {} } : { json: [{ image: true, video: false }] }),
   );
   await page.goto(Route.albums());
   await expect(page.getByTestId('album-card')).toHaveCount(1);
@@ -289,25 +301,22 @@ test('keeps a grouped smart album containing one video through all media tabs', 
   await context.route('**/api/fork/search-presets/catalog', (r) =>
     r.fulfill({ json: { folders: [], presets: [smart] } }),
   );
-  const calls = new Set<string>();
-  await context.route('**/api/search/statistics', (r) => {
-    const { filter } = r.request().postDataJSON();
+  let calls = 0;
+  await context.route('**/api/search/statistics', (r) => r.fulfill({ json: { total: 3 } }));
+  await context.route('**/api/fork/albums/media', (r) => {
+    const [{ filter }] = r.request().postDataJSON();
     expect(filter.forkGroups.any).toEqual(anyOf);
-    const type = filter.type?.eq ?? 'all';
-    calls.add(type);
-    return r.fulfill({ json: { total: type === AssetTypeEnum.Video ? 1 : type === AssetTypeEnum.Image ? 2 : 3 } });
+    expect(filter.type).toBeUndefined();
+    calls++;
+    return r.fulfill({ json: [{ image: true, video: true }] });
   });
   await page.goto(Route.albums());
   const bar = page.getByRole('group', { name: 'media_type', exact: true });
   const card = page.locator('[data-group-album-id]').filter({ hasText: 'Example' });
   await expect(card.getByTestId('album-total')).toHaveText('3');
-  for (const [tab, kind] of [
-    ['videos', 'VIDEO'],
-    ['photos', 'IMAGE'],
-    ['all', 'all'],
-  ]) {
+  for (const tab of ['videos', 'photos', 'all', 'videos']) {
     await bar.getByText(tab, { exact: true }).click();
-    await expect.poll(() => calls.has(kind)).toBe(true);
+    await expect.poll(() => calls).toBe(1);
     await expect(card.getByTestId('album-total')).toHaveText('3');
     await expect(page.getByText('album_media_failed')).toHaveCount(0);
   }

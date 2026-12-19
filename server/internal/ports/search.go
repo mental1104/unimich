@@ -7,6 +7,7 @@ import (
 
 // SearchStore 只读搜索协议，不允许搜索触发媒体重写或数据库迁移。
 type SearchStore interface {
+	SearchAlbumMedia(context.Context, string, bool, []domain.AlbumMediaFilter) ([]*domain.AlbumMedia, error)
 	SearchAggregate(context.Context, string, domain.AggregateQuery) (domain.AggregateTable, error)
 	SearchCollection(context.Context, string, domain.CollectionSearch) (domain.SearchPage, int64, error)
 	// SearchLegacyRandom 按 userID/elevated 与旧条件执行数据库随机抽样，带原推荐评级门禁。

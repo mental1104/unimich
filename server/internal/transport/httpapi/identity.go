@@ -217,6 +217,7 @@ func New(photoEditWriter *application.PhotoEditWriter, photoEditCommitter *appli
 	s.route(r, "GET", "/api/search/cities", "asset.read", false, s.searchCityAssets)
 	s.route(r, "GET", "/api/search/explore", "asset.read", false, s.searchExplore)
 	s.route(r, "POST", "/api/search/statistics", "asset.statistics", false, s.searchStatistics)
+	s.route(r, "POST", "/api/fork/albums/media", "asset.statistics", false, s.albumMedia)
 	s.route(r, "POST", "/api/search/random", "asset.read", false, s.searchRandom)
 	s.route(r, "POST", "/api/search/large-assets", "asset.read", false, s.searchLargeAssets)
 	r.Get("/api/server/ping", s.ping)

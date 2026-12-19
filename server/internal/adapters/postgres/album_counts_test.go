@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mental1104/immich/server/internal/adapters/jobqueue"
+	"github.com/mental1104/immich/server/internal/domain"
 )
 
 func TestAlbumCountKey(t *testing.T) {
@@ -84,4 +85,64 @@ func TestAlbumCountRedis(t *testing.T) {
 	check(1, 400003, true)
 	_ = cache.Close()
 	check(1, 400004, true)
+}
+
+func TestAlbumMediaRedis(t *testing.T) {
+	if os.Getenv("UNIMICH_ALBUM_COUNT_TEST") != "isolated" {
+		t.Skip("dedicated PostgreSQL and Valkey required")
+	}
+	ctx := t.Context()
+	pool, err := pgxpool.New(ctx, "postgres://postgres@127.0.0.1/album_test?sslmode=disable&pool_max_conns=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	exec := func(sql string) {
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`CREATE TEMP TABLE asset(id int,"updateId" int,"ownerId" uuid, type text,visibility text,"deletedAt" timestamptz);
+ CREATE TEMP TABLE asset_exif("assetId" int primary key,"updateId" int);
+ CREATE TEMP TABLE partner("sharedWithId" uuid,"sharedById" uuid,"inTimeline" boolean);
+ CREATE TEMP TABLE "user"(id uuid,"deletedAt" timestamptz);
+ CREATE TEMP TABLE asset_face();CREATE TEMP TABLE asset_file();CREATE TEMP TABLE tag_asset();
+ CREATE TEMP TABLE tag_closure();CREATE TEMP TABLE album_asset();CREATE TEMP TABLE ocr_search();
+ CREATE TEMP TABLE person();CREATE TEMP TABLE person_group();
+ CREATE INDEX ON asset("updateId");
+ INSERT INTO asset SELECT i,i,'00000000-0000-4000-8000-000000000001','IMAGE','timeline',NULL FROM generate_series(1,100000) AS i;
+ INSERT INTO asset VALUES(100001,100001,'00000000-0000-4000-8000-000000000001','VIDEO','timeline',NULL);`)
+	cache := jobqueue.NewSearchCache("127.0.0.1:6379", "", "", 0)
+	defer cache.Close()
+	s := MediaStore{pool: pool, AlbumCounts: cache}
+	const owner = "00000000-0000-4000-8000-000000000001"
+	filters := []domain.AlbumMediaFilter{
+		{Legacy: &domain.MetadataSearch{Visibility: "timeline"}},
+		{Legacy: &domain.MetadataSearch{Terms: []domain.SearchTerm{{Field: "type", Text: "IMAGE"}}}},
+		{Structured: &domain.StructuredSearch{Filter: domain.SearchBranch{Conditions: []domain.SearchCondition{{Field: "type", Operator: "eq", Value: domain.SearchValue{Kind: domain.SearchText, Text: "VIDEO"}}}}}},
+		{},
+	}
+	check := func(user string, want domain.AlbumMedia) {
+		start := time.Now()
+		got, err := s.SearchAlbumMedia(ctx, user, false, filters)
+		if err != nil || len(got) != 4 || got[0] == nil || *got[0] != want || got[1] == nil || got[1].Image != want.Image || got[1].Video || got[2] == nil || got[2].Image || got[2].Video != want.Video || got[3] != nil {
+			t.Fatalf("unexpected media flags %v %v", got, err)
+		}
+		t.Log(time.Since(start))
+	}
+	both := domain.AlbumMedia{Image: true, Video: true}
+	check(owner, both)
+	check(owner, both)
+	b, err := s.albumMediaConditions(ctx, owner, false, filters[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, ok := cache.ReadAlbumCount(ctx, "media:v1:"+albumCountKey(owner, s.albumCountRevision(ctx, owner), b)); !ok || n != 3 {
+		t.Fatal("missing flags")
+	}
+	check("00000000-0000-4000-8000-000000000002", domain.AlbumMedia{})
+	exec(`UPDATE asset SET type='IMAGE',"updateId"=100002 WHERE id=100001`)
+	check(owner, domain.AlbumMedia{Image: true})
+	_ = cache.Close()
+	check(owner, domain.AlbumMedia{Image: true})
 }

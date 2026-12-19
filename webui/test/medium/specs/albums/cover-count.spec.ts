@@ -30,6 +30,14 @@ test('cover totals include all ratings and media for regular and smart albums', 
   await context.route('**/api/fork/search/collection', (r) =>
     r.fulfill({ json: { items: [cover], total: 1, hasNext: false } }),
   );
+  await context.route('**/api/fork/albums/media', (r) =>
+    r.fulfill({
+      json: [
+        { image: true, video: true },
+        { image: true, video: true },
+      ],
+    }),
+  );
   const statistics: (string | undefined)[] = [];
   page.on('request', (request) => {
     if (request.url().endsWith('/api/search/statistics')) statistics.push(request.headers()['x-unimich-album-count']);
@@ -49,6 +57,6 @@ test('cover totals include all ratings and media for regular and smart albums', 
   await page.getByRole('group', { name: 'media_type' }).getByRole('button', { name: 'videos' }).click();
   await expect(regular).toHaveCount(1);
   await totals();
-  expect(statistics.slice(1)).toContain(undefined);
+  expect(statistics.every((value) => value === '1')).toBe(true);
   expect(api.searchAssetStatistics).toHaveBeenCalledWith({ body: { visibility: 'timeline', make: 'Camera' } });
 });

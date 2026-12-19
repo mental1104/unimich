@@ -8,6 +8,7 @@
   import { albumPhotoLayout } from '#lib/components/album-page/album-browse.svelte.ts';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
+  import { eventManager } from '#lib/managers/event-manager.svelte.ts';
   import { savedSearchSidebarManager as tree } from '#lib/managers/saved-search-sidebar-manager.svelte.ts';
   import AlbumCategoryModal from '#lib/modals/AlbumCategoryModal.svelte';
   import AlbumHeadingModal from '#lib/modals/AlbumHeadingModal.svelte';
@@ -28,6 +29,7 @@
   import { ensureAlbumGroup, manageAlbumGroup, showGroupMenu } from '#lib/services/album-group.service.ts';
   import { handleUpdateAlbumsCustomGroup, isAlbumEditor, isAlbumOwner } from '#lib/services/album.service.ts';
   import { AlbumFilter, AlbumGroupBy, albumViewSettings, locale } from '#lib/stores/preferences.store.ts';
+  import { websocketEvents } from '#lib/stores/websocket.ts';
   import {
     albumMatcher,
     categoryFor,
@@ -44,8 +46,8 @@
   import { Button, IconButton, modalManager } from '@immich/ui';
   import { mdiArrowDown, mdiArrowUp, mdiPlus } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
-  import { noop } from 'lodash-es';
-  import { onDestroy } from 'svelte';
+  import { debounce, noop } from 'lodash-es';
+  import { onDestroy, onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import { SvelteMap } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
@@ -140,14 +142,59 @@
   );
   let media = $state<AssetTypeEnum>();
   const counts = createQuery(
-    () => getAlbumMediaQuery(categoryAlbums, media),
+    () => getAlbumMediaQuery(categoryAlbums, !!media && !loadingDirectory),
     () => queryClient,
   );
+  // 进入大分区后提前准备媒体标记，连续切换分区时取消尚未开始的预取。
+  $effect(() => {
+    if (media || !categoryId || loadingDirectory || categoryAlbums.length < 16) return;
+    const options = getAlbumMediaQuery(categoryAlbums, true);
+    const timer = setTimeout(() => void queryClient.prefetchQuery(options), 500);
+    return () => clearTimeout(timer);
+  });
+  function matchesMedia(id: string) {
+    const types = counts.data?.values.get(id);
+    return media === AssetTypeEnum.Video ? types?.video : types?.image;
+  }
+  onMount(() => {
+    const refresh = debounce(
+      () => {
+        for (const key of [
+          'album-media',
+          'saved-search-cover',
+          'smart-album-count',
+          'album-sort-value',
+          'album-sort',
+        ]) {
+          void queryClient.invalidateQueries({ queryKey: [key] });
+        }
+      },
+      750,
+      { maxWait: 5000 },
+    );
+    const cleanup = [
+      eventManager.on({
+        AlbumAddAssets: refresh,
+        AlbumRemoveAssets: refresh,
+        AssetsTag: refresh,
+        AssetsArchive: refresh,
+        AssetsUnarchive: refresh,
+        AssetsDelete: refresh,
+        PhotosChanged: refresh,
+      }),
+      websocketEvents.on('on_upload_success', refresh),
+      websocketEvents.on('on_asset_trash', refresh),
+      websocketEvents.on('on_asset_delete', refresh),
+      websocketEvents.on('on_asset_update', refresh),
+    ];
+    return () => {
+      refresh.cancel();
+      for (const off of cleanup) off();
+    };
+  });
   const checking = $derived(media && categoryAlbums.length > 0 && counts.isPending);
   const mediaFailed = $derived(media && (counts.isError || counts.data?.failed));
-  const mediaAlbums = $derived(
-    media ? categoryAlbums.filter((a) => (counts.data?.values.get(a.id) ?? 0) > 0) : categoryAlbums,
-  );
+  const mediaAlbums = $derived(media && !checking ? categoryAlbums.filter((a) => matchesMedia(a.id)) : categoryAlbums);
   const match = $derived(albumMatcher(tree.search, directory.data, $t('ungrouped'), $t('album_category_default')));
   const matchedAlbums = $derived(mediaAlbums.filter((album) => match(album)));
   const navigationGroups = $derived(
@@ -689,9 +736,8 @@
         {:else if !media && folder && visibleSmart.length === 0 && !hasRegular}<p class="p-4">
             {$t('saved_searches_empty_folder')}
           </p>
-        {:else if checking}
-          <p role="status" class="p-6 text-center">{$t('loading')}</p>
         {:else if queries.ownedAlbums.data || visibleSmart.length}
+          {#if checking}<p role="status" class="p-2 text-center">{$t('loading')}</p>{/if}
           <Albums
             square={layout.square}
             flat={flat && hasRegular && !selectionMode}
@@ -703,8 +749,8 @@
             {sharedById}
             {folders}
             {groupNames}
-            ownedAlbums={media ? ownedAlbums.filter((a) => (counts.data?.values.get(a.id) ?? 0) > 0) : ownedAlbums}
-            sharedAlbums={media ? sharedAlbums.filter((a) => (counts.data?.values.get(a.id) ?? 0) > 0) : sharedAlbums}
+            ownedAlbums={media && !checking ? ownedAlbums.filter((a) => matchesMedia(a.id)) : ownedAlbums}
+            sharedAlbums={media && !checking ? sharedAlbums.filter((a) => matchesMedia(a.id)) : sharedAlbums}
             userSettings={workspaceSettings}
             allowEdit
             {selectionMode}

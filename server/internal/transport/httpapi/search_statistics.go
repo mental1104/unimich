@@ -17,8 +17,32 @@ func (s *Server) searchStatistics(w http.ResponseWriter, r *http.Request, actor 
 	if e := decode(r, &body); e != nil {
 		return e
 	}
+	filter, e := parseStatisticsFilter(body)
+	if e != nil {
+		return e
+	}
+	cache := actor.SharedLink == nil && r.Header.Get("X-Unimich-Album-Count") == "1"
+	var total int64
+	if filter.Structured != nil {
+		filter.Structured.CacheAlbumCount = cache
+		total, e = s.search.StructuredStatistics(r.Context(), actor, *filter.Structured)
+	} else {
+		filter.Legacy.CacheAlbumCount = cache
+		total, e = s.search.LegacyStatistics(r.Context(), actor, *filter.Legacy)
+	}
+	if e != nil {
+		return e
+	}
+	writeJSON(w, 200, struct {
+		Total int64 `json:"total"`
+	}{Total: total})
+	return nil
+}
+
+func parseStatisticsFilter(body json.RawMessage) (domain.AlbumMediaFilter, error) {
+	var result domain.AlbumMediaFilter
 	if queueJSONType(body) != "object" {
-		return hlsValidation([]domain.ValidationIssue{operationTypeIssue("object", body, []any{})})
+		return result, hlsValidation([]domain.ValidationIssue{operationTypeIssue("object", body, []any{})})
 	}
 	var input map[string]json.RawMessage
 	_ = json.Unmarshal(body, &input)
@@ -29,34 +53,46 @@ func (s *Server) searchStatistics(w http.ResponseWriter, r *http.Request, actor 
 		}
 	}
 	if e := hlsValidation(statisticsIssues(raw)); e != nil {
-		return e
+		return result, e
 	}
-	// 仅相簿缩略图和总数排序选择缓存。共享链接始终实时统计。
-	cache := actor.SharedLink == nil && r.Header.Get("X-Unimich-Album-Count") == "1"
-	var total int64
+
 	if _, ok := raw["filter"]; ok {
-		query, e := parseStructuredSearch(raw)
+		q, e := parseStructuredSearch(raw)
 		if e != nil {
-			return e
+			return result, e
 		}
-		query.CacheAlbumCount = cache
-		total, e = s.search.StructuredStatistics(r.Context(), actor, query)
-		if e != nil {
-			return e
-		}
+		result.Structured = &q
 	} else {
-		query, e := parseLegacyMetadata(raw)
+		q, e := parseLegacyMetadata(raw)
 		if e != nil {
-			return e
+			return result, e
 		}
-		query.CacheAlbumCount = cache
-		total, e = s.search.LegacyStatistics(r.Context(), actor, query)
-		if e != nil {
-			return e
+		result.Legacy = &q
+	}
+	return result, nil
+}
+
+// 保持请求顺序，null 表示单项失败，不与没有匹配的相簿混淆。
+func (s *Server) albumMedia(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	w.Header().Set("Cache-Control", "private, no-store")
+	var body json.RawMessage
+	if err := decode(r, &body); err != nil {
+		return err
+	}
+	var inputs []json.RawMessage
+	if json.Unmarshal(body, &inputs) != nil || len(inputs) == 0 || len(inputs) > 128 {
+		return invalidBody()
+	}
+	filters := make([]domain.AlbumMediaFilter, len(inputs))
+	for i, raw := range inputs {
+		if f, err := parseStatisticsFilter(raw); err == nil {
+			filters[i] = f
 		}
 	}
-	writeJSON(w, 200, struct {
-		Total int64 `json:"total"`
-	}{Total: total})
+	out, err := s.search.AlbumMedia(r.Context(), actor, filters)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, 200, out)
 	return nil
 }

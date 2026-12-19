@@ -23,3 +23,27 @@ func (s *Search) StructuredStatistics(ctx context.Context, actor domain.Actor, q
 	}
 	return s.store.SearchStructuredCount(ctx, actor.User.ID, q)
 }
+
+// AlbumMedia 逐项沿用统计查询的授权，失效的共享相簿不能影响同一批的其他结果。
+func (s *Search) AlbumMedia(ctx context.Context, actor domain.Actor, filters []domain.AlbumMediaFilter) ([]*domain.AlbumMedia, error) {
+	if actor.SharedLink != nil {
+		return nil, fault(domain.Forbidden, "Forbidden")
+	}
+	elevated := actor.Session != nil && actor.Session.PINExpiresAt != nil && actor.Session.PINExpiresAt.After(time.Now())
+	for i, f := range filters {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if f.Structured != nil {
+			q, err := s.structuredScope(ctx, actor, *f.Structured)
+			if err != nil {
+				filters[i] = domain.AlbumMediaFilter{}
+				continue
+			}
+			filters[i].Structured = &q
+		} else if f.Legacy != nil && f.Legacy.Visibility == "locked" && !elevated {
+			filters[i] = domain.AlbumMediaFilter{}
+		}
+	}
+	return s.store.SearchAlbumMedia(ctx, actor.User.ID, elevated, filters)
+}
