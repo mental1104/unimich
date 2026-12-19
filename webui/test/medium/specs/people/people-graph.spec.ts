@@ -697,3 +697,44 @@ test('people graph names the selected person inline without leaving the graph', 
   await expect(profile.getByRole('link')).toContainText('小林');
   expect(api.updatePerson.calls).toHaveLength(1);
 });
+
+test('hidden graph names also hide short IDs on portraits and in the sidebar', async ({ page, api, data }) => {
+  const [me, named, unnamed] = ['Self', 'HiddenName', ''].map((name) => factory.person({ name }));
+  data.addPeople([me, named, unnamed]);
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await page.route('**/api/fork/browse-preferences/people-graph?*', (r) => r.fulfill({ json: { self: me.id } }));
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (r) => r.fulfill({ json: {} }));
+  await page.route('**/api/fork/people/graph', (r) =>
+    r.fulfill({
+      json: [named, unnamed].map((p) => ({
+        from: me.id,
+        to: p.id,
+        count: 7,
+        events: 5,
+        kind: 'together',
+        photo: me.id,
+      })),
+    }),
+  );
+  await page.route('**/api/search/metadata*', (r) => r.fulfill({ json: { assets: { items: [], total: 0 } } }));
+  await page.goto(Route.peopleGraph());
+  const node = (id: string) => page.locator('[data-node="' + id + '"]');
+  await expect(node(named.id)).toContainText(named.name);
+  await expect(node(unnamed.id)).toContainText('#' + unnamed.id.slice(0, 6));
+  await page.evaluate(
+    (key) => localStorage.setItem(key, 'true'),
+    'immich.browse.' + data.user.id + '.people.hideNames',
+  );
+  await page.reload();
+  for (const person of [named, unnamed]) {
+    await expect(node(person.id)).toHaveAccessibleName('select_people');
+    await expect(node(person.id)).not.toHaveAttribute('title');
+    await expect(node(person.id).locator('span')).toHaveCount(0);
+  }
+  await node(named.id).click();
+  await expect(page.locator('aside .profile a')).toContainText('view_details');
+  await expect(page.locator('[data-picked] img')).toBeVisible();
+  await page.locator('.controls button[aria-expanded]').click();
+  await expect(page.locator('[data-person="' + named.id + '"]')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText(/HiddenName|#[0-9a-f]{6}/i);
+});

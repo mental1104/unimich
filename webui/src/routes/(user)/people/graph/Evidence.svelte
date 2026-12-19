@@ -9,6 +9,7 @@
     facts,
     initial,
     name,
+    hideNames,
     id,
     participants,
     onUndo,
@@ -20,6 +21,7 @@
     onUndo?: () => void;
     facts: Evidence[];
     initial?: Evidence;
+    hideNames: boolean;
     name: (id: string) => string;
     id: string;
     participants?: string[];
@@ -107,7 +109,7 @@
         >{$t(
           f.kind === 'time' ? 'people_graph.time' : f.kind === 'near' ? 'people_graph.near' : 'people_graph.together',
         )}
-        {f.other ? name(f.from) + ' → ' + name(f.to) : ''} · {f.count}</option
+        {f.other && !hideNames ? name(f.from) + ' → ' + name(f.to) : ''} · {f.count}</option
       >
     {/each}
     {#if !evidenceOnly}<option value={-1}>{$t('people_graph.personal')}</option>{/if}
@@ -135,7 +137,10 @@
     {:else}<div class="empty">
         <p>{participants ? $t('people_graph.no_shared') : $t('people_graph.none')}</p>
         {#if participants && onUndo}
-          <button type="button" onclick={onUndo}>{$t('undo')} · {name(participants.at(-1)!)}</button>
+          <button type="button" onclick={onUndo}
+            >{$t('undo')}{#if !hideNames}
+              · {name(participants.at(-1)!)}{/if}</button
+          >
         {/if}
       </div>{/each}
   </div>
@@ -150,10 +155,11 @@
 <dialog bind:this={modal} aria-label={$t('people_graph.album')} onclose={() => (index = -1)}>
   {#if active}
     <header>
-      <strong
-        >{participants ? participants.map((personId) => name(personId)).join(' · ') : name(fact?.from ?? id)}
-        {#if fact}{fact.other ? '→' : '↔'} {name(fact.to)}{/if}</strong
-      >
+      {#if hideNames}<strong>{$t('people_graph.album')}</strong>{:else}<strong
+          >{participants ? participants.map((personId) => name(personId)).join(' · ') : name(fact?.from ?? id)}
+          {#if fact}{fact.other ? '→' : '↔'} {name(fact.to)}{/if}</strong
+        >
+      {/if}
       <button type="button" aria-label={$t('close')} onclick={() => modal.close()}>✕</button>
     </header>
     <div class="preview">

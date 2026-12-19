@@ -1,3 +1,8 @@
+2026-12-19 | 人物关系图谱隐藏名字时一并隐藏短编号
+- 基于 dev 189113938，沿用官方 v3.4.2，未同步上游。Fork Web people/graph/+page.svelte 和 Evidence.svelte 在隐藏模式下不再显示 ID 前六位，头像、已选栏、侧栏、关联照片及悬浮提示统一处理，保留“我”、选择顺序和详情入口。关闭隐藏时未命名人物继续显示短编号。无 API、数据库、SDK 或原生端变更。
+- Web 3.4.2 隔离生产构建、Svelte、ESLint、Prettier 通过。people-graph.spec.ts 覆盖已命名及未命名人物隐藏前后。合入已上线智能相簿代码重建后，本地及 NAS 静态资源 Chromium 模拟接口各 12 项通过（图谱 11、智能相簿 1）。全量 tsc 仅在既有 search-manager.svelte.spec.ts 第 293、298 行报 MediaType 类型错误，排除此测试文件后通过。真实账号交互和原生端未验证。
+- NAS Web 入口 2c42bffe1637 与构建一致，健康、ping、未认证人物请求 401 和回退包校验通过。清理本轮约 218 MiB 隔离副本与 34 MiB 传输包，保留共享缓存和验证记录。若显示异常，恢复 NAS web-graph-privacy-20261219/previous.tar.gz 并重启原 API 容器。
+
 2026-12-19 | 智能相簿排除回收站照片
 - 基于 dev 7fb610b52，沿用官方 v3.4.2，未同步上游。Fork Web search-manager、saved-searches、album-sort、search-preset 和 collection 查询在标签及结构化智能相簿详情、封面、统计和相簿内搜索显式约束 trashedAt eq null。沿用平铺搜索默认删除过滤，保留归档可见范围。无 API、数据库、SDK、原生客户端或已保存规则变更。
 - Web 3.4.2 隔离构建、ESLint、Prettier、搜索管理器 26 项通过。Chromium 模拟接口验证三张标签照片移入回收站后重开为空，本地和 NAS 静态资源均通过。Playwright 26/27，分享弹窗旧文案断言在隔离副本按当前翻译调整后复测通过。隔离补齐导航 snapshot mock 后详情页单测通过，相册列表 5 项分组和侧栏断言在修改前后同样失败。未验证真实账号浏览器和原生端。

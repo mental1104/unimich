@@ -346,7 +346,8 @@
     selected && (titles[selected] ?? '') === '' ? suggestion(graph.adjacent.get(selected) ?? [], titles) : undefined,
   );
   function name(id: string) {
-    return (!hideNames && people.get(id)?.name) || '#' + id.slice(0, 6);
+    if (hideNames) return '';
+    return people.get(id)?.name || '#' + id.slice(0, 6);
   }
   function relationName(id: string) {
     return id === me ? $t('people_graph.me') : name(id);
@@ -477,7 +478,7 @@
         {const label = $derived(relationName(participant))}
         {#if i}↔{/if}
         {#if entry}<img src={getPeopleThumbnailUrl(entry)} alt="" />{/if}
-        <span title={label}>{label}</span>
+        {#if label}<span title={label}>{label}</span>{/if}
       {/each}
     </div>
     {#if prefs[id]}
@@ -512,7 +513,7 @@
             disabled={!source && !selected}
             aria-pressed={!!source}
             onclick={() => focus(selected || source)}
-            >{$t('people_graph.person')}{source ? ' · ' + name(source) : ''}</button
+            >{$t('people_graph.person')}{source && !hideNames ? ' · ' + name(source) : ''}</button
           >
           <button type="button" aria-pressed={globalView} onclick={() => focus('')}>{$t('people_graph.world')}</button>
         </div>
@@ -589,10 +590,11 @@
               class:active={picked.includes(id)}
               aria-pressed={me ? picked.includes(id) : undefined}
               data-person={id}
+              aria-label={hideNames ? $t('select_people') : undefined}
               oncontextmenu={(event) => menu(event, id)}
               onclick={() => choose(id)}
             >
-              <img src={getPeopleThumbnailUrl(entry)} alt="" /><span>{name(id)}</span>
+              <img src={getPeopleThumbnailUrl(entry)} alt="" />{#if !hideNames}<span>{name(id)}</span>{/if}
               {#if picked.includes(id)}<small class="green">✓</small>{:else if id === me}<small
                   >{$t('people_graph.me')}</small
                 >{:else if anchor && prefs[pairKey(anchor, id)] === 'confirmed'}<small class="green">✓</small>{/if}
@@ -626,17 +628,18 @@
               <div class="row chips">
                 {#each picked as id, i (id)}
                   {const entry = $derived(people.get(id))}
-                  {const label = $derived(id === me ? $t('people_graph.me') : name(id))}
+                  {const label = $derived(relationName(id))}
                   {#if entry}
                     <button
                       type="button"
-                      title={label}
+                      title={label || undefined}
+                      aria-label={label ? undefined : $t('undo') + ' ' + (i + 1)}
                       data-picked={id}
                       oncontextmenu={(event) => menu(event, id)}
                       onclick={() => togglePerson(id)}
                     >
                       <b aria-hidden="true">{i + 1}</b>
-                      <img src={getPeopleThumbnailUrl(entry)} alt="" /><span>{label}</span> ×
+                      <img src={getPeopleThumbnailUrl(entry)} alt="" />{#if label}<span>{label}</span>{/if} ×
                     </button>
                   {/if}
                 {/each}
@@ -720,9 +723,7 @@
                   aria-pressed={actionable ? e.confirmed : undefined}
                   aria-disabled={(actionable && saving) || undefined}
                   role="button"
-                  aria-label={name(e.a) +
-                    ' — ' +
-                    name(e.b) +
+                  aria-label={(hideNames ? $t('people_graph.person') : name(e.a) + ' — ' + name(e.b)) +
                     (actionable ? ' · ' + (e.confirmed ? $t('undo') : $t('people_graph.connect')) : '')}
                   tabindex="0"
                   x1={e.x1}
@@ -794,7 +795,7 @@
                 class:center={!globalView && n.id === center}
                 class:dot={globalView && zoom < 0.35 && n.id !== selected}
                 class:self={n.id === me}
-                aria-label={n.id === me ? $t('people_graph.me') : name(n.id)}
+                aria-label={relationName(n.id) || $t('select_people')}
                 class:tiny={zoom < 0.55 && (globalView || n.id !== center) && n.id !== selected}
                 class:soft={focusing && !picked.includes(n.id) && !common.nodes.has(n.id)}
                 class:shared={picked.length === 2 && common.nodes.has(n.id)}
@@ -803,7 +804,7 @@
                 aria-pressed={me ? picked.includes(n.id) : undefined}
                 data-node={n.id}
                 oncontextmenu={(event) => menu(event, n.id)}
-                title={p ? name(n.id) : $t('people_graph.me')}
+                title={hideNames ? undefined : p ? name(n.id) : $t('people_graph.me')}
                 style:left={50 + (n.x - 320) / (6.4 * aspect) + '%'}
                 style:top={n.y / 6.4 + '%'}
                 style:width={(globalView && n.id === selected ? Math.max(n.r, 14) : n.r) / (3.2 * aspect) + '%'}
@@ -834,7 +835,7 @@
                 {#if picked.includes(n.id) || pendingId === n.id}
                   <b class="order" aria-hidden="true">{pendingId === n.id ? 1 : picked.indexOf(n.id) + 1}</b>
                 {/if}
-                {#if p}<span>{n.id === me ? $t('people_graph.me') : name(n.id)}</span>{/if}
+                {#if p && (!hideNames || n.id === me)}<span>{relationName(n.id)}</span>{/if}
               </button>
             {/each}
           </div>
@@ -867,11 +868,11 @@
                   <PersonName
                     {person}
                     {hideNames}
-                    label={selected === me ? $t('people_graph.me') : name(selected)}
+                    label={relationName(selected) || $t('view_details')}
                     href={Route.viewPerson(person, { previousRoute: routePage.url.pathname + routePage.url.search })}
                   />
                 {/key}
-                {#if key}<small
+                {#if key && (!hideNames || anchor === me)}<small
                     >{$t('people_graph.focus')} · {anchor === me ? $t('people_graph.me') : name(anchor)}</small
                   >{/if}
               </div>
@@ -899,7 +900,7 @@
             {#if key}{@render connection(anchor, selected)}{/if}
             <div hidden={analysis} class="roll">
               {#key selected + ':' + anchor + ':' + (initial?.kind ?? '') + ':' + (initial?.from ?? '') + ':' + (pair?.facts.length ?? 0)}
-                <Album facts={pair?.facts ?? []} {initial} {name} id={selected} />
+                <Album facts={pair?.facts ?? []} {initial} {name} {hideNames} id={selected} />
               {/key}
             </div>
             {#if analysis}
@@ -927,7 +928,9 @@
                             )} · {f.count} ↗</strong
                           >
                           {#if f.other}<span
-                              >{name(f.from)} → {name(f.to)} · {f.gapSeconds} {$t('people_graph.seconds')}</span
+                              >{#if !hideNames}{name(f.from)} → {name(f.to)} ·
+                              {/if}{f.gapSeconds}
+                              {$t('people_graph.seconds')}</span
                             >{/if}
                           <span
                             >{f.events}
@@ -975,6 +978,7 @@
               <Album
                 facts={[]}
                 {name}
+                {hideNames}
                 id={picked[0]}
                 participants={picked.length > 1 ? picked : undefined}
                 onUndo={() => togglePerson(picked.at(-1)!)}
@@ -986,11 +990,17 @@
                       {const link = $derived(graph.pairs.get(pairKey(other, picked[2])))}
                       {#if link}
                         <section class="leg">
-                          <strong>{relationName(other)} · {relationName(picked[2])}</strong>
+                          {#if hideNames}<div class="ends">
+                              <img src={getPeopleThumbnailUrl(people.get(other)!)} alt="" />↔<img
+                                src={getPeopleThumbnailUrl(people.get(picked[2])!)}
+                                alt=""
+                              />
+                            </div>{:else}<strong>{relationName(other)} · {relationName(picked[2])}</strong>{/if}
                           <Album
                             facts={link.facts}
                             initial={link.facts.find((f) => f.kind === 'together') ?? link.facts[0]}
                             {name}
+                            {hideNames}
                             id={other}
                             evidenceOnly
                           />
