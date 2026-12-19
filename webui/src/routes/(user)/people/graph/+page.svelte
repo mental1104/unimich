@@ -14,7 +14,7 @@
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import type { PersonResponseDto } from '@immich/sdk';
-  import { Button, modalManager, toastManager } from '@immich/ui';
+  import { Button, Field, Switch, modalManager, toastManager } from '@immich/ui';
   import { mdiAccountMultipleCheckOutline, mdiAccountOff, mdiFolderAccountOutline } from '@mdi/js';
   import { onMount, tick } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -39,7 +39,12 @@
     type Evidence,
   } from './graph.ts';
 
-  const hideNames = browsePreferences('people').read('hideNames') === 'true';
+  const preferences = browsePreferences('people');
+  let hideNames = $state(preferences.read('hideNames') === 'true');
+  function changeNameVisibility(hidden: boolean) {
+    hideNames = hidden;
+    preferences.save('hideNames', String(hidden));
+  }
   const account = graphPreferences(authManager.user.id);
   let people = $state.raw<Awaited<ReturnType<typeof directory>>>(new Map());
   let facts = $state.raw<NonNullable<Awaited<ReturnType<typeof evidence>>>>([]);
@@ -500,6 +505,11 @@
 {/snippet}
 
 <UserPageLayout titleContent={inlinePeopleTabs.current ? peopleHeader : undefined} title={$t('people')}>
+  {#snippet buttons()}
+    <Field label={$t('hide_people_names')} class="w-auto shrink-0 whitespace-nowrap">
+      <Switch bind:checked={() => hideNames, changeNameVisibility} />
+    </Field>
+  {/snippet}
   {#if !inlinePeopleTabs.current}<PeopleTabs graph />{/if}
   {#if status === 'loading'}<p role="status">{$t('loading')}…</p>
   {:else if status === 'error'}<Button onclick={load}>{$t('retry')}</Button>
@@ -864,7 +874,7 @@
                 onclick={(event) => menu(event, person.id)}><img src={getPeopleThumbnailUrl(person)} alt="" /></button
               >
               <div>
-                {#key person.id}
+                {#key person.id + hideNames}
                   <PersonName
                     {person}
                     {hideNames}

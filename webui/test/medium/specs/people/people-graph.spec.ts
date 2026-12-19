@@ -356,7 +356,14 @@ test('people graph keeps the list tab and legacy sort links while opening the gr
   const tab = (key: string) => page.getByRole('link', { name: 'people_graph.' + key, exact: true });
   await page.goto(Route.people());
   await expect(tab('tab')).toHaveAttribute('aria-current', 'page');
+  const toggle = page.getByRole('switch', { name: 'hide_people_names' });
+  await page.setViewportSize({ width: 360, height: 760 });
+  await expect(toggle).toBeInViewport();
+  await toggle.click();
   await tab('list').click();
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await page.setViewportSize({ width: 1280, height: 720 });
   await expect(tab('list')).toHaveAttribute('aria-current', 'page');
   const order = page.getByRole('combobox', { name: 'people', exact: true });
   await expect(order).toHaveValue('custom');
@@ -721,11 +728,17 @@ test('hidden graph names also hide short IDs on portraits and in the sidebar', a
   const node = (id: string) => page.locator('[data-node="' + id + '"]');
   await expect(node(named.id)).toContainText(named.name);
   await expect(node(unnamed.id)).toContainText('#' + unnamed.id.slice(0, 6));
-  await page.evaluate(
-    (key) => localStorage.setItem(key, 'true'),
-    'immich.browse.' + data.user.id + '.people.hideNames',
-  );
+  const toggle = page.getByRole('switch', { name: 'hide_people_names' });
+  await node(named.id).click();
+  await page.getByRole('button', { name: 'edit_name' }).click();
+  const editor = page.getByRole('textbox', { name: 'edit_name' });
+  await expect(editor).toHaveValue(named.name);
+  await toggle.click();
+  await expect(editor).toHaveCount(0);
+  await expect(node(named.id)).not.toContainText(named.name);
+  await expect(page.locator('aside .profile a')).toContainText('view_details');
   await page.reload();
+  await expect(toggle).toBeChecked();
   for (const person of [named, unnamed]) {
     await expect(node(person.id)).toHaveAccessibleName('select_people');
     await expect(node(person.id)).not.toHaveAttribute('title');
@@ -737,4 +750,11 @@ test('hidden graph names also hide short IDs on portraits and in the sidebar', a
   await page.locator('.controls button[aria-expanded]').click();
   await expect(page.locator('[data-person="' + named.id + '"]')).toBeVisible();
   await expect(page.locator('body')).not.toContainText(/HiddenName|#[0-9a-f]{6}/i);
+  await toggle.click();
+  await expect(node(named.id)).toContainText(named.name);
+  await expect(page.locator('aside .profile a')).toContainText(named.name);
+  await expect(node(unnamed.id)).toContainText('#' + unnamed.id.slice(0, 6));
+  await page.reload();
+  await expect(toggle).not.toBeChecked();
+  await expect(node(named.id)).toContainText(named.name);
 });

@@ -1,3 +1,8 @@
+2026-12-19 | 人物关系图谱页头补齐隐藏名字开关
+- 基于 dev 5f54038da，沿用官方 v3.4.2，未同步上游。Fork Web people/graph/+page.svelte 与列表共用当前浏览器的账号偏好，切换时立即更新图谱、搜索结果和侧栏，隐藏姓名与短编号时关闭未提交的改名框。保留头像、关系及选择状态。无 API、数据库、SDK 或原生端变化。
+- Web 3.4.2 隔离生产构建、Prettier、ESLint 通过。Chromium 模拟接口 people-graph.spec.ts 本地 11/11，NAS 静态资源 11/11，线上测试增加 360px 入口及列表联动断言。真实账号与原生端未验证。
+- NAS 入口 31a47d2dd7ad，资源、健康、ping、匿名人物 401 及回退包校验通过。异常时恢复 web-graph-switch-20261219/previous.tar.gz 并重启原 API 容器。清理本轮约 218 MiB 隔离目录与 34 MiB 传输包，保留共享缓存及校验记录。
+
 2026-12-19 | 相簿评分后保留浏览位置
 - 基于 dev 50fe52d5f，沿用官方 v3.4.2，未同步上游。Fork Web Timeline、SearchResults 和 photo-refresh 在仅修改评分时原位更新普通及智能相簿，按当前星级筛选和固定评分移除不符合的照片。智能相簿按页码补齐前移的分页边界。保留混合编辑刷新和大图退出后处理。无 API、数据库、SDK 或原生端改动。
 - Web 3.4.2 隔离生产构建、ESLint、Prettier 通过。新增 rating-scroll.spec.ts，Chromium 模拟 300 张照片，普通相簿和两页智能相簿中段右键评五星、一星，验证偏移、过滤和补页，本地及 NAS 静态资源均通过。扩展回归 33/35，旧空相簿排序控件断言改用非空隔离样本通过，重复上次评分菜单用例间歇超时。隔离校正 rootDirs 后 tsc 仍报 search-manager.svelte.spec.ts 两处 MediaType 错误，排除此文件的 Svelte 检查另报 photos 和 videos 的 page.spec.ts 类型错误。真实账号、原生端及大图操作未验证。
