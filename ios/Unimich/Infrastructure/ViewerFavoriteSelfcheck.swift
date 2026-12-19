@@ -20,7 +20,7 @@
                                              aspectRatio: 1, isFavorite: false, visibility: .timeline, livePhotoVideoID: nil,
                                              stack: nil, projectionType: nil, thumbhash: nil, thumbnailRevision: .now)
             let controller = ViewerFavoriteController()
-            await controller.refresh(asset, manager: manager, local: nil)
+            controller.refresh(asset, manager: manager, local: nil)
             var checks = ["freshFavoriteRead": controller.values[asset.id] == false]
             await controller.toggle(asset, manager: manager, local: nil)
             checks["likeVerified"] = controller.value(for: asset) && FavoriteFixtureProtocol.snapshot().favorite

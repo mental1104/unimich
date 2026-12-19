@@ -145,6 +145,19 @@ import SwiftUI
         }
     }
 
+    /// 查看器只读取当前账户、坐标及语言对应的本地结果。缺失时保留已有地名。
+    func cachedLocation(_ coordinate: PlaceCoordinate, assetID: String) async throws -> PlaceLocation? {
+        let token = sessionID
+        let settingsRevision = revision
+        try await configuration?.value
+        guard token == sessionID, let scope,
+              let record = try await store.desiredPlace(assetID: assetID, scope: scope),
+              record.key.coordinate == coordinate, let location = record.location,
+              token == sessionID, settingsRevision == revision,
+              location.language == preferences.language(countryCode: location.countryCode) else { return nil }
+        return location
+    }
+
     func resolve(_ coordinate: PlaceCoordinate, assetID: String) async throws -> PlaceLocation? {
         try await configuration?.value
         guard let scope else { return nil }

@@ -55,11 +55,17 @@ actor SavedPhotosTimelineReader: CompleteTimelineCatalogReading, AssetDetailRead
 
     func assetDetail(id: String) async throws -> AssetDetail {
         guard let item = await library.item(timelineID: id) else { throw SavedPhotosMediaError.unavailable }
+        return try await Self.localDetail(item, id: id)
+    }
+
+    @concurrent static func localDetail(_ item: SavedPhoto, id: String) async throws -> AssetDetail {
+        try Task.checkCancellation()
         let asset = item.asset
         let resource = SavedPhotosLibrary.primaryResource(for: item)
         let type = resource.flatMap { UTType($0.uniformTypeIdentifier) }
-        let fileSizeBytes: Int? = if let resource {
-            try await SavedPhotosLibrary.resourceSize(resource)
+        // 仅使用系统提供的大小，打开详情不遍历整个视频或 RAW 文件。
+        let fileSizeBytes: Int? = if #available(iOS 27.0, *), let size = resource?.dataSize, size > 0 {
+            size
         } else {
             nil
         }

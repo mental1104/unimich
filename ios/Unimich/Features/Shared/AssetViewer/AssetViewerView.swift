@@ -77,7 +77,6 @@ struct AssetViewerView: View {
     @State private var selectedPlaceScope: String?
     @State private var interactiveMapFrame: CGRect?
     @State private var cachedDetailMissAssetIDs: Set<String> = []
-    @State private var refreshedDetailAssetIDs: Set<String> = []
     @State private var renderedImageMetadataByAssetID: [String: AssetViewerRenderedImageMetadata] = [:]
     @State private var displayedShareImage: (assetID: String, revision: Date, image: UIImage, tier: MediaExportTier)?
     @State private var videoPlaybackSession: VideoPlaybackSession?
@@ -641,7 +640,6 @@ struct AssetViewerView: View {
                     AssetManagementView(assetID: asset.id, controller: media.management, media: media,
                                         previewRevision: asset.thumbnailRevision, editsChanged: { refreshFromServer(afterEdit: true) })
                     {
-                        refreshedDetailAssetIDs.remove(asset.id)
                         Task { await loadAssetDetail(asset.id) }
                         refreshFromServer(afterEdit: false)
                     }
@@ -716,13 +714,17 @@ struct AssetViewerView: View {
             }
             .task(id: "\(session.selectedAssetID)|\(media.management.generation)|\(openingIsActive)") {
                 guard !openingIsActive, !isDismissing, let asset = session.selectedAsset else { return }
-                guard asset.isDeviceOnly || media.savedPhotosLibrary != nil || media.permitsCloudInfo(asset)
-                    || media.management.albumEdits.entries[asset.id]?.favorite != nil else { return }
-                await favorite.refresh(asset, manager: media.management,
+                favorite.refresh(asset, manager: media.management,
                                        local: media.savedPhotosLibrary ?? (asset.isDeviceOnly ? media.deviceGallery.library : nil))
             }
             .onChange(of: videoConnectionContext) { old, current in
                 favorite.reset()
+                if old.login != current.login || old.scope != current.scope {
+                    detailStates.removeAll()
+                    cachedDetailMissAssetIDs.removeAll()
+                    selectedPlace = nil
+                    selectedPlaceAssetID = nil
+                }
                 let previous = videoPlaybackSession
                 let ordinaryAutoplay = previous.map { !$0.isPanorama && ($0.isPlaybackIntended || $0.phase == .failed(.connectionRequired)) } ?? true
                 previous?.close()
@@ -741,11 +743,11 @@ struct AssetViewerView: View {
                     selectedPlace = nil
                     selectedPlaceAssetID = nil
                 }
-                guard let selected = session.selectedAsset, media.permitsCloudInfo(selected), !isDismissing, let coordinate = selectedPlaceCoordinate, let locations else { return }
+                guard session.selectedAsset != nil, !isDismissing, let coordinate = selectedPlaceCoordinate, let locations else { return }
                 let assetID = session.selectedAssetID
                 let revision = locations.revision
                 do {
-                    let place = try await locations.resolve(coordinate, assetID: assetID)
+                    let place = try await locations.cachedLocation(coordinate, assetID: assetID)
                     guard !Task.isCancelled, !isDismissing, session.selectedAssetID == assetID,
                           locations.revision == revision else { return }
                     selectedPlace = place
@@ -771,7 +773,7 @@ struct AssetViewerView: View {
             // when opening settles, including reduced-motion/no-source openings.
             .task(id: openingIsActive ? nil : AssetDetailLoadRequest(
                 assetID: session.selectedAssetID,
-                cloud: session.selectedAsset.map { media.permitsCloudInfo($0) } == true
+                login: media.playbackSessionGeneration
             )) {
                 guard !openingIsActive else { return }
                 await loadSelectedAssetDetail()
@@ -3490,15 +3492,17 @@ struct AssetViewerView: View {
 
     private func preloadCachedAssetDetails(_ assetIDs: [String]) async {
         for assetID in assetIDs {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, playbackOwnerSession == media.playbackSessionGeneration else { return }
             guard detailStates[assetID] == nil,
                   !cachedDetailMissAssetIDs.contains(assetID)
             else { continue }
 
             let cachedDetail = await assetDetails.cachedAssetDetail(id: assetID)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, playbackOwnerSession == media.playbackSessionGeneration else { return }
             guard detailStates[assetID] == nil else { continue }
-            if let cachedDetail {
+            if var cachedDetail, cachedDetail.id == assetID {
+                // 仅在本机图谱确认可见性后发布人物。
+                cachedDetail.people = []
                 detailStates[assetID] = .loaded(cachedDetail)
             } else {
                 cachedDetailMissAssetIDs.insert(assetID)
@@ -3507,38 +3511,19 @@ struct AssetViewerView: View {
     }
 
     private func loadAssetDetail(_ assetID: String) async {
-        guard !refreshedDetailAssetIDs.contains(assetID) || session.selectedAsset.map({ !media.permitsCloudInfo($0) }) == true else { return }
+        guard let asset = session.selectedAsset, asset.id == assetID else { return }
+        let login = media.playbackSessionGeneration
+        guard playbackOwnerSession == login else { return }
         let cachedDetail: AssetDetail?
         if case let .loaded(detail)? = detailStates[assetID] {
             cachedDetail = detail
-        } else if cachedDetailMissAssetIDs.contains(assetID) {
-            cachedDetail = nil
         } else {
-            cachedDetail = await assetDetails.cachedAssetDetail(id: assetID)
-            guard !Task.isCancelled else { return }
-            if cachedDetail == nil {
-                cachedDetailMissAssetIDs.insert(assetID)
-            }
-        }
-        if let cachedDetail {
-            if detailStates[assetID] != .loaded(cachedDetail) {
-                detailStates[assetID] = .loaded(cachedDetail)
-            }
-        } else if detailStates[assetID] == nil {
+            cachedDetail = nil
             detailStates[assetID] = .loading
         }
-        guard let asset = session.selectedAsset, asset.id == assetID else { return }
         do {
-            let detail: AssetDetail
-            if media.permitsCloudInfo(asset) {
-                detail = try await assetDetails.assetDetail(id: assetID)
-                guard !Task.isCancelled, media.permitsCloudInfo(asset) else { return }
-                refreshedDetailAssetIDs.insert(assetID)
-            } else {
-                refreshedDetailAssetIDs.remove(assetID)
-                detail = try await media.indexedViewerDetail(asset, cached: cachedDetail, reader: assetDetails)
-            }
-            guard !Task.isCancelled else { return }
+            let detail = try await media.indexedViewerDetail(asset, cached: cachedDetail, reader: assetDetails)
+            guard !Task.isCancelled, login == media.playbackSessionGeneration, session.selectedAssetID == assetID else { return }
             if detailStates[assetID] != .loaded(detail) {
                 detailStates[assetID] = .loaded(detail)
             }
@@ -3566,7 +3551,6 @@ struct AssetViewerView: View {
 
     private func retryDetail(for assetID: String) {
         guard assetID == session.selectedAssetID else { return }
-        refreshedDetailAssetIDs.remove(assetID)
         detailStates[assetID] = .idle
         Task { await loadAssetDetail(assetID) }
     }
@@ -4382,7 +4366,7 @@ private final class AssetViewerNativeDismissalController: NSObject {
 
 private struct AssetDetailLoadRequest: Hashable {
     let assetID: String
-    let cloud: Bool
+    let login: UUID
 }
 
 private struct AssetDetailCacheWindowRequest: Hashable {

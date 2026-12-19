@@ -3146,7 +3146,7 @@ private actor ProfileImageCache {
 }
 
 extension MediaLibraryController {
-    /// 只有确定仅云端才读取远端详情。关联待核实、原件在本机或已匹配时仅使用本地数据。
+    /// 判断云端媒体操作资格。详情和人物读取始终使用本机索引。
     func permitsCloudInfo(_ asset: TimelineAssetSummary) -> Bool {
         guard savedPhotosLibrary == nil, !asset.isDeviceOnly, asset.deviceIdentity == nil,
               deviceGallery.identity(assetID: asset.id) == nil,
@@ -3158,21 +3158,26 @@ extension MediaLibraryController {
 
     func indexedViewerDetail(_ asset: TimelineAssetSummary, cached: AssetDetail?, reader: any AssetDetailReading) async throws -> AssetDetail {
         let owner = scope
+        let login = playbackSessionGeneration
         let identity = deviceGallery.identity(assetID: asset.id) ?? asset.deviceIdentity
         let remoteID = asset.isDeviceOnly ? identity?.remoteID : asset.id
-        var result = cached
-        if let owner, let remoteID, let stored = try? await libraryIndexStore.cachedAssetMetadata(id: remoteID, scope: owner),
-           stored.id == asset.id { result = stored }
-        if asset.isDeviceOnly {
+        var result: AssetDetail?
+        if let library = savedPhotosLibrary {
+            guard let item = library.item(timelineID: asset.id) else { throw SavedPhotosMediaError.unavailable }
+            result = try await SavedPhotosTimelineReader.localDetail(item, id: asset.id)
+        } else if asset.isDeviceOnly {
             result = try await DeviceGalleryDetailReader(gallery: deviceGallery, remote: reader).assetDetail(id: asset.id)
-        } else if savedPhotosLibrary != nil {
-            result = try await reader.assetDetail(id: asset.id)
+        } else if let owner {
+            result = try? await libraryIndexStore.cachedAssetMetadata(id: asset.id, scope: owner)
+            if result == nil, cached?.id == asset.id { result = cached }
         }
         #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-ui-testing-search"), management.client == nil {
                 return try await reader.assetDetail(id: asset.id)
             }
         #endif
+        try Task.checkCancellation()
+        guard owner == scope, login == playbackSessionGeneration else { throw CancellationError() }
         if result == nil {
             let localID = identity?.localID ?? localMediaMatches.association(assetID: asset.id, revision: asset.thumbnailRevision)?.localIdentity.localIdentifier
             let item = localID.flatMap { deviceGallery.item(assetID: "photos-local|" + $0) }
@@ -3182,10 +3187,11 @@ extension MediaLibraryController {
                                  aperture: nil, exposureTime: nil, latitude: item?.asset.location?.coordinate.latitude,
                                  longitude: item?.asset.location?.coordinate.longitude, city: nil, state: nil, country: nil)
         }
-        if let owner, let remoteID {
+        result?.people = []
+        if let owner, let remoteID, savedPhotosLibrary == nil {
             result?.people = (try? await libraryIndexStore.indexedPeople(assetID: remoteID, scope: owner)) ?? []
         }
-        guard !Task.isCancelled, owner == scope, let result else { throw CancellationError() }
+        guard !Task.isCancelled, owner == scope, login == playbackSessionGeneration, let result, result.id == asset.id else { throw CancellationError() }
         return result
     }
 }

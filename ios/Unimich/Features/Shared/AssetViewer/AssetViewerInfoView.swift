@@ -335,7 +335,7 @@ struct AssetViewerInfoView: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 if mapIsSelected, showsMap, detail.id == asset.id, !detail.people.isEmpty {
-                    PhotoPeopleSection(candidates: detail.people, media: media, local: !media.permitsCloudInfo(asset))
+                    PhotoPeopleSection(visible: detail.people, media: media)
                         .id(media.management.generation)
                         .id(detail.people)
                         .id(media.permitsCloudInfo(asset))
@@ -788,18 +788,14 @@ private struct PhotoDetailTools: View {
 }
 
 private struct PhotoPeopleSection: View {
-    let candidates: [LibraryPerson]
+    let visible: [LibraryPerson]
     let media: MediaLibraryController
-    let local: Bool
     @Environment(\.browseRepository) private var source
-    @State private var visible: [LibraryPerson]?
     @State private var selected: LibraryPerson?
-    @State private var failed = false
-    @State private var retry = 0
 
     var body: some View {
         Group {
-            if let visible, !visible.isEmpty {
+            if !visible.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     Label(studio("人物", "People") + " · \(visible.count)", systemImage: "person.2")
                         .font(.subheadline.weight(.semibold))
@@ -824,31 +820,6 @@ private struct PhotoPeopleSection: View {
                 }
                 .padding(12)
                 .background(Color(uiColor: .secondarySystemBackground), in: .rect(cornerRadius: DesignMetrics.defaultCornerRadius))
-            } else if failed {
-                Button(studio("重新加载人物", "Reload people")) { retry += 1 }
-            } else if visible == nil {
-                ProgressView()
-            }
-        }
-        .task(id: retry) {
-            failed = false
-            if local { visible = candidates; return }
-            #if DEBUG
-                if ProcessInfo.processInfo.arguments.contains("-ui-testing-search"), media.management.client == nil {
-                    visible = candidates
-                    return
-                }
-            #endif
-            guard let client = media.management.client, let scope = media.scope, scope == media.management.backupScope else {
-                visible = []
-                return
-            }
-            do {
-                let people = try await client.visiblePhotoPeople(candidates)
-                guard !Task.isCancelled, media.management.client === client, media.scope == scope else { return }
-                visible = people
-            } catch {
-                if !Task.isCancelled { failed = true }
             }
         }
         .sheet(item: $selected) { person in

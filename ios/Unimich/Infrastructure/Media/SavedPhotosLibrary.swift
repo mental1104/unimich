@@ -462,32 +462,6 @@ final class SavedPhotosLibrary: NSObject {
         PHAssetResource.assetResources(for: item.asset).first { $0.type == (item.isVideo ? .video : .photo) }
     }
 
-    nonisolated static func resourceSize(_ resource: PHAssetResource) async throws -> Int? {
-        try Task.checkCancellation()
-        if #available(iOS 27.0, *), let size = resource.dataSize, size > 0 {
-            return size
-        }
-
-        // Count local chunks without retaining the media or fetching it from iCloud.
-        let request = PhotoResourceRead<Int>()
-        let byteCount = LockedState(0)
-        let options = PHAssetResourceRequestOptions()
-        options.isNetworkAccessAllowed = false
-        return try await withTaskCancellationHandler {
-            let size: Int? = await withCheckedContinuation { continuation in
-                request.begin(continuation)
-                let identifier = PHAssetResourceManager.default().requestData(for: resource, options: options) { @Sendable chunk in
-                    byteCount.withLock { $0 += chunk.count }
-                } completionHandler: { @Sendable error in
-                    request.finish(error == nil ? byteCount.withLock { $0 } : nil)
-                }
-                request.install { PHAssetResourceManager.default().cancelDataRequest(identifier) }
-            }
-            try Task.checkCancellation()
-            return size
-        } onCancel: { request.cancel() }
-    }
-
     nonisolated static func originalImageData(_ item: SavedPhoto) async throws -> Data {
         let request = PhotoResourceRead<Data>()
         let options = PHImageRequestOptions()

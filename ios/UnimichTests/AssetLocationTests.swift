@@ -200,6 +200,26 @@ struct AssetLocationTests {
         #expect(throws: PlaceLookupError.self) { try MapsPlacesPreferences.endpointURL("file:///tmp/test") }
     }
 
+    @Test @MainActor func viewerCacheNeverStartsGeocodingEvenWithConsent() async throws {
+        let fixture = try PlaceCacheFixture()
+        defer { fixture.cleanup() }
+        let client = LocationTestClient()
+        let store = try AssetLocationStore(defaults: #require(UserDefaults(suiteName: UUID().uuidString)), client: client, store: fixture.store)
+        try await fixture.seed(scope: scope("first"), latitude: 31.2167366667, longitude: 121.5484183333)
+        store.configure(scope: scope("first"))
+        try enablePublicLookup(store)
+        let coordinate = try #require(PlaceCoordinate(latitude: 31.2167366667, longitude: 121.5484183333))
+        #expect(try await store.cachedLocation(coordinate, assetID: "asset") == nil)
+        #expect(await client.calls.isEmpty)
+        _ = try await store.resolve(coordinate, assetID: "asset")
+        #expect(try await store.cachedLocation(coordinate, assetID: "asset")?.title == "Century Park")
+        let moved = try #require(PlaceCoordinate(latitude: 32, longitude: 120))
+        #expect(try await store.cachedLocation(moved, assetID: "asset") == nil)
+        store.configure(scope: scope("second"))
+        #expect(try await store.cachedLocation(coordinate, assetID: "asset") == nil)
+        #expect(await client.calls == [.english])
+    }
+
     @Test @MainActor func defaultsAndCountryOverridesRefreshTheWholeResult() async throws {
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
         let client = LocationTestClient()
