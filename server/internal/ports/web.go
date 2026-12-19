@@ -15,3 +15,8 @@ type WebFiles interface {
 	// OpenWeb 在ctx下打开已登记file，返回由调用者关闭的流；不再扫描或更新启动缓存。
 	OpenWeb(ctx context.Context, file domain.WebFile) (io.ReadSeekCloser, error)
 }
+
+// NikonDecoder 独立于公开静态资源，登录校验后只允许打开部署提供的固定 WASM。
+type NikonDecoder interface {
+	OpenNikonDecoder(ctx context.Context) (io.ReadSeekCloser, error)
+}

@@ -39,6 +39,14 @@ func NewWebFiles(root string) (*WebFiles, error) {
 		if name == "." {
 			return nil
 		}
+		// HE 解码器仅经登录路由提供，禁止压缩副本或误放在公开目录的同名文件进入索引。
+		if entry.IsDir() && name == ".nikon" {
+			return fs.SkipDir
+		}
+		switch strings.ToLower(entry.Name()) {
+		case "he-v1.wasm", "he-v1.wasm.gz", "he-v1.wasm.br":
+			return nil
+		}
 		// 原totalist先遍历再过滤文件；隐藏父目录中的.well-known资源仍须按原例外保留。
 		if entry.IsDir() {
 			return nil
@@ -117,3 +125,21 @@ func (s *WebFiles) OpenWeb(ctx context.Context, file domain.WebFile) (io.ReadSee
 }
 
 var _ ports.WebFiles = (*WebFiles)(nil)
+
+// OpenNikonDecoder 复用构建目录的受限句柄，只访问固定路径，不接收客户端文件名。
+func (s *WebFiles) OpenNikonDecoder(ctx context.Context) (io.ReadSeekCloser, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if s.root == nil {
+		return nil, ports.ErrNotFound
+	}
+	f, err := s.root.Open(".nikon/he-v1.wasm")
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, ports.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return f, nil
+}

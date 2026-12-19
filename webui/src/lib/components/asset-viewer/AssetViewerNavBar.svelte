@@ -38,6 +38,7 @@
     mdiDeleteOutline,
     mdiDotsVertical,
     mdiGrid,
+    mdiPaletteOutline,
     mdiRulerSquare,
     mdiSourceBranch,
     mdiVideoOutline,
@@ -59,6 +60,7 @@
     isPlayingOriginalVideo: boolean;
     setPlayOriginalVideo: (value: boolean) => void;
     versionsOpen?: boolean;
+    onNikon?: () => void;
     onVersions?: () => void;
     canReview: boolean;
     reviewId: string;
@@ -76,6 +78,7 @@
     onClose,
     isPlayingOriginalVideo = false,
     setPlayOriginalVideo,
+    onNikon,
     onVersions,
     versionsOpen,
     canReview,
@@ -133,6 +136,17 @@
         class="flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-black/50 px-3 text-sm font-medium text-white hover:bg-black/70 aria-expanded:bg-primary"
       >
         <Icon icon={mdiSourceBranch} size="18" /><span class="max-sm:sr-only">{$t('version_picker.versions')}</span>
+      </button>
+    {/if}
+    {#if onNikon}
+      <button
+        type="button"
+        data-testid="viewer-nef"
+        aria-haspopup="dialog"
+        onclick={onNikon}
+        class="flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-black/50 px-3 text-sm font-medium text-white hover:bg-black/70"
+      >
+        <Icon icon={mdiPaletteOutline} size="18" /><span class="max-sm:sr-only">{$t('nef.title')}</span>
       </button>
     {/if}
     {#if canReview && (!asset.isEdited || review.projection) && !asset.exifInfo?.projectionType}

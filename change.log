@@ -1,3 +1,12 @@
+2026-12-19 | Web 查看器仅为本人 NEF 提供尼康色彩和非破坏性导出
+- 基于 dev ef71599a2，沿用 Immich v3.4.2，未同步上游。上游查看器的变换编辑未提供 NEF 显影或 Picture Control 配方支持。保留 Fork 的版本树、原片下载、后期工作台、元数据读写和既有鉴权，不替换通用编辑器，不改数据库、原片或官方客户端协议。
+- webui 的 AssetViewer、AssetViewerNavBar 和 asset-viewer/nikon 按当前实际版本、账号、图片类型、扩展名、可见性和在线状态开放入口，拒绝分享、回收站、锁定、悬停预览和非 NEF。按需加载对话框，校验 Nikon TIFF 与 CFA 条带。Worker 用 LibRaw 解码，HE/HE* 先通过 webui/nikon-he 的 Rust/WASM 桥转为内存 DNG，使用有效画幅和方向。输入限 128 MiB、5200 万像素，没有 JPEG 回退。只入库源码、锁文件和第三方说明，不发布 HE 成品。
+- 内置 8 款独立调制的风格，支持本地 NP3/NCP、目录、多选和主动从 Nikon-Recipes e3b71fb 获取 142 款公开配方。按账号在浏览器缓存导入项，不捆绑第三方配方，不向 GitHub 发送照片。支持分页搜索、原图对比、强度、曝光、冷暖及重置。仅在显式保存时向原资产元数据写 fork.nikon-color-v1，按原片内容摘要校验恢复。全尺寸 JPEG 可下载或通过后期工作台上传再提交到堆叠，沿用分析配置和 32 MiB 上限，失败后按已有草稿 ID 重试提交。
+- server/internal 的 app、ports、storage 与 httpapi 增加 GET/HEAD /api/fork/nikon/he-v1.wasm，仅登录会话按需读取固定私有文件，未安装返回 404。公共静态索引跳过 .nikon。openapi/README.md 记录 Go 私有扩展，未变更官方 OpenAPI、SDK 或原有路由，无迁移。跨端继续按普通 JPEG 版本读取，官方移动端和原生 iOS 未验证。部署步骤与许可提示见 webui/nikon-he/README.md。
+- 验证：Web 生产构建、相关 ESLint、Prettier、Svelte 类型检查无新增错误。Chromium 156 的 NEF 单测 25 项、隔离生产包桌面和触控模拟 4 项通过，覆盖非 NEF、损坏输入、切换、导入、重开参数、全尺寸导出、提交失败重试及快捷键。解析样本 279/279，Linux amd64 HTTP API 全套测试和相关 Go vet 通过。全量 tsc 在 search-manager.svelte.spec.ts 两处枚举类型错误，composition-review.spec.ts 缺 eventManager.on 模拟，原基线同样复现。
+- Mac mini 浏览器一次仅处理一张，4 张 Z5 II HE 原片的 FX/DX 横竖方向和有效尺寸通过。Chromium 148 的 FX 解码约 1.6–1.8 秒，进程峰值约 1 GiB。Chromium 156 在 1600 × 1067 预览上预热后切换 35 次，Metal WebGL2 重绘中位/P95 为 3.5/4.4 ms，CPU 为 25.8/26.6 ms，不含下载、解码和显示刷新。8 款配方逐像素核对 GPU 与 CPU 单通道最大差异 1/255。8 位 sRGB 近似调色，未验证与 NX Studio 色差，未复刻机内基础色彩、清晰度或锐化。真实账号未执行参数写入和版本提交。
+- 在隔离工作区以 ef71599a2 加本轮改动构建，Web 入口 b83e4f9fc337，linux/amd64 API unimich-api:nef-1219-r1 配置 8779d4bd66ec，私有模块 c735be723b3b。标准导出临时空间不足后复用已核对的同一 OCI 布局，由 regctl 转换并核验 NAS 导入。首次部署因静态路径状态码预期错误自动回退，按现有 Accept 规则改验 406 后重新部署。线上入口、服务健康、匿名 401 和静态隔离通过。Mac Safari 网页应用实测同组 JPG 隐藏入口、NEF 显影、对比、云创 142 款导入和重开留存。核验后回收本轮临时镜像和归档，BuildKit 已删除导出句柄归零。若解码、权限或版本回归，恢复 nef1219r1 内的旧 Web 与 compose 备份、切回 remember-1219-r1 并移除本轮私有模块，保留用户已存参数和版本。
+
 2026-12-19 | iOS 离线编辑照片标签和备注并联网回写
 - 基于 dev e292d5d00，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。保留 Fork 离线打分、喜欢、原图手动加载和智能相簿本机查询。未改服务端、鉴权、SDK、API 或 SQLite 表结构。
 - LocalAlbumEdits 在原账号队列增加可选备注、逐标签意图和独立待确认状态，兼容旧记录。支持清空备注和移除标签；只写主动改动过的字段，重连或同步时按照片所有权、回收站、可见性、编辑版本和账号代际校验，读回一致才确认。LibraryMutationClient 复用 GET/PUT assets 和 PUT/DELETE tags 成员接口。写入同字段以手机最后保存内容为准，未实现多端文本合并。保留未完成操作期间收到的重连信号。

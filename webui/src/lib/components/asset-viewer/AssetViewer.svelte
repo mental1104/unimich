@@ -68,6 +68,7 @@
   import VideoViewer from './VideoWrapperViewer.svelte';
   import EditorPanel from './editor/EditorPanel.svelte';
   import CropArea from './editor/transform-tool/CropArea.svelte';
+  import { canDevelop } from './nikon/access.ts';
   import { PhotoReviewSession, type PortraitContext } from './photo-review.svelte.ts';
   import { hasSavedParent } from './version-tree';
   import X5InspViewer from './x5/X5InspViewer.svelte';
@@ -272,6 +273,7 @@
   let isPlayingOriginalVideo = $state($alwaysLoadOriginalVideo);
   let detailTab = $state<'info' | 'shoot'>('info');
   let versionsOpen = $state(false);
+  let developing = $state('');
   let reviewId = $state('');
   const ownPhoto = $derived(
     authManager.authenticated &&
@@ -290,6 +292,16 @@
       stack,
     ),
   );
+  const canDevelopNef = $derived(ownPhoto && !previewStackedAsset && canDevelop(asset));
+  $effect(() => {
+    if (
+      !canDevelopNef ||
+      developing !== asset.id ||
+      assetViewerManager.isShowEditor ||
+      $slideshowState !== SlideshowState.None
+    )
+      developing = '';
+  });
   const canReview = $derived(ownPhoto && asset.visibility === AssetVisibility.Timeline && review.hasCaptureExposure);
   const canCropVersion = $derived(
     canReview && !asset.isEdited && !asset.livePhotoVideoId && photoExif?.exifImageWidth && photoExif.exifImageHeight,
@@ -1011,6 +1023,13 @@
       {/if}
     </aside>
   {/if}
+  {#if developing === asset.id && canDevelopNef}
+    {#key asset.checksum}
+      {#await import('./nikon/NefStudio.svelte') then { default: NefStudio }}
+        <NefStudio {asset} onclose={() => (developing = '')} onsaved={(id) => handlePromiseError(refreshVersion(id))} />
+      {/await}
+    {/key}
+  {/if}
   <!-- Top navigation bar -->
   {#if $slideshowState === SlideshowState.None && !assetViewerManager.isShowEditor}
     <div class="col-span-4 col-start-1 row-span-1 row-start-1 transition-transform">
@@ -1028,6 +1047,7 @@
         {setPlayOriginalVideo}
         bind:reviewId
         {canReview}
+        onNikon={canDevelopNef ? () => (developing = asset.id) : undefined}
         onVersions={showVersions ? openVersions : undefined}
         {versionsOpen}
       />

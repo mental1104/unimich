@@ -28,6 +28,7 @@ type Server struct {
 	backupSync         *application.BackupSync
 	contentProofs      *application.ContentProofs
 	contentIndex       *application.ContentIndexAdmin
+	nikonDecoder       ports.NikonDecoder
 	photoEditCommitter *application.PhotoEditCommitter
 	photoEditWriter    *application.PhotoEditWriter
 	photoEdit          *application.PhotoEdit
@@ -162,6 +163,8 @@ func New(photoEditWriter *application.PhotoEditWriter, photoEditCommitter *appli
 			s.contentProofs = value
 		case *application.ContentIndexAdmin:
 			s.contentIndex = value
+		case ports.NikonDecoder:
+			s.nikonDecoder = value
 		}
 	}
 	s.backupSync = backupSync
@@ -176,6 +179,7 @@ func New(photoEditWriter *application.PhotoEditWriter, photoEditCommitter *appli
 		s.route(r, "POST", "/api/fork/backup-sync/lease", "asset.upload", false, s.backupSyncLease)
 	}
 	s.panoramaRoutes(r)
+	s.nikonRoutes(r)
 	s.photoEditRoutes(r)
 	s.geoFillRoutes(r)
 	s.framingRoutes(r)
