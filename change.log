@@ -1,3 +1,7 @@
+2026-12-19 | EditDJI 分镜转 Resolve 直切时间线
+- 来源 dev 3dc1a0453，沿用官方 v3.4.2，未同步上游。editor-bridge/resolve/editdji.mjs、测试和说明复用 Fork 选片器 UUID 原片路径，读取 EditDJI 11d9942 的 SQLite 索引和分镜，对本批视频与 NAS 引用核验内容，生成独立 FCPXML 1.9。保留既有拖放、挂载和导入行为，未改变 API、图库数据库及 Web、移动客户端。
+- Mac mini 从上述 HEAD 加本轮文件安装独立脚本。Node 26.13.1 合成用例及安装后复测通过，覆盖复用、范围、帧率、变速与内容变化。合成 SQLite 命令行转换和 xmllint 格式检查通过。临时调研与测试目录约 105 MiB，交付保留独立工具包。Windows 11、真实 Action、Resolve 导入和官方客户端未验证。仅用于已确认同帧率零时码直切，若剪点或引用异常停止使用并移除独立工具，原始选片流程不受影响。
+
 2026-12-19 | iOS 原片核查尊重服务端回收站
 - 基于 dev 2ede2f0df，沿用官方 v3.4.2，未同步上游。保留 Fork 原生备份与恢复队列。PhotoBackupContinuityChecker 利用既有 iCloud 关联和服务端详情拦截已移入回收站的候选，原片核查、展示别名和恢复任务不再仅因字节可能不同放行。复用待核查状态，不写成功回执。GallerySyncStatusView 增加仅 DEBUG 的待核查场景。
 - 仅影响 iOS/iPadOS，API、SDK、数据库不变。无 iCloud 关联、已永久清除或预检后才删除的项目不在本次保护范围。若正常新项目受阻，回退本次客户端提交，旧版可能重传。本次代码不修改既有图库记录。
