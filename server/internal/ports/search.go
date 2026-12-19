@@ -38,6 +38,7 @@ type SearchStore interface {
 
 // AlbumCountCache 仅缓存授权后的计数和匿名成员摘要，不存储查询条件或原始资产 ID。
 type AlbumCountCache interface {
+	AlbumCacheAvailable(context.Context) bool
 	ReadAlbumSnapshot(context.Context, string) string
 	CompareAlbumSnapshot(context.Context, string, string, string)
 	ReadAlbumCount(context.Context, string) (int64, bool)

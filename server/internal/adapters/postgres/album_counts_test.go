@@ -2,13 +2,16 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mental1104/immich/server/internal/adapters/jobqueue"
 	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/mental1104/immich/server/internal/transport/httpapi"
 )
 
 func TestAlbumCountKey(t *testing.T) {
@@ -146,6 +149,7 @@ func TestAlbumMediaRedis(t *testing.T) {
 	}
 	exec(`CREATE TEMP TABLE asset(id int,"updateId" int,"ownerId" uuid, type text,visibility text,"deletedAt" timestamptz);
  CREATE TEMP TABLE asset_exif("assetId" int primary key,"updateId" int);
+ CREATE TEMP TABLE asset_audit(id uuid,"assetId" int); CREATE TEMP TABLE album_user();
  CREATE TEMP TABLE partner("sharedWithId" uuid,"sharedById" uuid,"inTimeline" boolean);
  CREATE TEMP TABLE "user"(id uuid,"deletedAt" timestamptz);
  CREATE TEMP TABLE asset_face();CREATE TEMP TABLE asset_file();CREATE TEMP TABLE tag_asset();
@@ -179,7 +183,7 @@ func TestAlbumMediaRedis(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, ok := cache.ReadAlbumCount(ctx, "media:v1:"+albumCountKey(owner, s.albumCountRevision(ctx, owner), b)); !ok || n != 3 {
+	if n, ok := cache.ReadAlbumCount(ctx, "media:v2:"+albumCountKey(owner, s.albumCountRevision(ctx, owner), b)); !ok || n != 3 {
 		t.Fatal("missing flags")
 	}
 	check("00000000-0000-4000-8000-000000000002", domain.AlbumMedia{})
@@ -187,4 +191,128 @@ func TestAlbumMediaRedis(t *testing.T) {
 	check(owner, domain.AlbumMedia{Image: true})
 	_ = cache.Close()
 	check(owner, domain.AlbumMedia{Image: true})
+}
+
+func TestAlbumMediaIncremental(t *testing.T) {
+	if os.Getenv("UNIMICH_ALBUM_COUNT_TEST") != "isolated" {
+		t.Skip("dedicated PostgreSQL and Valkey required")
+	}
+	ctx := t.Context()
+	pool, err := pgxpool.New(ctx, "postgres://postgres@127.0.0.1/album_test?sslmode=disable&pool_max_conns=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	exec := func(sql string) {
+		t.Helper()
+		if _, e := pool.Exec(ctx, sql); e != nil {
+			t.Fatal(e)
+		}
+	}
+	exec(`CREATE TEMP TABLE asset(id int PRIMARY KEY,"updateId" uuid,type text,visibility text,"deletedAt" timestamptz,"ownerId" uuid);
+ CREATE TEMP TABLE asset_exif("assetId" int PRIMARY KEY,"updateId" uuid);
+ CREATE TEMP TABLE asset_audit("assetId" int,id uuid);
+ CREATE TEMP TABLE partner("sharedWithId" uuid,"sharedById" uuid,"inTimeline" boolean);
+ CREATE TEMP TABLE "user"(id uuid,"deletedAt" timestamptz);
+ CREATE TEMP TABLE asset_face();CREATE TEMP TABLE asset_file();CREATE TEMP TABLE tag_asset();
+ CREATE TEMP TABLE tag_closure();CREATE TEMP TABLE album_asset();CREATE TEMP TABLE ocr_search();
+ CREATE TEMP TABLE person();CREATE TEMP TABLE person_group();
+ CREATE TEMP TABLE album(id uuid,"deletedAt" timestamptz);
+ CREATE TEMP TABLE album_user("albumId" uuid,"userId" uuid);
+ CREATE TEMP TABLE fork_search_preset("userId" uuid,conditions jsonb,id uuid,"folderId" uuid);
+ CREATE TEMP TABLE fork_search_preset_folder(id uuid,"userId" uuid,name text);
+ CREATE TEMP TABLE fork_album_group_category("userId" uuid,"categoryId" uuid,"groupName" text);
+ CREATE TEMP TABLE user_metadata("userId" uuid,key text,value jsonb,"updatedAt" timestamptz);
+ ALTER TABLE asset_face ADD "assetId" int,ADD "isVisible" boolean,ADD "deletedAt" timestamptz,ADD "personGroupId" uuid;
+ INSERT INTO user_metadata SELECT md5('owner')::uuid,'fork-browse:people-timeline',jsonb_build_object(md5('exclude')::uuid::text,'true'),now();
+ CREATE OR REPLACE FUNCTION public.immich_uuid_v7(timestamptz) RETURNS uuid LANGUAGE sql AS $$ SELECT '10000000-0000-0000-0000-000000000000'::uuid $$;
+ CREATE INDEX ON asset("updateId");
+ CREATE TEMP SEQUENCE probes;
+ INSERT INTO asset SELECT i,'00000000-0000-0000-0000-000000000000','IMAGE','timeline',NULL,md5('owner')::uuid FROM generate_series(1,10000)i;
+ INSERT INTO fork_search_preset VALUES(md5('owner')::uuid,'{}')`)
+	cache := jobqueue.NewSearchCache("127.0.0.1:6379", "", "", 0)
+	defer cache.Close()
+	s := MediaStore{pool: pool, AlbumCounts: cache, smartFilter: func([]byte) (domain.StructuredSearch, error) {
+		return domain.StructuredSearch{Filter: domain.SearchBranch{Conditions: []domain.SearchCondition{{Field: "visibility", Operator: "eq", Value: domain.SearchValue{Kind: domain.SearchText, Text: "timeline"}}}}}, nil
+	}}
+	var user, excluded string
+	if err = pool.QueryRow(ctx, "SELECT md5('owner')::uuid::text,md5('exclude')::uuid::text").Scan(&user, &excluded); err != nil {
+		t.Fatal(err)
+	}
+	warm := func(video bool) {
+		t.Helper()
+		if err := s.precomputeAlbums(ctx); err != nil {
+			t.Fatal(err)
+		}
+		f, _ := s.directoryFilter([]byte("{}"), "", []string{excluded})
+		b, err := s.albumMediaConditions(ctx, user, false, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw := cache.ReadAlbumSnapshot(ctx, "presence:"+albumCountKey(user, "presence-v1", b))
+		var a albumWitness
+		if json.Unmarshal([]byte(raw), &a) != nil || a.Image == "" || (a.Video != "") != video {
+			t.Fatal("wrong background flags")
+		}
+	}
+	warm(false)
+	b := searchSQL{conditions: []string{"nextval('probes')>0 AND asset.visibility='timeline'"}}
+	check := func(video bool) {
+		t.Helper()
+		m, err := s.albumWitnesses(ctx, user, b)
+		if err != nil || !m.Image || m.Video != video {
+			t.Fatalf("media=%v err=%v", m, err)
+		}
+	}
+	check(false)
+	exec(`ALTER SEQUENCE probes RESTART WITH 1; INSERT INTO asset VALUES(10001,'20000000-0000-0000-0000-000000000000','VIDEO','timeline',NULL,md5('owner')::uuid)`)
+	check(true)
+	var calls int
+	if err = pool.QueryRow(ctx, "SELECT last_value FROM probes").Scan(&calls); err != nil || calls != 1 {
+		t.Fatalf("expected one evaluation, got %d", calls)
+	}
+	warm(true)
+	exec("UPDATE asset SET visibility='archive' WHERE id=10001")
+	check(false)
+	exec("UPDATE asset SET visibility='timeline' WHERE id=10001")
+	check(true)
+	exec(`DELETE FROM asset WHERE id=10001; INSERT INTO asset_audit VALUES(10001,'30000000-0000-0000-0000-000000000000')`)
+	check(false)
+	warm(false)
+}
+
+func TestAlbumMediaDirectoryScope(t *testing.T) {
+	s := MediaStore{smartFilter: func(raw []byte) (domain.StructuredSearch, error) { return httpapi.SmartShareFilter(raw) }}
+	const user = "00000000-0000-4000-8000-000000000001"
+	const other = "00000000-0000-4000-8000-000000000002"
+	key := func(rule, album string, excluded ...string) string {
+		t.Helper()
+		f, err := s.directoryFilter([]byte(rule), album, excluded)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := s.albumMediaConditions(t.Context(), user, false, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return albumCountKey(user, "presence-v1", b)
+	}
+	const rule = `{"anyOf":[{"directory":{"path":"/games","recursive":true},"mediaType":"video"},{"make":"console","mediaType":"image"}]}`
+	before := key(rule, "", user, other)
+	if before == "" || before != key(rule, "", other, user) || before == key(rule, "", other) || before == key(rule, "") || before == key(`{"directory":{"path":"/games","recursive":true}}`, "", user, other) {
+		t.Fatal("inconsistent predicate or exclusion scope")
+	}
+	if key("", user) != key("", user, other) || key("", user) == key("", other) {
+		t.Fatal("ordinary album isolation failed")
+	}
+	f, err := s.directoryFilter([]byte(`{"directory":{"path":"/**/games","recursive":true}}`), "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range f.Structured.Filter.Conditions {
+		if c.Field == "visibility" && c.Operator == "in" && slices.Equal(c.Value.Texts, []string{"timeline", "archive"}) {
+			return
+		}
+	}
+	t.Fatal("archive visibility missing")
 }

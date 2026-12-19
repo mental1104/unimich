@@ -19,10 +19,11 @@ SELECT concat_ws('|', current_database(), pg_postmaster_start_time(),
   (SELECT stats_reset FROM pg_stat_database WHERE datname=current_database()),
   (SELECT "updateId" FROM asset ORDER BY "updateId" DESC LIMIT 1),
   (SELECT "updateId" FROM asset_exif ORDER BY "updateId" DESC LIMIT 1),
+  (SELECT id FROM asset_audit ORDER BY id DESC LIMIT 1),
   (SELECT string_agg(concat_ws(':',t,pg_stat_get_tuples_inserted(t),
        pg_stat_get_tuples_updated(t),pg_stat_get_tuples_deleted(t)),',' ORDER BY t)
    FROM unnest(ARRAY['asset','asset_exif','asset_face','asset_file','tag_asset',
-           'tag_closure','album_asset','ocr_search','person','person_group']::regclass[]) t))
+           'tag_closure','album_asset','album_user','ocr_search','person','person_group']::regclass[]) t))
 WHERE current_setting('track_counts')='on'
   AND NOT EXISTS (SELECT 1 FROM partner WHERE "sharedWithId"=$1 AND "inTimeline")`
 

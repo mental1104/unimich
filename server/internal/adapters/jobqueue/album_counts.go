@@ -2,6 +2,7 @@ package jobqueue
 
 import (
 	"context"
+	"strings"
 	"time"
 )
 
@@ -30,9 +31,19 @@ func (s *SearchCache) ReadAlbumSnapshot(ctx context.Context, key string) string 
 func (s *SearchCache) CompareAlbumSnapshot(ctx context.Context, key, before, after string) {
 	ctx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
 	defer cancel()
+	ttl := 900
+	if strings.HasPrefix(key, "presence:") {
+		ttl = 7 * 24 * 3600
+	}
 	_ = s.client.Eval(ctx, `
  if (redis.call('GET',KEYS[1]) or '') == ARGV[1] then
-   return redis.call('SET',KEYS[1],ARGV[2],'EX',900)
+   return redis.call('SET',KEYS[1],ARGV[2],'EX',ARGV[3])
  end
- return 0`, []string{s.prefix + "album-count:v3:" + key}, before, after).Err()
+ return 0`, []string{s.prefix + "album-count:v3:" + key}, before, after, ttl).Err()
+}
+
+func (s *SearchCache) AlbumCacheAvailable(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer cancel()
+	return s.client.Ping(ctx).Err() == nil
 }

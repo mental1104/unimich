@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/mental1104/immich/server/internal/domain"
 )
@@ -23,6 +24,13 @@ func (s *MediaStore) probeAlbumMedia(ctx context.Context, b searchSQL) (*domain.
 func (s *MediaStore) albumMediaConditions(ctx context.Context, user string, elevated bool, f domain.AlbumMediaFilter) (searchSQL, error) {
 	// 解析 JSON 对象的遍历顺序不固定，统一同一层 AND 条件顺序以便复用缓存。
 	if f.Structured != nil {
+		for i, c := range f.Structured.Filter.Conditions {
+			if c.Field == "personIds" && c.Operator == "none" {
+				ids := slices.Clone(c.Value.Texts)
+				slices.Sort(ids)
+				f.Structured.Filter.Conditions[i].Value.Texts = ids
+			}
+		}
 		order := func(a, b domain.SearchCondition) int { return strings.Compare(string(a.Field), string(b.Field)) }
 		slices.SortStableFunc(f.Structured.Filter.Conditions, order)
 		for _, branch := range f.Structured.Or {
@@ -37,9 +45,16 @@ func (s *MediaStore) albumMediaConditions(ctx context.Context, user string, elev
 // 每个分区最多四路查询。按账号、授权后的谓词和图库版本缓存两位标记，
 // 复用总数缓存的失效规则，使用独立键空间；批次内只读取两次版本。
 func (s *MediaStore) SearchAlbumMedia(ctx context.Context, user string, elevated bool, filters []domain.AlbumMediaFilter) ([]*domain.AlbumMedia, error) {
+	return s.albumMediaBatch(ctx, user, elevated, filters, false)
+}
+
+func (s *MediaStore) albumMediaBatch(ctx context.Context, user string, elevated bool, filters []domain.AlbumMediaFilter, background bool) ([]*domain.AlbumMedia, error) {
 	version := ""
 	if s.AlbumCounts != nil {
 		version = s.albumCountRevision(ctx, user)
+	}
+	if background && version == "" {
+		return make([]*domain.AlbumMedia, len(filters)), nil
 	}
 	out := make([]*domain.AlbumMedia, len(filters))
 	keys := make([]string, len(filters))
@@ -51,7 +66,11 @@ func (s *MediaStore) SearchAlbumMedia(ctx context.Context, user string, elevated
 	}
 	close(jobs)
 	var wg sync.WaitGroup
-	for range min(4, len(filters)) {
+	workers := min(4, len(filters))
+	if background {
+		workers = 1
+	}
+	for range workers {
 		wg.Go(func() {
 			for i := range jobs {
 				if ctx.Err() != nil {
@@ -63,7 +82,7 @@ func (s *MediaStore) SearchAlbumMedia(ctx context.Context, user string, elevated
 				}
 				if version != "" {
 					if key := albumCountKey(user, version, b); key != "" {
-						keys[i] = "media:v1:" + key
+						keys[i] = "media:v2:" + key
 						if n, ok := s.AlbumCounts.ReadAlbumCount(ctx, keys[i]); ok && n >= 0 && n <= 3 {
 							out[i] = &domain.AlbumMedia{Image: n&1 != 0, Video: n&2 != 0}
 							keys[i] = ""
@@ -71,7 +90,14 @@ func (s *MediaStore) SearchAlbumMedia(ctx context.Context, user string, elevated
 						}
 					}
 				}
-				out[i], _ = s.probeAlbumMedia(ctx, b)
+				if keys[i] != "" {
+					itemCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
+					out[i], _ = s.albumWitnesses(itemCtx, user, b)
+					cancel()
+				}
+				if !background && out[i] == nil && ctx.Err() == nil {
+					out[i], _ = s.probeAlbumMedia(ctx, b)
+				}
 			}
 		})
 	}
