@@ -1,3 +1,8 @@
+2026-12-19 | Unimich API 直方图与 Grafana 性能看板
+- 基于 dev 7f2f16cc1，沿用官方 v3.4.2，未同步上游。参考上游 telemetry.repository.ts 和 docker/prometheus.yml。Go app/run、observability/http、http_metrics 和 go.mod/sum 复用 Chi 路由模板、响应与取消分类，接入 Prometheus Go 客户端独立注册表。可选 Bearer 保护的 GET /metrics 与业务端口共用，未配置保持原行为。无业务 API、数据库、SDK、Web 或原生修改，官方客户端及原生未验证。
+- docker/monitoring 保存采集任务、看板和部署说明。Mac mini 内置盘构建 linux/amd64，NAS apimon-1219-r1 摘要 7e462cfd123c，健康、二进制、入口、匿名指标与业务 401 通过。Mac observability 包通过，app 原生编译依赖 Linux 系统调用，改用 Linux 交叉编译、隔离容器定向观测测试和 go vet 通过，app 定向模式无匹配用例。测试覆盖令牌、方法、流式分类、5xx 和敏感标签排除。
+- Ubuntu Services Prometheus 3.15.0 配置检查和热加载通过，15 秒采集 up=1。Grafana 13.2.3 已回读 18 个面板、3 个筛选器，22 条 PromQL 及相簿筛选查询实测通过。真实流量搜索 metadata 超 1 秒，日志核对四次 4525–4617ms。分位数为估计，首采前请求只反映在累计值，未验证浏览器视觉与长时负载。交付 apimon1219，已清理临时镜像层及 1.18GB 传输包，BuildKit 残留归零。回退移除 Visitor 两份配置并重载，NAS 用 apimon1219/previous.yml 恢复 mediawait-1219-r1 并重建 API。
+
 2026-12-19 | 避免连接池排队使整批相簿媒体筛选绕过缓存
 - 基于 dev b6d6924f9，沿用官方 v3.4.2，未同步上游。Go postgres/album_counts.go 等待连接沿用调用方上下文，取得连接后开始 200ms 版本 SQL 计时，慢排队及查询失败分项记录。album_media.go 版本读取失败时前台通过已有增量事务独立校验权限和依赖，后台仍延后。伙伴时间线等不支持缓存的情形仍直接查，保留写回前版本复核。无 HTTP、数据库结构、SDK、Web 或原生变更，原生未验证。
 - 旧 49229ms 请求开始时四个搜索请求还将并行至少 269ms，同期观察到多路实时 EXISTS，旧日志未记录实际连接等待，无法唯一确认触发点。album_counts_test.go 在隔离 PostgreSQL 17 与 Valkey 9 上用 100001 条模拟资产、89 项相同热规则、唯一连接占用 350ms 复现，旧版 1171ms 命中 0，新版 355ms 命中 89。定向 HTTP 和存储测试及 go vet 通过。

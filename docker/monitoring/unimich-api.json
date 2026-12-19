@@ -1,0 +1,1230 @@
+{
+  "uid": "unimich-api",
+  "title": "Unimich · API 性能",
+  "description": "按请求方法和路由模板分析吞吐、耗时及错误。api 为常规请求，stream 为流式响应或长连接。普通健康探测和静态文件不计入。",
+  "tags": [
+    "Unimich",
+    "API"
+  ],
+  "editable": false,
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "graphTooltip": 1,
+  "templating": {
+    "list": [
+      {
+        "name": "kind",
+        "label": "请求类型",
+        "type": "custom",
+        "query": "api,stream",
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "api",
+          "value": "api"
+        },
+        "options": [
+          {
+            "text": "api",
+            "value": "api",
+            "selected": true
+          },
+          {
+            "text": "stream",
+            "value": "stream",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "type": "query",
+        "name": "method",
+        "label": "方法",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(unimich_http_request_duration_seconds_count{job=\"unimich_api\"}, method)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": []
+      },
+      {
+        "type": "query",
+        "name": "route",
+        "label": "接口",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(unimich_http_request_duration_seconds_count{job=\"unimich_api\"}, route)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "采集状态",
+      "type": "stat",
+      "description": "Prometheus 每 15 秒采集一次。此项及数据库指标不受接口筛选影响。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "red"
+              },
+              {
+                "value": 1,
+                "color": "green"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "中断",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "正常",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "up{job=\"unimich_api\"}",
+          "legendFormat": "采集状态",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "请求速率",
+      "type": "stat",
+      "description": "最近速率窗口。默认排除流式请求。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(unimich_http_request_duration_seconds_count{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__rate_interval]))",
+          "legendFormat": "请求速率",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "平均耗时",
+      "type": "stat",
+      "description": "服务端从收到请求到处理结束，含响应写入。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(unimich_http_request_duration_seconds_sum{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__rate_interval])) / (sum(rate(unimich_http_request_duration_seconds_count{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__rate_interval])) > 0)",
+          "legendFormat": "平均耗时",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "P95 耗时",
+      "type": "stat",
+      "description": "从直方图估算。样本少时请同时参考请求量。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(unimich_http_request_duration_seconds_bucket{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__rate_interval])))",
+          "legendFormat": "P95 耗时",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "5xx 错误率",
+      "type": "stat",
+      "description": "客户端主动取消及请求体中断另计。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum(rate(unimich_http_requests_total{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\",result=~\"5xx\"}[$__rate_interval])) or (sum(rate(unimich_http_request_duration_seconds_count{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__rate_interval])) * 0)) / (sum(rate(unimich_http_request_duration_seconds_count{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__rate_interval])) > 0)",
+          "legendFormat": "5xx 错误率",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "超过 10 秒 · 所选时段",
+      "type": "stat",
+      "description": "按直方图桶增量估算，可能出现小数。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(unimich_http_request_duration_seconds_count{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__range])) - sum(increase(unimich_http_request_duration_seconds_bucket{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\",le=~\"10([.]0)?\"}[$__range]))",
+          "legendFormat": "超过 10 秒 · 所选时段",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "响应耗时分布",
+      "type": "timeseries",
+      "description": "时间轴上每个点取最近速率窗口，空白表示无有效样本。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(unimich_http_request_duration_seconds_bucket{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__rate_interval])))",
+          "legendFormat": "P50",
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "editorMode": "code",
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(unimich_http_request_duration_seconds_bucket{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__rate_interval])))",
+          "legendFormat": "P95",
+          "refId": "B",
+          "instant": false,
+          "range": true,
+          "editorMode": "code",
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(unimich_http_request_duration_seconds_bucket{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__rate_interval])))",
+          "legendFormat": "P99",
+          "refId": "C",
+          "instant": false,
+          "range": true,
+          "editorMode": "code",
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(unimich_http_request_duration_seconds_sum{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__rate_interval])) / (sum(rate(unimich_http_request_duration_seconds_count{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__rate_interval])) > 0)",
+          "legendFormat": "平均",
+          "refId": "D",
+          "instant": false,
+          "range": true,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "每秒请求 · 按结果",
+      "type": "timeseries",
+      "description": "request_canceled 为客户端取消，incomplete_request_body 为请求体中断。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (result) (rate(unimich_http_requests_total{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__rate_interval]))",
+          "legendFormat": "{{result}}",
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "请求最多 · 所选时段",
+      "type": "bargauge",
+      "description": "按请求方法和路由模板聚合。所选时段按采集点增量估算，新路由首次采集前的请求无法计入增量。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(topk(10, sum by (method,route)(increase(unimich_http_request_duration_seconds_count{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__range])) > 0))",
+          "legendFormat": "{{method}} {{route}}",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "P95 最慢 · 所选时段",
+      "type": "bargauge",
+      "description": "按请求方法和路由模板聚合。所选时段按采集点增量估算，新路由首次采集前的请求无法计入增量。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(topk(10, histogram_quantile(0.95, sum by (le,method,route) (increase(unimich_http_request_duration_seconds_bucket{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__range]))) and (sum by (method,route)(increase(unimich_http_request_duration_seconds_count{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__range])) > 0)))",
+          "legendFormat": "{{method}} {{route}}",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "平均耗时 · 所选时段",
+      "type": "bargauge",
+      "description": "按请求方法和路由模板聚合。所选时段按采集点增量估算，新路由首次采集前的请求无法计入增量。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(topk(10, sum by (method,route)(increase(unimich_http_request_duration_seconds_sum{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__range])) / (sum by (method,route)(increase(unimich_http_request_duration_seconds_count{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__range])) > 0)))",
+          "legendFormat": "{{method}} {{route}}",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "超过 1 秒的请求 · 所选时段",
+      "type": "bargauge",
+      "description": "按请求方法和路由模板聚合。所选时段按采集点增量估算，新路由首次采集前的请求无法计入增量。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(topk(10, (sum by (method,route)(increase(unimich_http_request_duration_seconds_count{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__range])) - sum by (method,route)(increase(unimich_http_request_duration_seconds_bucket{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\",le=~\"1([.]0)?\"}[$__range]))) > 0))",
+          "legendFormat": "{{method}} {{route}}",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "超过 10 秒的请求 · 所选时段",
+      "type": "bargauge",
+      "description": "按请求方法和路由模板聚合。所选时段按采集点增量估算，新路由首次采集前的请求无法计入增量。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(topk(10, (sum by (method,route)(increase(unimich_http_request_duration_seconds_count{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}[$__range])) - sum by (method,route)(increase(unimich_http_request_duration_seconds_bucket{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\",le=~\"10([.]0)?\"}[$__range]))) > 0))",
+          "legendFormat": "{{method}} {{route}}",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "title": "请求累计 · 当前进程",
+      "type": "bargauge",
+      "description": "截至所选结束时间的进程累计，包含首次采集前的流量，重启会清零。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(topk(10, sum by (method,route)(unimich_http_request_duration_seconds_count{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"})))",
+          "legendFormat": "{{method}} {{route}}",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "title": "数据库连接池 · 平均排队耗时",
+      "type": "timeseries",
+      "description": "API 进程全局。只统计等待后成功取得连接的请求，包含后台任务，不含 SQL 执行时间。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(unimich_db_pool_wait_seconds_total{job=\"unimich_api\"}[$__rate_interval])) / (sum(rate(unimich_db_pool_waits_total{job=\"unimich_api\"}[$__rate_interval])) > 0)",
+          "legendFormat": "等待后取得连接",
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "title": "数据库连接池 · 每秒等待与取消",
+      "type": "timeseries",
+      "description": "API 进程全局，不随上方路由变化。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 42,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "custom": {
+            "fillOpacity": 9,
+            "lineWidth": 2,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(unimich_db_pool_waits_total{job=\"unimich_api\"}[$__rate_interval]))",
+          "legendFormat": "等待后取得连接",
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "editorMode": "code",
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(unimich_db_pool_canceled_total{job=\"unimich_api\"}[$__rate_interval]))",
+          "legendFormat": "取消获取连接",
+          "refId": "B",
+          "instant": false,
+          "range": true,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "title": "超过 10 秒 · 当前进程",
+      "type": "bargauge",
+      "description": "截至所选结束时间的进程累计，重启清零，没有匹配请求时为空。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 50,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(topk(10, (sum by (method,route)(unimich_http_request_duration_seconds_count{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\"}) - sum by (method,route)(unimich_http_request_duration_seconds_bucket{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\",le=~\"10([.]0)?\"})) > 0))",
+          "legendFormat": "{{method}} {{route}}",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "title": "5xx 错误 · 当前进程",
+      "type": "bargauge",
+      "description": "截至所选结束时间的进程累计，重启清零，没有匹配请求时为空。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 50,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort_desc(topk(10, sum by (method,route)(unimich_http_requests_total{job=\"unimich_api\",kind=~\"$kind\",method=~\"$method\",route=~\"$route\",result=\"5xx\"}) > 0))",
+          "legendFormat": "{{method}} {{route}}",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ]
+    }
+  ]
+}

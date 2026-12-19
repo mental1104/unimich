@@ -174,6 +174,10 @@ func ErrorAttrs(err error) []slog.Attr {
 // 慢阈值为一秒；流式/升级连接不按持续时间误判。panic 记录后交给原 net/http 恢复，不改变原响应协议。
 // 已确认请求取消记INFO，请求体提前结束记WARN；保留尝试写入的真实状态码，不能伪造499或掩盖其他内部错误。
 func HTTP(next http.Handler) http.Handler {
+	return observeHTTP(next, nil)
+}
+
+func observeHTTP(next http.Handler, metrics *httpMetrics) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := r.Header.Get("X-Request-ID")
 		if !validRequestID.MatchString(id) {
@@ -237,6 +241,9 @@ func HTTP(next http.Handler) http.Handler {
 				level, message, outcome = slog.LevelInfo, "HTTP request canceled", "request_canceled"
 			} else if panicValue == nil && errors.Is(err, io.ErrUnexpectedEOF) && errors.Is(bodyErr, io.ErrUnexpectedEOF) {
 				level, message, outcome = slog.LevelWarn, "HTTP request body interrupted", "incomplete_request_body"
+			}
+			if metrics != nil && strings.HasPrefix(r.URL.Path, "/api/") {
+				metrics.observe(r.Method, route, status, elapsed, stream, outcome)
 			}
 			attrs := []slog.Attr{slog.String("method", r.Method), slog.String("route", route), slog.Int("status", status), slog.Int64("duration_ms", elapsed.Milliseconds()), slog.Int("bytes", wrapped.BytesWritten())}
 			if outcome != "" {

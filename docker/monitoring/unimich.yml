@@ -1,0 +1,11 @@
+scrape_configs:
+  - job_name: unimich_api
+    scrape_interval: 15s
+    scrape_timeout: 5s
+    metrics_path: /metrics
+    follow_redirects: false
+    authorization:
+      type: Bearer
+      credentials_file: /run/monitoring-secrets/unimich-metrics
+    static_configs:
+      - targets: ['192.168.31.7:2283']

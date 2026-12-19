@@ -219,7 +219,7 @@ func runOnce(ctx context.Context, cfg config.Config, probe bool) error {
 		if err != nil {
 			return err
 		}
-		return serveAPI(ctx, cfg, web, restart)
+		return serveAPI(ctx, cfg, web, restart, pool)
 	}
 	// 与原 worker bootstrap 保持一致；恢复健康探针是持锁恢复流程的内部检查，必须跳过自己的 621 锁。
 	if !probe {
@@ -558,14 +558,14 @@ func runOnce(ctx context.Context, cfg config.Config, probe bool) error {
 	if err != nil {
 		return err
 	}
-	return serveAPI(ctx, cfg, web, restart)
+	return serveAPI(ctx, cfg, web, restart, pool)
 }
 
 // serveAPI 在 ctx 或 restart 结束时先停止接收并等待本代请求退出，防止两套路由同时监听。
 // handler 属于本代，restart 只读且由 requestRestart 关闭；模式重建返回专用内部哨兵。
-func serveAPI(ctx context.Context, cfg config.Config, handler http.Handler, restart <-chan struct{}) error {
+func serveAPI(ctx context.Context, cfg config.Config, handler http.Handler, restart <-chan struct{}, pool *pgxpool.Pool) error {
 	var err error
-	server := &http.Server{Addr: cfg.Address, Handler: observability.HTTP(handler), ErrorLog: slog.NewLogLogger(slog.Default().Handler(), slog.LevelError), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second}
+	server := &http.Server{Addr: cfg.Address, Handler: observability.MonitoredHTTP(handler, os.Getenv("UNIMICH_METRICS_TOKEN_FILE"), pool), ErrorLog: slog.NewLogLogger(slog.Default().Handler(), slog.LevelError), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second}
 	done := make(chan error, 1)
 	// 本 goroutine 只拥有 ListenAndServe；关闭由当前函数在取消路径发起，结果通道不需关闭。
 	go func() { done <- server.ListenAndServe() }()
