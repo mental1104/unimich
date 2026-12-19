@@ -776,7 +776,7 @@ private struct GalleryIndexSummary: View {
                         try? jobs[0].exported()
                     } else if arguments.contains("-gallery-uploads-review") {
                         jobs = [jobs[0]]
-                        jobs[0].fail(.historyNeedsReview)
+                        jobs[0].fail(.serverDeleted)
                     } else {
                         jobs[1].fail(.network)
                     }

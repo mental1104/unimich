@@ -40,10 +40,13 @@ nonisolated struct PhotoBackupDisplayAliasEvidence: Sendable {
 
 /// 一次整批核查的完整分区；只有allowed源可进入原片导出，existing/review均不生成虚构上传成功回执。
 nonisolated struct PhotoBackupPreflightPlan: Sendable {
-    let allowed: Set<PhotoBackupSource>
+    var allowed: Set<PhotoBackupSource>
     let existing: Set<PhotoBackupSource>
-    let review: Set<PhotoBackupSource>
-    let uploadMetadata: [PhotoBackupSource: LocalMediaMobileMetadata]
+    var review: Set<PhotoBackupSource>
+    var serverDeleted = Set<PhotoBackupSource>()
+    var deletedChecksums = Set<String>()
+    var manualReupload: UUID?
+    var uploadMetadata: [PhotoBackupSource: LocalMediaMobileMetadata]
     let checkpointedExisting: Set<PhotoBackupSource>
     var downloadOrigins: [MediaDownloadOrigin] = []
     var downloadedSources = Set<PhotoBackupSource>()
@@ -60,7 +63,7 @@ nonisolated struct PhotoBackupPreflightPlan: Sendable {
 
     /// sources是本轮实际queued源；必须一一覆盖且互斥，部分响应不能留下默认允许的尾队列。
     func validate(sources: Set<PhotoBackupSource>) throws {
-        guard allowed.isDisjoint(with: existing), allowed.isDisjoint(with: review), existing.isDisjoint(with: review),
+        guard serverDeleted.isSubset(of: review), allowed.isDisjoint(with: existing), allowed.isDisjoint(with: review), existing.isDisjoint(with: review),
               allowed.union(existing).union(review) == sources,
               Set(uploadMetadata.keys).isSubset(of: allowed), checkpointedExisting.isSubset(of: existing)
         else { throw PhotoBackupContinuityError.incompleteResponse }

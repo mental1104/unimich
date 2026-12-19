@@ -653,6 +653,41 @@ import OSLog
         return result
     }
 
+    static func applyDeletions(_ tokens: Set<String>, to plan: inout PhotoBackupPreflightPlan, jobs: [PhotoBackupJob],
+                               manualReupload: UUID?, metadata: any LocalPhotoMetadataReading,
+                               validateContext: @MainActor () throws -> Void) async throws {
+        plan.deletedChecksums = Set(tokens.filter { $0.hasPrefix("f:") }.map { String($0.dropFirst(2)) })
+        if jobs.count == 1, jobs.first?.id == manualReupload, let manualReupload, plan.allowed.contains(jobs[0].source) {
+            plan.manualReupload = manualReupload
+            return
+        }
+        guard tokens.contains(where: { $0.hasPrefix("c:") }) else { return }
+        let targets = jobs.map(\.source).filter { !plan.existing.contains($0) }
+        for start in stride(from: 0, to: targets.count, by: 64) {
+            try Task.checkCancellation(); try validateContext()
+            let batch = targets[start ..< min(targets.count, start + 64)]
+            let missing = Set(batch.filter { plan.uploadMetadata[$0] == nil }.map(\.localID))
+            let snapshots = missing.isEmpty ? [] : try await metadata.snapshots(for: Array(missing), validateContext: validateContext)
+            try Task.checkCancellation(); try validateContext()
+            for source in batch {
+                let cloud: String?
+                if let value = plan.uploadMetadata[source] {
+                    cloud = value.cloudId
+                } else if let snapshot = snapshots.first(where: { $0.identity.localIdentifier == source.localID }),
+                          case let .resolved(value) = snapshot.cloudIdentity {
+                    cloud = value
+                } else {
+                    cloud = nil
+                }
+                guard let cloud, tokens.contains("c:" + PhotoBackupOrigin.metadataKey(for: cloud).dropFirst(PhotoBackupOrigin.keyPrefix.count)) else { continue }
+                plan.allowed.remove(source)
+                plan.uploadMetadata.removeValue(forKey: source)
+                plan.review.insert(source)
+                plan.serverDeleted.insert(source)
+            }
+        }
+    }
+
     /// context不替代Task取消；任一门禁失败立即终止，禁止用旧账号的查询结果发放许可。
     private func check(_ context: @MainActor () throws -> Void) throws {
         try Task.checkCancellation(); try context()

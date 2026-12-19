@@ -49,10 +49,14 @@ struct PhotoBackupQueuePanel: View {
         let failed = group == .failed
         let count = queue.count(in: group)
         let ids = queue.orderedIDs(in: group, limit: limit)
+        let onlyDeleted = failed && count == ids.count && ids.allSatisfy { queue.item(id: $0, scope: context.scope)?.job.failure == .serverDeleted }
         if count > 0 {
             VStack(alignment: .leading, spacing: 7) {
                 HStack {
-                    if failed {
+                    if onlyDeleted {
+                        Image(systemName: "icloud.slash")
+                        Text("Deleted on server")
+                    } else if failed {
                         Image(systemName: "exclamationmark.icloud")
                         Text("Failed uploads")
                     } else {
@@ -67,7 +71,7 @@ struct PhotoBackupQueuePanel: View {
                     }
                 }
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(failed ? Color.red : Color.secondary)
+                .foregroundStyle(failed && !onlyDeleted ? Color.red : Color.secondary)
                 .padding(.horizontal, 4)
                 VStack(spacing: 0) {
                     ForEach(Array(ids.enumerated()), id: \.element) { offset, id in
@@ -179,6 +183,26 @@ struct GalleryBackupList: View {
     }
 }
 
+private struct DeletedBackupButton: View {
+    let context: GalleryBackupContext
+    let id: UUID
+    @State private var confirming = false
+
+    var body: some View {
+        Button("Re-upload") { confirming = true }
+            .disabled(!context.canEdit)
+            .confirmationDialog("Re-upload this deleted item?", isPresented: $confirming, titleVisibility: .visible) {
+                Button("Re-upload once") {
+                    guard context.canEdit else { return }
+                    context.backup.reuploadDeleted(using: context.controller, jobID: id)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Only this item is authorized once. If it is still in Trash, restore it on the server first.")
+            }
+    }
+}
+
 private struct GalleryBackupRow: View {
     let context: GalleryBackupContext
     let id: UUID
@@ -222,7 +246,9 @@ private struct GalleryBackupRow: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("gallery-backup-item-\(ordinal)")
-                if job.stage == .failed {
+                if job.failure == .serverDeleted {
+                    DeletedBackupButton(context: context, id: id).font(.subheadline.weight(.medium)).adaptiveGlassButton()
+                } else if job.stage == .failed {
                     Button("Retry") {
                         if context.canEdit {
                             context.retry(id)
@@ -328,7 +354,9 @@ private struct GalleryBackupDetail: View {
                 }
                 if [.failed, .queued, .paused].contains(job.stage) {
                     Section {
-                        if job.stage == .failed || job.stage == .paused {
+                        if job.failure == .serverDeleted {
+                            DeletedBackupButton(context: context, id: id)
+                        } else if job.stage == .failed || job.stage == .paused {
                             Button("Retry This Item") {
                                 if context.canEdit {
                                     context.retry(id)

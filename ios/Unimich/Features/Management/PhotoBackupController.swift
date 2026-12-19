@@ -807,6 +807,12 @@ import Photos
         runSavedQueue(using: manager, mode: .verification(jobID))
     }
 
+    /// 仅限用户在单项确认框中授权本次重传。普通重试和批量恢复不携带该许可。
+    func reuploadDeleted(using manager: LibraryManagementController, jobID: UUID) {
+        guard let scope = manager.backupScope, queue.item(id: jobID, scope: scope)?.job.failure == .serverDeleted else { return }
+        _ = runSavedQueue(using: manager, mode: .verification(jobID), manualReupload: jobID)
+    }
+
     /// 用户明确选择只继续未尝试尾队列；不会开启自动规则或把失败/未知回执当作新任务重发。
     @discardableResult
     func resumeUnattempted(using manager: LibraryManagementController) -> Task<Void, Never>? {
@@ -1037,7 +1043,7 @@ import Photos
 
     /// mode只决定已有日志的计划，不替换Worker或上传契约；manager仍绑定真实当前账号与端点。
     /// 返回实际Task，门禁拒绝返回nil；新恢复模式使用保存规则并只检查已有Photos授权。
-    private func runSavedQueue(using manager: LibraryManagementController, mode: ResumeMode) -> Task<Void, Never>? {
+    private func runSavedQueue(using manager: LibraryManagementController, mode: ResumeMode, manualReupload: UUID? = nil) -> Task<Void, Never>? {
         guard !foregroundQueuePaused else { return nil }
         guard !running else { rejectStart("alreadyRunning", using: manager); return nil }
         guard !configuringAutomatic else { rejectStart("configuring", using: manager); return nil }
@@ -1363,7 +1369,8 @@ import Photos
                         }
 
                         let plan = try await self.prepareContinuity(journal, manager: manager, owner: owner, scope: scope, client: client, verificationIDs: verificationIDs,
-                                                                    keepWaiting: !mode.isBackground, explicitlyVerifyOriginals: self.usesNativeLibrarySource && !mode.isNativeAutomatic)
+                                                                    keepWaiting: !mode.isBackground, explicitlyVerifyOriginals: self.usesNativeLibrarySource && !mode.isNativeAutomatic,
+                                                                    manualReupload: manualReupload)
                         if mode.isNativeAutomatic {
                             await MainActor.run {
                                 self.nativePreflightStarted = false
@@ -1635,7 +1642,7 @@ import Photos
     /// journal是Coordinator内固定的实际待执行队列；完整在线核查通过才发放Worker许可，每个await后继续核原账号。
     private func prepareContinuity(_ journal: PhotoBackupJournal, manager: LibraryManagementController, owner: UUID,
                                    scope: MediaAccountScope, client: LibraryMutationClient, verificationIDs: Set<UUID>, keepWaiting: Bool = true,
-                                   explicitlyVerifyOriginals: Bool = false) async throws -> PhotoBackupPreflightPlan
+                                   explicitlyVerifyOriginals: Bool = false, manualReupload: UUID? = nil) async throws -> PhotoBackupPreflightPlan
     {
         let queued = journal.jobs.filter { $0.stage == .queued }
         preflighting = true; phaseDone = 0; phaseTotal = queued.count
@@ -1700,6 +1707,14 @@ import Photos
             try Self.validate(manager, owner: owner, scope: scope)
         })
         try Task.checkCancellation(); try Self.validate(manager, owner: owner, scope: scope)
+        if usesProductionLibraryScanner, preflight == nil, !queued.isEmpty {
+            let tokens = try await client.backupDeletionTokens(scope: scope)
+            try Task.checkCancellation(); try Self.validate(manager, owner: owner, scope: scope)
+            try await PhotoBackupContinuityChecker.applyDeletions(tokens, to: &plan, jobs: queued, manualReupload: manualReupload,
+                                                                 metadata: PhotoKitLocalPhotoMetadataReader()) {
+                try Self.validate(manager, owner: owner, scope: scope)
+            }
+        }
         if client.supportsDownloadOrigins, !plan.downloadOriginsVerified {
             plan.downloadOrigins = try await client.downloadOriginsSnapshot()
             try Task.checkCancellation(); try Self.validate(manager, owner: owner, scope: scope)

@@ -2201,3 +2201,9 @@
 "China city boundaries · CTAmap 2.0" = "China city boundaries · CTAmap 2.0";
 "Outside city boundaries" = "Outside city boundaries";
 "Studio" = "Studio";
+"Deleted on the server. Automatic backup is blocked." = "Deleted on the server. Automatic backup is blocked.";
+"Re-upload" = "Re-upload";
+"Re-upload this deleted item?" = "Re-upload this deleted item?";
+"Re-upload once" = "Re-upload once";
+"Only this item is authorized once. If it is still in Trash, restore it on the server first." = "Only this item is authorized once. If it is still in Trash, restore it on the server first.";
+"Deleted on server" = "Deleted on server";

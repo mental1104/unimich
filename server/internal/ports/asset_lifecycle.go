@@ -12,6 +12,7 @@ type AssetLifecycleEvents interface {
 
 // AssetLifecycleStore 定义回收站状态写入，不在 API 进程中直接删除数据库资产或媒体文件。
 type AssetLifecycleStore interface {
+	BackupDeletions(ctx context.Context, userID string) ([]string, error)
 	// MutableAssetIDs 在 ctx 下返回 userID 拥有的 ids，elevated 只放开本人的 locked 资产。
 	MutableAssetIDs(ctx context.Context, userID string, ids []string, elevated bool) ([]string, error)
 	// TrashAssets 在 ctx 下更新 userID 的精确 ids，force 决定 status=deleted 或 trashed，始终设置 deletedAt。

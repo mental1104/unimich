@@ -531,7 +531,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
                 if preflight.existing.contains(job.source) {
                     try job.confirmExistingMatch()
                 } else {
-                    job.fail(.historyNeedsReview)
+                    job.fail(preflight.serverDeleted.contains(job.source) ? .serverDeleted : .historyNeedsReview)
                 }
             } else {
                 try job.begin()

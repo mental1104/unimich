@@ -2201,3 +2201,9 @@
 "China city boundaries · CTAmap 2.0" = "中国市级区划 · CTAmap 2.0";
 "Outside city boundaries" = "未匹配城市";
 "Studio" = "工作室";
+"Deleted on the server. Automatic backup is blocked." = "服务端已删除，已停止自动备份。";
+"Re-upload" = "重新上传";
+"Re-upload this deleted item?" = "重新上传这项已删除的内容？";
+"Re-upload once" = "仅重新上传这一次";
+"Only this item is authorized once. If it is still in Trash, restore it on the server first." = "仅允许本次上传这一项。若仍在回收站，请先在服务端恢复。";
+"Deleted on server" = "服务端已删除";

@@ -19,7 +19,7 @@ nonisolated enum PhotoBackupFailure: String, Codable, Sendable {
     case interrupted, sourceMissing, sourceChanged, unsupportedResources, permission, network
     case livePhotoMismatch, unconfirmedResponse, unavailable, storage, historyUnconfirmed
     /// 沿用Mac候选的待核查标记以保留往返读取；它不把未知历史升级为新上传许可。
-    case historyNeedsReview
+    case historyNeedsReview, serverDeleted
 
     /// 返回安全可展示的原因；中断/网络错误也必须经用户明确恢复后再查重。
     var message: String {
@@ -34,6 +34,7 @@ nonisolated enum PhotoBackupFailure: String, Codable, Sendable {
         case .unconfirmedResponse: "The server did not confirm the complete backup. Reload before retrying."
         case .unavailable: "The account or endpoint is unavailable."
         case .storage: "The backup state could not be saved. No new upload will start."
+        case .serverDeleted: "Deleted on the server. Automatic backup is blocked."
         case .historyUnconfirmed, .historyNeedsReview: "The previous backup could not be confirmed. No original was downloaded or uploaded."
         }
     }

@@ -45,6 +45,9 @@ func (s *MediaStore) TrashAssets(ctx context.Context, userID string, ids []strin
  WHERE s.id=candidate."stackId" AND s."ownerId"=$1 AND s."primaryAssetId"=ANY($2::uuid[])`, userID, ids); err != nil {
 		return err
 	}
+	if _, err = tx.Exec(ctx, rememberBackupDeletion, userID, ids); err != nil {
+		return err
+	}
 	return tx.Commit(ctx)
 }
 

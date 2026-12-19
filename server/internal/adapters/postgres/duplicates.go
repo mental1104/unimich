@@ -41,7 +41,18 @@ func (s *MediaStore) TrashDuplicateAssets(ctx context.Context, userID string, id
 	if force {
 		status = sqlcgen.AssetsStatusEnumDeleted
 	}
-	return s.q.TrashDuplicateAssets(ctx, sqlcgen.TrashDuplicateAssetsParams{UserID: userID, Ids: ids, Status: status})
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if err = s.q.WithTx(tx).TrashDuplicateAssets(ctx, sqlcgen.TrashDuplicateAssetsParams{UserID: userID, Ids: ids, Status: status}); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, rememberBackupDeletion, userID, ids); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // DuplicateGroups 在 ctx 下清理 userID 的单成员组，再加载原 EXIF/标签投影，不读取其他账号数据。

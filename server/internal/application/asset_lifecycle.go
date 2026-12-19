@@ -88,3 +88,7 @@ func (s *AssetLifecycle) Empty(ctx context.Context, actor domain.Actor) (int64, 
 	}
 	return count, nil
 }
+
+func (s *AssetLifecycle) BackupDeletions(ctx context.Context, actor domain.Actor) ([]string, error) {
+	return s.store.BackupDeletions(ctx, actor.User.ID)
+}

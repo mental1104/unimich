@@ -1436,6 +1436,25 @@ final nonisolated class LibraryMutationClient: Sendable {
 
     private static let transferLog = Logger(subsystem: "io.github.ender-wang.Remmich", category: "BackupTransfer")
 
+    // 独立于媒体缓存和同步游标。清空回收站、重建索引或暂时缺少旧记录都不能撤销删除。
+    @concurrent func backupDeletionTokens(scope: MediaAccountScope) async throws -> Set<String> {
+        struct Snapshot: Decodable { let version: Int; let tokens: [String] }
+        let data = try await send("GET", ["fork", "backup", "deletions"], expectedStatus: 200)
+        try requireMetadataSyncCurrent()
+        let snapshot = try JSONDecoder().decode(Snapshot.self, from: data)
+        guard snapshot.version == 1, snapshot.tokens.allSatisfy({ token in
+            if token.hasPrefix("c:") { return token.count == 66 && token.dropFirst(2).allSatisfy(\.isHexDigit) }
+            return token.hasPrefix("f:") && Data(base64Encoded: String(token.dropFirst(2)))?.count == 20
+        }) else { throw LibraryWriteError.malformedResponse }
+        let folder = URL.applicationSupportDirectory.appending(path: "BackupDeletions", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appending(path: scope.cacheNamespace)
+        let saved = FileManager.default.fileExists(atPath: file.path) ? try JSONDecoder().decode(Set<String>.self, from: Data(contentsOf: file)) : []
+        let merged = saved.union(snapshot.tokens)
+        if merged != saved { try JSONEncoder().encode(merged).write(to: file, options: .atomic) }
+        return merged
+    }
+
     @concurrent func hasBackupMedia() async throws -> Bool {
         struct Statistics: Decodable { let total: Int }
         let data = try await send("GET", ["assets", "statistics"], expectedStatus: 200)

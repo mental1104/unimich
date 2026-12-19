@@ -1,3 +1,10 @@
+## 2026-12-19 | 回收站清空后保留明确删除的备份排除记录
+- 从 dev 3dc1a0453 开发，未同步上游，沿用官方 v3.4.2。Go asset_lifecycle、duplicates 和 backup_deletion 在本人移入回收站或直接永久删除的同一事务内写入 user_metadata 的 fork-backup-deleted-v1 命名空间。只记录云标识 SHA-256 和可用的文件 SHA-1，主键去重，外部库不使用路径摘要。恢复、清空、清理审计均不移除记录。不引入数据库迁移，官方路由和 SDK 未改。GET /api/fork/backup/deletions 要求 asset.read，仅返回本人摘要集合，禁止缓存。现有 UserMetadataV1 可见本人新增键，官方客户端未验证。
+- 原生 PhotoBackupController、PhotoBackupContinuityChecker 和 LibraryMutationClient 在发放上传许可前合并账号本地持久记录和服务器集合，读取失败不继续上传。按云身份拦截，PhotoBackupWorker 在任何配对成员上传前复核可用字节摘要。PhotoBackupJournal、SQLiteLibraryIndexStore 和队列界面保留原因，普通重试不解锁。只有确认单项重新上传才临时豁免该任务，不作用于批量或以后任务，仍在回收站时保留原有拦截。旧版客户端没有永久防重传保护。
+- Mac mini 内置 SSD，Go linux/amd64 vet 涉及的三个包通过。隔离 PostgreSQL 17 TestPermanentBackupDeletion 验证幂等、清空、重复项永久删除、元数据消失后仍可查询及账号隔离。生产 API remember-1219-r1 配置摘要 c9e484369711，核验导入、运行二进制、健康、匿名 401 和原 Web 入口。向既有回收站补写可用摘要，未清空生产回收站。无剩余 BuildKit 删除导出句柄，回收时磁盘净空间未增加。
+- 无关联且字节已改变、上线前已清空且没有留存可用身份的项目不能追溯。预检完成后到上传提交间的并发删除未做事务互锁。若新接口不可用，客户端停止本轮备份。回退先暂停自动备份，再回退客户端，服务端恢复 NAS remember8118/previous.yml 的 API 镜像并保留摘要记录。
+- Xcode 27.2，Unimich 0.7.1 (5)。iPhone 17 iOS 27.2 模拟器 5 组 71 项通过，覆盖清空后自动/普通重试、单项授权和越界、云身份及摘要两种冷启动队列零上传。iPhone 17 与 iPad Pro 11 英寸 M5 模拟器使用合成任务验收界面。签名 Release 保留构建时并行相簿工作区的改动，未纳入本提交。iPad Pro 11 英寸第四代已原位安装并核对启动路径，iPhone 15 Pro 连接中断，提交时未确认安装。未在真实图库执行清空或重传，未验证真机端到端。构建缓存约 5.1 GiB 随临时工作区清理，保留签名包和验证记录。
+
 ## 2026-12-19 | iOS 原片核查尊重服务端回收站
 - 基于 dev 2ede2f0df，沿用官方 v3.4.2，未同步上游。保留 Fork 原生备份与恢复队列。PhotoBackupContinuityChecker 利用既有 iCloud 关联和服务端详情拦截已移入回收站的候选，原片核查、展示别名和恢复任务不再仅因字节可能不同放行。复用待核查状态，不写成功回执。GallerySyncStatusView 增加仅 DEBUG 的待核查场景。
 - 仅影响 iOS/iPadOS，API、SDK、数据库不变。无 iCloud 关联、已永久清除或预检后才删除的项目不在本次保护范围。若正常新项目受阻，回退本次客户端提交，旧版可能重传。本次代码不修改既有图库记录。

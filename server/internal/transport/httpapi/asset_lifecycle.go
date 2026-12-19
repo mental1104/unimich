@@ -13,6 +13,7 @@ type trashResponse struct {
 
 // assetLifecycleRoutes 为 router 注册真实删除和恢复入口，控制器 scope 均为 asset.delete。
 func (s *Server) assetLifecycleRoutes(router chi.Router) {
+	s.route(router, "GET", "/api/fork/backup/deletions", "asset.read", false, s.backupDeletions)
 	s.route(router, "DELETE", "/api/assets", "asset.delete", false, s.deleteAssets)
 	s.route(router, "POST", "/api/trash/restore/assets", "asset.delete", false, s.restoreAssets)
 	s.route(router, "POST", "/api/trash/restore", "asset.delete", false, s.restoreTrash)
@@ -75,5 +76,15 @@ func (s *Server) emptyTrash(w http.ResponseWriter, r *http.Request, actor domain
 		return e
 	}
 	writeJSON(w, 200, trashResponse{Count: count})
+	return nil
+}
+
+func (s *Server) backupDeletions(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	tokens, err := s.assetLifecycle.BackupDeletions(r.Context(), actor)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeJSON(w, 200, map[string]any{"version": 1, "tokens": tokens})
 	return nil
 }

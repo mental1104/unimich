@@ -132,7 +132,7 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                     if preflight.existing.contains(job.source) {
                         try job.confirmExistingMatch()
                     } else {
-                        job.fail(.historyNeedsReview)
+                        job.fail(preflight.serverDeleted.contains(job.source) ? .serverDeleted : .historyNeedsReview)
                     }
                     try await checkpoint(job, scope: scope, validateContext: validateContext)
                     if preflight.existing.contains(job.source) {
@@ -155,6 +155,14 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                     try await resourceSize(job.id, Self.resourceBytes(resources))
                     try checkContext(validateContext)
                     try uploadWindow?.checkAdmission()
+                    // 没有云身份时按原始文件查重。成对资源要在第一份上传前全部通过。
+                    if let preflight, !preflight.deletedChecksums.isEmpty, preflight.manualReupload != job.id {
+                        for file in [resources.primary, resources.motion, resources.jpeg].compactMap({ $0 }) {
+                            let digest = try await Self.verifiedDigest(file.exportChecksum, file: file.file)
+                            try checkContext(validateContext)
+                            if preflight.deletedChecksums.contains(digest) { throw PhotoBackupExportError(reason: .serverDeleted) }
+                        }
+                    }
                     if !downloadedByDigest.isEmpty, resources.jpeg == nil {
                         let digest = try await Self.verifiedDigest(resources.primary.exportChecksum, file: resources.primary.file)
                         let matches = downloadedByDigest[digest, default: []]
@@ -567,7 +575,7 @@ nonisolated struct PhotoBackupRunResult: Sendable {
     /// 本地单项缺失/版本变更/不支持可以继续下一项；网络、权限及未知回执需用户处理后明确恢复。
     private static func requiresStop(_ failure: PhotoBackupFailure) -> Bool {
         switch failure {
-        case .sourceMissing, .sourceChanged, .unsupportedResources: false
+        case .sourceMissing, .sourceChanged, .unsupportedResources, .serverDeleted: false
         default: true
         }
     }

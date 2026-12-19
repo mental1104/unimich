@@ -6,6 +6,60 @@ import Testing
 /// 接续链路使用真实SQLite、生产Importer/Checker/Worker；只替换Photos观察与只读网络端口，禁止访问生产媒体。
 @Suite("Backup continuity before original export")
 struct PhotoBackupContinuityTests {
+    @Test(arguments: [true, false])
+    @MainActor func deletionPersistsAcrossColdQueueWithoutUpload(_ hasCloud: Bool) async throws {
+        let root = continuityRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let database = root.appending(path: "index.sqlite")
+        let scope = continuityScope(), store = SQLiteLibraryIndexStore(databaseURL: database)
+        let source = continuitySource("deleted", modified: 200)
+        var journal = PhotoBackupJournal(namespace: scope.cacheNamespace)
+        try journal.enqueue([source])
+        try await store.prepare(scope: scope)
+        try await store.savePhotoBackups(journal, scope: scope)
+        let photos = ContinuityPhotos()
+        photos.values["deleted"] = continuitySnapshot("deleted", created: 200, cloud: hasCloud)
+        var plan = PhotoBackupPreflightPlan(allowed: [source], existing: [], review: [])
+        let token = "c:" + PhotoBackupOrigin.metadataKey(for: "cloud-deleted").dropFirst(PhotoBackupOrigin.keyPrefix.count)
+        try await PhotoBackupContinuityChecker.applyDeletions([token, "f:qZk+NkcGgWq6PiVxeFDCbJzQ2J0="], to: &plan, jobs: journal.jobs,
+                                                              manualReupload: nil, metadata: photos, validateContext: {})
+        let exporter = ContinuityOriginalExporter(directory: root.appending(path: "export"))
+        let result = try await PhotoBackupWorker(store: store, exporter: exporter).run(
+            scope: scope, userID: scope.userID, allowCloud: true, client: ContinuityNoUpload(), preflight: plan,
+            validateContext: {}, progress: { _, _ in }
+        )
+        let cold = try await SQLiteLibraryIndexStore(databaseURL: database).loadPhotoBackups(scope: scope)
+        #expect(exporter.calls == (hasCloud ? 0 : 1))
+        #expect(result.completed == 0 && cold.jobs.first?.failure == .serverDeleted)
+    }
+
+
+    @Test(arguments: ["automatic", "retry", "authorized", "other", "batch"])
+    @MainActor func deletionSurvivesEmptyTrash(_ mode: String) async throws {
+        let photos = ContinuityPhotos()
+        let source = continuitySource("deleted", modified: 200)
+        let job = PhotoBackupJob(source: source)
+        photos.values["deleted"] = continuitySnapshot("deleted", created: 200, cloud: true)
+        let token = "c:" + PhotoBackupOrigin.metadataKey(for: "cloud-deleted").dropFirst(PhotoBackupOrigin.keyPrefix.count)
+        let jobs = mode == "batch" ? [job, PhotoBackupJob(source: continuitySource("other", modified: 200))] : [job]
+        let permission: UUID? = switch mode {
+        case "authorized", "batch": job.id
+        case "other": UUID()
+        default: nil
+        }
+        var plan = PhotoBackupPreflightPlan(allowed: Set(jobs.map(\.source)), existing: [], review: [])
+        try await PhotoBackupContinuityChecker.applyDeletions([token, "f:" + continuityChecksum], to: &plan, jobs: jobs,
+                                                              manualReupload: permission, metadata: photos, validateContext: {})
+        try plan.validate(sources: Set(jobs.map(\.source)))
+        #expect(plan.deletedChecksums == [continuityChecksum])
+        if mode == "authorized" {
+            #expect(plan.allowed == [source] && plan.manualReupload == job.id)
+        } else {
+            #expect(plan.serverDeleted == [source] && plan.review == [source] && !plan.allowed.contains(source))
+            #expect(plan.manualReupload == nil)
+        }
+    }
+
     @Test(arguments: ["single", "ambiguous", "version", "recovery"])
     @MainActor func trashBlocksOriginalVerification(_ mode: String) async throws {
         let root = continuityRoot()
