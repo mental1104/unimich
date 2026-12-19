@@ -38,3 +38,42 @@
 时间线的增量与高级搜索的完整快照分开发布。首次缺少搜索库及手动刷新时构建完整快照，旧快照在成功替换前可用，搜索页显示条数和更新时间。自动同步按搜索快照代际推进游标，每轮最多读取四批各一千条已有文档，只为缺少人物字段的旧详情补 ID，不覆盖新详情。详情中空数组表示已检查且没有可见关联。覆盖数字只统计当前账号已接受、未删除的时间线照片与视频，不代表原图已下载。搜索快照可能落后于时间线，需刷新才能反映全部变更。
 
 验证时分别检查同步期间和暂停同步后的请求，覆盖冷缓存、无相册权限、仅本机、仅云端、两端都有、切换账号、删除或隐藏、断网再连接。观察请求归属和类型即可，禁止记录令牌、媒体内容或私人 EXIF。端侧不部署推理模型，不传输原始 CLIP 向量。
+
+## 2026-12-19 增量审计
+
+从 dev 1115f4c63 对照 b26d22a52。[逐页依赖、查询导出、菜单和 SDK 入口](web-inventory.md) 覆盖 69 个 +page.svelte。下表按功能合并页面，包含间接依赖尚未追完的项。除单独记录的测试外，状态均来自源码，所有页面暂停同步的动态验收仍待执行。
+
+| 优先级及页面 | 原生现状和数据来源 | 未覆盖或需验证 |
+| --- | --- | --- |
+| P0 albums、相册详情 | AlbumsView、SmartAlbumView、本机规则索引和成员快照两条路径，LocalAlbumEdits 保存喜欢、评分、备注和标签 | 分区、小标题、混排、计数、封面、目录写回和相册标签对照 album-category、album-organization、album-sort、smart-visibility |
+| P0 photos、videos、recently-added、random | MediaLibraryController 区分已同步缩略图与常规图片请求，查看器邻图预取仍可构造常规请求 | 禁止预取远端，区分本地视频与用户主动打开的仅云端视频，复测版本组和随机滚动 |
+| P0 search、saved-searches | LocalSearchIndex 合并共享可见视图，搜索页仍按偏移查询，预设管理有在线操作 | 组合条件、预设生命周期、共享权限失效、unified-search 字幕匹配 |
+| P0 favorites、archive、trash、folders | LibraryCollectionTimeline 和索引目录，旧入口存在缺失时回源风险 | 批量归档、恢复、权限确认、队列重启和冲突 |
+| P1 tags | LibraryTagDirectory 和 AssetTagStore，照片标签已支持本地编辑 | tag-duplicates、tag-usage、tag-rules 来源、合并、规则预览、候选审核与进度 |
+| P1 people、graph、manage | PeopleGraph 和 PeopleManagementStore，已同步关系可浏览，管理需在线 | 偏好、路径证据、隐藏、合并、分组和批量回写 |
+| P1 map、places、explore、memories | LibraryPlacesMap、ExploreTopicsView、ExploreStoriesView、LibraryMemoriesView，已有部分快照 | 城市筛选、地图样式瓦片与字形联网、漫游续页、回忆缺失 |
+| P1 photography、photo-edit-advice、studio、查看器 | PhotographyTopics、AdviceView、StudioView、NativeStackManagementStore，分析和编辑仍涉及远端 | 构图和器材统计、纠正、复盘、版本树、crop-version、NEF 云端配方与 video-speech 字幕定位 |
+| P1 pending、utilities 及子页 | OrganizationStores，部分整理入口依赖在线查询 | 重复、大文件、地理修正、媒体 AI 复核、待整理撤销 |
+| P1 partners、sharing、shared-links、share、s | PartnerSharingStore、AlbumSharingStore、LibrarySharedLinksView，有目录快照与在线读写 | 权限撤回、访客链接、修改过期时间和接收端，禁止离线绕过鉴权 |
+| P2 locked、auth/pin-prompt | 未确认独立的锁定图库离线授权 | 核对搜索、缩略图、数据库和后台截图隔离，未授权拒绝展示 |
+| P2 workflows、admin、maintenance | 原生等价范围待逐项核实 | 工作流、队列图、备份记录与设置、外部库、完整性报告、服务器状态、系统和用户管理仅允许授权快照或显式操作 |
+| 根页、auth、user-settings、buy | AppSessionController、OnboardingView、设置，登录在线 | 登出清理、密码、注册、引导、偏好、购买激活适用性与离线冷启动 |
+
+### 网络审计与恢复位置
+
+- AppSessionController 的 automaticSyncAllowed 会随前台状态变化，connectPresence 和路由重试需要核对持久暂停开关。MobilePresence 使用独立 WebSocket。
+- MediaLibraryController 的 updatePrefetch、updateViewerPrefetch、缩略图预热仍调用 imageRequest。offlineThumbnailRequest 限定为缩略图。LocalPhotoMediaReader 的播放器、SavedPhotosLibrary 的原图读取存在允许 PhotoKit 网络的选项，需区分显式和隐式调用。
+- CachedAssetDetailReader 的 assetDetail 会调用 source。逐调用点区分同步和浏览，检查共享链接、视频、地图及详情页冷缓存。尚未建立跨网络栈计数证据。
+
+### 智能相簿规则索引深分页基线
+
+Mac mini、Node 26.13.1，在 ios/ 执行 `node Scripts/benchmark-smart-page.mjs`。内存 SQLite，137 张同拍摄时间，固定所有者和类型，取末尾 200 条中的前 101 条，断言结果一致。101 次热查询，单位毫秒。
+
+| 总数 | OFFSET P50/P95/P99 | 同时间 ID 续读再取更早记录 P50/P95/P99 |
+| --- | --- | --- |
+| 0 | 0.004/0.006/0.011 | 0.004/0.005/0.012 |
+| 10000 | 1.675/3.838/4.536 | 0.051/0.084/0.107 |
+| 50000 | 9.577/17.564/33.248 | 0.056/0.130/0.193 |
+| 100000 | 20.984/27.343/28.764 | 0.053/0.098/0.129 |
+
+仅比较取页 SQL。未包含 Swift 端游标校验、打开数据库、解码、过滤复杂规则、实际闪存、网格渲染或真机能耗。普通搜索和外部成员快照不在本次测量内。

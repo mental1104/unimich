@@ -1,3 +1,7 @@
+2026-12-19 | iOS 对照 Web 页面、查询入口与智能相簿分页基线
+- 基于 dev 1115f4c63，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。记录 69 个 Web 页面、菜单和数据入口，标出 b26d22a52 之后的增量、离线缺口及原生网络风险。
+- ios/Scripts/web-inventory.mjs 重复生成结果一致。benchmark-smart-page.mjs 对 0、1 万、5 万和 10 万条合成记录核对查询结果并记录耗时，见 ios/docs/web-mobile-parity.md。仅为 SQL 对照，未验证客户端运行、真机性能和跨网络栈零请求。无协议、数据库或运行时变更，回退本次文档和脚本即可。
+
 2026-12-19 | NEF 调色器云端配方、机内明暗匹配和小屏操作
 - 来源 dev e3ed6b775，沿用上游 Immich v3.4.2，未同步上游。上游无尼康配方管理，保留 Fork 的本人 NEF 入口、HE 解码、非破坏参数和 JPEG 版本流程。未改官方客户端、SDK、原片和数据库。
 - webui/nikon-he/pack-recipes.mjs 和 README 从 Nikon-Recipes e3b71fb 固定快照打包全部 278 NP3 和 4 NCP，含 3 个无扩展名文件。NAS 私有归档和目录均校验，配方文件不进代码库，不自动跟踪上游。server/internal 的 ports、storage 和 httpapi 新增仅登录会话 GET/HEAD /api/fork/nikon/recipes-v1.json，沿用 HE 文件的鉴权及静态目录隔离，见 openapi/README.md。

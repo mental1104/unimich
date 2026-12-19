@@ -1,3 +1,7 @@
+## 2026-12-19 | Web 增量审计和分页基线
+- 基于 dev 1115f4c63，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。记录 69 个 Web 页面、菜单和数据入口，标出 b26d22a52 之后的增量、离线缺口及原生网络风险。
+- ios/Scripts/web-inventory.mjs 重复生成结果一致。benchmark-smart-page.mjs 对 0、1 万、5 万和 10 万条合成记录核对查询结果并记录耗时，见 ios/docs/web-mobile-parity.md。仅为 SQL 对照，未验证客户端运行、真机性能和跨网络栈零请求。无协议、数据库或运行时变更，回退本次文档和脚本即可。
+
 ## 2026-12-19 | iOS 离线编辑照片标签和备注并联网回写
 - 基于 dev e292d5d00，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。保留 Fork 离线打分、喜欢、原图手动加载和智能相簿本机查询。未改服务端、鉴权、SDK、API 或 SQLite 表结构。
 - LocalAlbumEdits 在原账号队列增加可选备注、逐标签意图和独立待确认状态，兼容旧记录。支持清空备注和移除标签；只写主动改动过的字段，重连或同步时按照片所有权、回收站、可见性、编辑版本和账号代际校验，读回一致才确认。LibraryMutationClient 复用 GET/PUT assets 和 PUT/DELETE tags 成员接口。写入同字段以手机最后保存内容为准，未实现多端文本合并。保留未完成操作期间收到的重连信号。
