@@ -106,3 +106,16 @@ func TestAlbumGroupStatistics(t *testing.T) {
 		t.Fatal(store.calls)
 	}
 }
+
+func TestAlbumCountOptIn(t *testing.T) {
+	store := &eventStatisticsStore{}
+	server := &Server{search: application.NewSearch(store, nil)}
+	actor := domain.Actor{User: domain.User{ID: "owner"}, Session: &domain.Session{}}
+	for _, value := range []string{"", "1", "no"} {
+		request := httptest.NewRequest("POST", "/api/search/statistics", strings.NewReader(`{"filter":{"visibility":{"eq":"timeline"}}}`))
+		request.Header.Set("X-Unimich-Album-Count", value)
+		if err := server.searchStatistics(httptest.NewRecorder(), request, actor); err != nil || store.query.CacheAlbumCount != (value == "1") {
+			t.Fatalf("cache flag %q: %v", value, err)
+		}
+	}
+}

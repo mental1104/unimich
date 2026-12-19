@@ -31,12 +31,15 @@ func (s *Server) searchStatistics(w http.ResponseWriter, r *http.Request, actor 
 	if e := hlsValidation(statisticsIssues(raw)); e != nil {
 		return e
 	}
+	// 仅相簿缩略图和总数排序选择缓存。共享链接始终实时统计。
+	cache := actor.SharedLink == nil && r.Header.Get("X-Unimich-Album-Count") == "1"
 	var total int64
 	if _, ok := raw["filter"]; ok {
 		query, e := parseStructuredSearch(raw)
 		if e != nil {
 			return e
 		}
+		query.CacheAlbumCount = cache
 		total, e = s.search.StructuredStatistics(r.Context(), actor, query)
 		if e != nil {
 			return e
@@ -46,6 +49,7 @@ func (s *Server) searchStatistics(w http.ResponseWriter, r *http.Request, actor 
 		if e != nil {
 			return e
 		}
+		query.CacheAlbumCount = cache
 		total, e = s.search.LegacyStatistics(r.Context(), actor, query)
 		if e != nil {
 			return e

@@ -39,6 +39,7 @@ type ShuffleCursor struct {
 
 // MetadataSearch 保存旧版搜索条件及分页选项；不会把 HTTP JSON 或 SQL 语句传入领域层。
 type MetadataSearch struct {
+	CacheAlbumCount                              bool `json:"-"`
 	Shuffle                                      *ShuffleCursor
 	Exclusions                                   *CollectionSearch
 	Browse                                       AlbumBrowse
@@ -116,6 +117,7 @@ type SearchBranch struct{ Conditions []SearchCondition }
 // StructuredSearch 保存新形状及其经过用例解析的偏移；Cursor/Page 保留未提供与显式值的区别。
 // Seed 仅由目录分流设置，不是公开排序表达式。
 type StructuredSearch struct {
+	CacheAlbumCount                 bool `json:"-"`
 	Browse                          AlbumBrowse
 	Ratings                         []int32
 	Filter                          SearchBranch

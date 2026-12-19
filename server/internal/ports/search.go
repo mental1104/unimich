@@ -34,3 +34,9 @@ type SearchStore interface {
 	// SearchAlbumText 在 ctx 下返回 userID 可读且与 text 匹配的目录，不跨用户读取个人大组映射。
 	SearchAlbumText(ctx context.Context, userID, text string) ([]string, error)
 }
+
+// AlbumCountCache 只存放已授权的智能相簿计数，不存储筛选条件或资产列表。
+type AlbumCountCache interface {
+	ReadAlbumCount(context.Context, string) (int64, bool)
+	WriteAlbumCount(context.Context, string, int64)
+}

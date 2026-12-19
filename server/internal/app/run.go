@@ -525,6 +525,7 @@ func runOnce(ctx context.Context, cfg config.Config, probe bool) error {
 	mediaStore.SetSmartShareFilter(func(raw []byte) (domain.StructuredSearch, error) { return httpapi.SmartShareFilter(raw) })
 	searchCache := jobqueue.NewSearchCache(cfg.RedisAddress, cfg.RedisUsername, cfg.RedisPassword, cfg.RedisDB)
 	defer searchCache.Close()
+	mediaStore.AlbumCounts = searchCache
 	unifiedSearch := application.NewUnifiedSearch(ctx, smartSearch, mediaStore, searchCache)
 	defer unifiedSearch.Close()
 	geodata := application.NewGeodata(mediaStore, geodatafiles.NewCountryNames(cfg.BuildData))

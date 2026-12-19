@@ -9,6 +9,7 @@ test('cover totals include all ratings and media for regular and smart albums', 
   data,
   page,
 }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
   api.on({
     getForkLocalizedNames: () => ({ json: [] }),
     searchAssetStatistics: ({ body }) => ({
@@ -29,6 +30,10 @@ test('cover totals include all ratings and media for regular and smart albums', 
   await context.route('**/api/fork/search/collection', (r) =>
     r.fulfill({ json: { items: [cover], total: 1, hasNext: false } }),
   );
+  const statistics: (string | undefined)[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/search/statistics')) statistics.push(request.headers()['x-unimich-album-count']);
+  });
   await page.goto(Route.albums());
   const regular = page.getByTestId('album-card');
   const totals = async () => {
@@ -36,6 +41,7 @@ test('cover totals include all ratings and media for regular and smart albums', 
     await expect(page.getByTestId('smart-album-card').getByTestId('album-total')).toHaveText('17');
   };
   await totals();
+  expect(statistics).toEqual(['1']);
   await expect(regular.filter({ hasText: 'Empty' }).getByTestId('album-total')).toHaveText('0');
   await page.getByRole('button', { name: 'album_flat_regular', exact: true }).click();
   await page.getByRole('group', { name: 'rating', exact: true }).getByRole('button').first().click();
@@ -43,5 +49,6 @@ test('cover totals include all ratings and media for regular and smart albums', 
   await page.getByRole('group', { name: 'media_type' }).getByRole('button', { name: 'videos' }).click();
   await expect(regular).toHaveCount(1);
   await totals();
+  expect(statistics.slice(1)).toContain(undefined);
   expect(api.searchAssetStatistics).toHaveBeenCalledWith({ body: { visibility: 'timeline', make: 'Camera' } });
 });

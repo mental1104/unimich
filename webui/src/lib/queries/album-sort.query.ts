@@ -68,7 +68,10 @@ async function metric(
     else terms.type = media;
   }
   if (sort === AlbumSortBy.ItemCount) {
-    const stats = await searchAssetStatistics({ statisticsSearchDto: terms }, { signal });
+    const stats = await searchAssetStatistics(
+      { statisticsSearchDto: terms },
+      { signal, headers: media ? undefined : { 'X-Unimich-Album-Count': '1' } },
+    );
     return stats.total;
   }
   const metadataSearchDto = {
@@ -87,7 +90,7 @@ const countQueue = new ExecutorQueue({ concurrency: 3 });
 export function getSmartAlbumCountQuery(preset: SmartAlbum['preset']) {
   const excludedPeople = personExclusionIds();
   return queryOptions({
-    queryKey: ['smart-album-count', preset.id, preset.conditions, excludedPeople],
+    queryKey: ['smart-album-count', preset.id, preset.folderId, preset.updatedAt, preset.conditions, excludedPeople],
     staleTime: 30_000,
     retry: false,
     queryFn: ({ signal }) =>
