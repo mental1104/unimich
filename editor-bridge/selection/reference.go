@@ -205,3 +205,14 @@ func (s Client) NetworkFiles(ids []string, mount string) ([]string, error) {
 func referenceError(i int) error {
 	return fmt.Errorf("第 %d 项无法读取，请检查 NAS UUID 服务、原片权限或离线状态。已保留选择", i+1)
 }
+
+// ResolveMounted 只认预期主机上的只读挂载，避免把断开后留下的本地目录当成共享。
+func ResolveMounted(home string, ip netip.Addr, full bool) bool {
+	dir, share := "UnimichUUID", "/home/UnimichMedia"
+	if full {
+		dir, share = "UnimichHome", "/home"
+	}
+	data, err := exec.Command("/sbin/mount").Output()
+	ok, _ := mountState(string(data), filepath.Join(home, "NAS", dir), "//"+ip.String()+share)
+	return err == nil && ok
+}

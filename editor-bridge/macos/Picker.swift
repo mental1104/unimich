@@ -495,6 +495,7 @@ struct PickerWindow: View {
   @State private var expandedGroup: String?
   @State private var size = 192.0
   @State private var settings = false
+  @State private var environmentShown = false
   var finding: Bool { !albumQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
   var sections: [AlbumSection] { library.directory.Sections.compactMap { $0.matching(albumQuery) } }
   var currentAlbum: Album? {
@@ -655,6 +656,7 @@ struct PickerWindow: View {
         VStack(alignment:.leading,spacing:14) {
           Text(library.editor).font(.headline)
           Toggle("跟随前台",isOn:$library.automatic)
+          Button { settings = false; environmentShown = true } label: { Label("剪辑环境…",systemImage:"waveform.path.ecg") }
       if !library.affinity {
         Button {
           Task { await library.checkConnection() }
@@ -844,6 +846,7 @@ struct PickerWindow: View {
         footer
       }.padding(16)
     }.frame(minWidth:998,minHeight:560).tint(.mint)
+      .sheet(isPresented:$environmentShown) { EditingEnvironment() }
       .sheet(isPresented:$library.publishing) { PublishPane(library:library) }
       .sheet(item:$library.preview,onDismiss:{ library.previewItems=[]; library.comparison=nil; library.pagingPreview=false }) { PreviewPane(library:library,asset:$0) }
       .overlay(alignment:.top) {
@@ -976,3 +979,87 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var body: some Scene { Settings { EmptyView() } }
   }
 #endif
+
+struct EditingHealth: Decodable, Identifiable, Sendable {
+  let Name, State, Detail: String
+  var id: String { Name }
+  static func read(repair: Bool) -> [EditingHealth] {
+    let task = Process(), pipe = Pipe()
+    task.executableURL = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("editor-bridge")
+    task.arguments = [repair ? "-repair-environment" : "-environment"]
+    task.standardOutput = pipe
+    task.standardError = FileHandle.nullDevice
+    do {
+      try task.run()
+      let data = pipe.fileHandleForReading.readDataToEndOfFile()
+      task.waitUntilExit()
+      if task.terminationStatus == 0 {
+        return try JSONDecoder().decode([EditingHealth].self, from: data)
+      }
+    } catch {}
+    return [EditingHealth(Name:"诊断程序", State:"fail", Detail:"请重新安装配套的素材中心和桥接程序")]
+  }
+}
+
+private struct EditingEnvironment: View {
+  @Environment(\.dismiss) private var dismiss
+  @State private var rows = [EditingHealth]()
+  @State private var progress = ""
+  @State private var details = false
+  @State private var checked: Date?
+  private var issues: Int { rows.filter { $0.State == "fail" }.count }
+  private var unknown: Int { rows.filter { $0.State == "skip" }.count }
+  private func refresh(_ repair: Bool) {
+    guard progress.isEmpty else { return }
+    progress = repair ? "正在重连共享并复检…" : "正在检查剪辑环境…"
+    Task {
+      rows = await Task.detached { EditingHealth.read(repair:repair) }.value
+      progress = ""
+      checked = Date()
+    }
+  }
+
+  var body: some View {
+    VStack(alignment:.leading,spacing:14) {
+      HStack {
+        Image(systemName:"waveform.path.ecg").font(.title).foregroundStyle(.mint)
+        VStack(alignment:.leading,spacing:4) {
+          Text("剪辑环境").font(.title2.bold())
+          if !progress.isEmpty { Text(progress).foregroundStyle(.secondary) }
+          else if let checked {
+            Text("\(issues) 项异常  ·  \(unknown) 项未核验  ·  \(checked.formatted(date:.omitted,time:.standard))").foregroundStyle(.secondary)
+          }
+        }
+        Spacer()
+        if !progress.isEmpty { ProgressView().controlSize(.small) }
+        Button("完成") { dismiss() }.keyboardShortcut(.cancelAction)
+      }
+      ScrollView {
+        VStack(spacing:0) {
+          ForEach(rows) { item in
+            let ok = item.State == "ok", skip = item.State == "skip"
+            HStack(spacing:12) {
+              Image(systemName:ok ? "checkmark.circle.fill" : skip ? "minus.circle" : "exclamationmark.triangle.fill")
+                .foregroundStyle(ok ? Color.mint : skip ? .secondary : .orange)
+              VStack(alignment:.leading,spacing:3) {
+                Text(item.Name).fontWeight(.medium)
+                if details || !ok { Text(item.Detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true) }
+              }
+              Spacer()
+              Text(ok ? "通过" : skip ? "未核验" : "异常").font(.callout)
+                .foregroundStyle(ok ? Color.mint : skip ? .secondary : .orange)
+            }.padding(.horizontal,14).padding(.vertical,10)
+            if item.id != rows.last?.id { Divider() }
+          }
+        }.background(.quaternary,in:RoundedRectangle(cornerRadius:12))
+      }.frame(height:350)
+      Text("自动修复会重试挂载和已授权的恢复任务，保留工程、路径设置和现有连接。").font(.caption).foregroundStyle(.secondary)
+      HStack {
+        Button(details ? "收起诊断" : "查看诊断") { details.toggle() }
+        Spacer()
+        Button("重新检测") { refresh(false) }
+        Button("自动修复") { refresh(true) }.buttonStyle(.borderedProminent)
+      }.disabled(!progress.isEmpty)
+    }.padding(22).frame(width:550).tint(.mint).onAppear { refresh(false) }
+  }
+}

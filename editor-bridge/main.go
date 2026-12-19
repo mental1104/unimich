@@ -16,6 +16,9 @@ import (
 )
 
 func run() error {
+	if len(os.Args) >= 2 && (os.Args[1] == "-environment" || os.Args[1] == "-repair-environment") {
+		return environment(os.Args[1] == "-repair-environment", os.Args[2:])
+	}
 	if runtime.GOOS == "darwin" && len(os.Args) == 2 && os.Args[1] == "-provision-nas" {
 		return runNASHelper("provision")
 	}

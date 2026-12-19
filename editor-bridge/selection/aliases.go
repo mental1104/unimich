@@ -82,3 +82,49 @@ func SyncAliases(root, origin string) error {
 	}
 	return nil
 }
+
+// ProbeClip 只抽查标准批次的 UUID 原片，不打开批次中指向任意位置的链接。
+func ProbeClip(media string) (bool, error) {
+	days, err := os.ReadDir(filepath.Join(media, "Resolve"))
+	if err != nil {
+		return false, err
+	}
+	for i := len(days) - 1; i >= 0; i-- {
+		if !days[i].IsDir() {
+			continue
+		}
+		day := days[i].Name()
+		root := filepath.Join(media, "Resolve", day)
+		batches, err := os.ReadDir(root)
+		if err != nil {
+			return false, err
+		}
+		for j := len(batches) - 1; j >= 0; j-- {
+			b := batches[j]
+			if !b.IsDir() || !batchPath.MatchString(day+"/"+b.Name()) {
+				continue
+			}
+			base := filepath.Join(root, b.Name(), "Media")
+			ids, err := os.ReadDir(base)
+			if err != nil {
+				return false, err
+			}
+			for _, d := range ids {
+				if !d.IsDir() || !uuid.MatchString(d.Name()) {
+					continue
+				}
+				files, err := os.ReadDir(filepath.Join(base, d.Name()))
+				if err != nil {
+					return false, err
+				}
+				for _, f := range files {
+					if video.MatchString(f.Name()) {
+						_, err := source(filepath.Join(media, "Originals"), d.Name(), f.Name(), 0)
+						return true, err
+					}
+				}
+			}
+		}
+	}
+	return false, nil
+}

@@ -1,3 +1,8 @@
+2026-12-19 | 在两端选片器增加剪辑环境检查和挂载修复
+- 以 dev f336f0ca1 构建部署，提交前快进至 c744547b6，沿用 v3.4.2，未同步上游。editor-bridge 的 Mac 设置及 Windows 登录框、选片器底栏共用 environment.go，检查图库、素材和配乐共享、真实 UUID 视频首尾、项目库握手、三组路径、登录任务与 NAS 定时器。复用 Fork 的挂载任务，支持诊断展开、重试及复检，保留原工程和授权。更新两端文档与 auto-mount.md。无服务端 API、数据库、移动端或 NAS 部署改动。
+- Mac mini 的 editor-bridge check、构建安装及签名核验通过，含超时隔离、映射错配、缺失原片和视频抽查测试。Windows 10 编译、自检、安装、程序摘要和 ZIP 校验通过。无桌面登录，非交互测试副本改用 Application.Run 验证三按钮，未验正式模态交互和登录后的 SMB 读片。Mac 独立渲染 SwiftUI 面板，已安装桥接实测修复与复检。登录任务恢复返回 0，NAS 重启后服务自动启动并直接读片成功。Mac 普通卸载并重挂只读素材卷，恢复配乐挂载，8 项中 7 项通过，UUID 视频抽查仍超时。网络卷授权状态未确认。握手不验证账号与工程，未验证 Resolve 21.2.1 播放、官方及移动客户端。
+- 复用内置盘缓存，清理临时预览及 Windows 测试副本，20261219-environment 保留约 6.3 MiB 安装包及验证记录。异常时退出选片器，从 Mac .previous-bridge 或 Windows 临时目录 unimich-health289 下的 backup 恢复原程序，保留挂载任务、配置和批次。
+
 2026-12-19 | Web 相册小标题内的相簿手动排序按账号保存
 - 在 dev 1fcd2a610 开发，跟进 f336f0ca1，沿用官方 v3.4.2，未同步上游。Go browse_snapshot 增加 album-order 范围，按个人权限读写 user_metadata，支持普通和 smart: 标识混排。复用 Fork 接口，无表结构、官方 API 或 SDK 变更。
 - Web 相册路由、AlbumsList 和 browse-snapshot 恢复及串行保存自定义顺序，空快照才导入本机旧顺序。新设备首次恢复启用自定义排序，保留后续本机排序选择。段内移动保留隐藏项位置，跨段仍先写标题。两次写入独立，排序失败提示并保留本机显示。

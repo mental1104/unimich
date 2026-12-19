@@ -31,8 +31,7 @@ partial class Picker : Form {
             .Select(path => path.Split('\\')[2]).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         return servers.Length == 1 ? servers[0] : null;
     }
-    static int Mount() {
-        try {
+    static string SavedServer() {
             var paths = new List<string>();
             using (var network = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Network")) {
                 if (network != null) foreach (var key in network.GetSubKeyNames()) {
@@ -41,7 +40,11 @@ partial class Picker : Form {
                     }
                 }
             }
-            string server = HomeServer(paths);
+            return HomeServer(paths);
+    }
+    static int Mount() {
+        try {
+            string server = SavedServer();
             var start = new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "editor-bridge.exe"),
                 "-resolve-mount" + (server == null ? "" : " " + server)) {
                 UseShellExecute = false, CreateNoWindow = true
@@ -51,6 +54,90 @@ partial class Picker : Form {
                 return process.ExitCode;
             }
         } catch { return 1; }
+    }
+    public class Health {
+        public string Name {get;set;}
+        public string State {get;set;}
+        public string Detail {get;set;}
+    }
+    static Health[] ReadHealth(bool repair) {
+        string server=SavedServer();
+        var start=new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"editor-bridge.exe"),
+            (repair ? "-repair-environment" : "-environment") + (server == null ? "" : " "+server)) {
+            UseShellExecute=false, CreateNoWindow=true, RedirectStandardOutput=true, StandardOutputEncoding=Encoding.UTF8
+        };
+        using (var p=Process.Start(start)) {
+            var data=p.StandardOutput.ReadToEnd();
+            p.WaitForExit();
+            if (p.ExitCode!=0) throw new InvalidDataException();
+            return new JavaScriptSerializer().Deserialize<Health[]>(data);
+        }
+    }
+    static Button EnvironmentButton() {
+        var button=new Button { Text="剪辑环境", Width=110, Height=34 };
+        button.Click+=delegate { ShowEnvironment(button.FindForm()); };
+        return button;
+    }
+    static void ShowEnvironment(Form owner) {
+        using (var pane=new Form { Text="Unimich · 剪辑环境", Font=new Font("Microsoft YaHei UI",10),
+            BackColor=Color.White, ClientSize=new Size(680,545), StartPosition=FormStartPosition.CenterParent,
+            FormBorderStyle=FormBorderStyle.FixedDialog, MaximizeBox=false, MinimizeBox=false }) {
+            var summary=new Label { Font=new Font(pane.Font.FontFamily,13,FontStyle.Bold) };
+            summary.SetBounds(22,18,640,34);
+            var list=new TableLayoutPanel { ColumnCount=3, AutoScroll=true };
+            list.SetBounds(20,62,640,370);
+            list.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,165));
+            list.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,80));
+            list.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+            var note=new Label { Text="自动修复会重试当前账号的共享连接，保留工程、路径设置和现有盘符。", ForeColor=Color.DimGray };
+            note.SetBounds(22,448,640,30);
+            var details=new Button { Text="查看诊断" };
+            var retry=new Button { Text="重新检测" };
+            var repair=new Button { Text="自动修复", BackColor=Color.Teal, ForeColor=Color.White, FlatStyle=FlatStyle.Flat };
+            details.SetBounds(22,487,118,38);
+            retry.SetBounds(410,487,118,38);
+            repair.SetBounds(540,487,118,38);
+            pane.Controls.AddRange(new Control[] { summary,list,note,details,retry,repair });
+            Health[] rows=new Health[0];
+            bool expanded=false;
+            Action render=delegate {
+                list.Visible=true;
+                list.SuspendLayout();
+                while(list.Controls.Count>0) list.Controls[0].Dispose();
+                list.RowStyles.Clear();
+                list.RowCount=rows.Length;
+                for (int i=0;i<rows.Length;i++) {
+                    var item=rows[i];
+                    bool ok=item.State=="ok", skip=item.State=="skip";
+                    list.RowStyles.Add(new RowStyle(SizeType.Absolute,expanded || !ok ? 54 : 42));
+                    string[] cells={ item.Name,ok ? "通过" : skip ? "未核验" : "异常",expanded || !ok ? item.Detail : "" };
+                    for (int col=0;col<3;col++) list.Controls.Add(new Label {
+                        Text=cells[col],TextAlign=ContentAlignment.MiddleLeft,Dock=DockStyle.Fill,
+                        ForeColor=col==0 ? Color.Black : col==2 || skip ? Color.DimGray : ok ? Color.Teal : Color.DarkOrange
+                    },col,i);
+                }
+                list.ResumeLayout();
+            };
+            Func<bool,Task> refresh=async fix=>{
+                details.Enabled=retry.Enabled=repair.Enabled=false;
+                summary.Text=fix ? "正在重连共享并复检…" : "正在检测剪辑环境…";
+                try {
+                    rows=await Task.Run(()=>ReadHealth(fix));
+                    if (pane.IsDisposed) return;
+                    summary.Text=String.Format("剪辑环境    {0} 项异常  ·  {1} 项未核验    {2:HH:mm:ss}",
+                        rows.Count(x=>x.State=="fail"),rows.Count(x=>x.State=="skip"),DateTime.Now);
+                    render();
+                } catch {
+                    if (!pane.IsDisposed) { list.Visible=false; summary.Text="检测失败，请检查选片器安装目录"; }
+                }
+                if (!pane.IsDisposed) details.Enabled=retry.Enabled=repair.Enabled=true;
+            };
+            details.Click+=delegate { expanded=!expanded; details.Text=expanded ? "收起诊断" : "查看诊断"; render(); };
+            retry.Click+=async delegate { await refresh(false); };
+            repair.Click+=async delegate { await refresh(true); };
+            pane.Shown+=async delegate { await refresh(false); };
+            pane.ShowDialog(owner);
+        }
     }
     [STAThread]
     static int Main(string[] args) {
@@ -106,6 +193,9 @@ partial class Picker : Form {
             key.SetBounds(20,48,440,26);
             enter.SetBounds(320,90,140,34);
             form.Controls.AddRange(new Control[] { label, key, enter });
+            var environment=EnvironmentButton();
+            environment.Location=new Point(20,90);
+            form.Controls.Add(environment);
             form.AcceptButton = enter;
             if (form.ShowDialog() != DialogResult.OK || key.Text.Trim() == "") return 0;
             var start = new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"editor-bridge.exe"),
@@ -157,7 +247,7 @@ partial class Picker : Form {
         albums.Items.Add(new Album { AlbumName="全部素材" });
         albums.SelectedIndex=0;
         top.Controls.AddRange(new Control[] { destination, albums, query, search, raw });
-        bottom.Controls.AddRange(new Control[] { previous, next, clear, prepare, drag });
+        bottom.Controls.AddRange(new Control[] { previous, next, clear, prepare, drag, EnvironmentButton() });
         foreach (var b in new [] {search,previous,next,clear,prepare,drag}) b.Height=34;
         grid.LargeImageList=images;
         Controls.AddRange(new Control[] { grid, top, bottom, status });
