@@ -120,3 +120,29 @@ failures=2
 local failed=annual('00000000-0000-4000-8000-000000000003',cat:getPath())
 assert(not disk[failed..'done'] and disk[failed..'error']:find('SDK error 1.*retry:.*SDK error 0'))
 print('Transient and persistent export failure checks passed')
+
+-- Simulate full disk on open, write, close and reply publication, then recovery.
+local baseOpen, ticks, imports = io.open, 0, 0
+local oldRequest = root .. id .. '.request'
+disk[oldRequest] = 'stale'
+disk[root .. 'active'] = id
+function collection:addPhotos(list) imports=imports+1; self.list=list end
+io.open=function(path,mode)
+    if path==root..'active' and mode~='rb' then
+        assert(mode=='r+b')
+        if ticks==0 then return nil,'no space' end
+        if ticks==1 then return {write=function() return nil end,close=function() return true end} end
+        if ticks==2 then return {write=function() return true end,close=function() return nil end} end
+    end
+    if path==root..token..'.tmp' and ticks==3 then return nil,'no space' end
+    return baseOpen(path,mode)
+end
+sdk.LrTasks.sleep=function()
+    ticks=ticks+1
+    if ticks<=3 then assert(imports==0 and disk[root..'active']==id) end
+    if ticks==4 then assert(imports==1 and not disk[root..token..'.reply']) end
+    if ticks>=5 then unimichRunning=false end
+end
+assert(request(id..'.jpg')=='OK 1')
+assert(imports==1 and disk[oldRequest]=='stale' and disk[root..'active']==token)
+print('Heartbeat recovery and session isolation checks passed')

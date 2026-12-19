@@ -20,9 +20,9 @@ end
 local function post(path, text)
     local tmp = root .. uuid.generateUUID() .. '.tmp'
     local f = assert(io.open(tmp, 'wb'))
-    f:write(text)
-    f:close()
-    if not files.move(tmp, path) then
+    local wrote = f:write(text)
+    local closed = f:close()
+    if not wrote or not closed or not files.move(tmp, path) then
         files.delete(tmp)
         error('请等待上一项完成，并确认素材中心正在运行。')
     end
@@ -77,26 +77,50 @@ local function ingest(cat, body)
     return #photos
 end
 
+-- Never poll a previous catalog's queue. A full disk may also fail on close.
+local function heartbeat(session)
+    local active = root .. 'active'
+    local old = read(active)
+    local mode = old and #old == #session and 'r+b' or 'wb'
+    local f = io.open(active, mode)
+    if not f then return false end
+    local wrote = f:write(session)
+    local closed = f:close()
+    return wrote and closed and read(active) == session
+end
+
 local render
 function bridge.listen()
-    files.createAllDirectories(root)
     local session = uuid.generateUUID()
+    _G.unimichSession = session
     local cat = app.activeCatalog()
     local request = root .. session .. '.request'
-    while _G.unimichRunning do
-        local f = assert(io.open(root .. 'active', 'wb'))
-        f:write(session)
-        f:close()
-        local body = read(request)
-        if body and #body > 36 then
-            local token, data = body:match('^([%x%-]+)\n(.+)$')
-            if validID(token) then
-                local ok, result = tasks.pcall(ingest, cat, data)
-                post(root .. token .. '.reply', (ok and 'OK ' or 'ERROR ') .. tostring(result))
+    local reply, message
+    while _G.unimichRunning and _G.unimichSession == session do
+        local ok, ready = tasks.pcall(function()
+            files.createAllDirectories(root)
+            return heartbeat(session)
+        end)
+        if ok and ready and _G.unimichSession == session then
+            local body = not reply and read(request)
+            if body and #body > 36 then
+                local token, data = body:match('^([%x%-]+)\n(.+)$')
+                if validID(token) then
+                    local success, result = tasks.pcall(ingest, cat, data)
+                    reply = root .. token .. '.reply'
+                    message = (success and 'OK ' or 'ERROR ') .. tostring(result)
+                else
+                    files.delete(request)
+                end
             end
-            files.delete(request)
+            if reply and tasks.pcall(post, reply, message) then
+                files.delete(request)
+                reply, message = nil, nil
+            end
+            if _G.unimichSession == session and read(root .. 'active') == session then
+                require('Annual').poll(cat, session, root, originals, read, validID, write, render)
+            end
         end
-        require('Annual').poll(cat, session, root, originals, read, validID, write, render)
         tasks.sleep(1)
     end
 end
