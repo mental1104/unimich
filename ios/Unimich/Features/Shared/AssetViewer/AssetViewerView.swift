@@ -65,6 +65,7 @@ struct AssetViewerView: View {
     @State private var zoomedAssetID: String?
     @State private var chromeVisible = true
     @State private var showsManagement = false
+    @State private var showsAnnotations = false
     @State private var viewerRefresh = AssetViewerRefreshController()
     @State private var favorite = ViewerFavoriteController()
     @State private var showsInfo = false
@@ -629,6 +630,12 @@ struct AssetViewerView: View {
             .interactiveDismissDisabled(true)
             .toolbar(.hidden, for: .navigationBar)
             .navigationBarBackButtonHidden(true)
+            .sheet(isPresented: $showsAnnotations) {
+                if let asset = session.selectedAsset, let account = media.management.savedAccountScope, allowsAlbumRating {
+                    AlbumAnnotationEditor(asset: asset, media: media, account: account, fallbackNote: selectedAssetDetail?.description)
+                        .id(asset.id)
+                }
+            }
             .sheet(isPresented: $showsManagement) {
                 if let asset = session.selectedAsset {
                     AssetManagementView(assetID: asset.id, controller: media.management, media: media,
@@ -2033,7 +2040,9 @@ struct AssetViewerView: View {
                         .accessibilityLabel(L10n.string(favorite.value(for: asset) ? "Unfavorite" : "Favorite"))
                         .accessibilityValue(favorite.value(for: asset) ? "On" : "Off")
                         .accessibilityIdentifier("asset-viewer-favorite")
-                        if allowsAlbumRating { ViewerRatingMenu(asset: asset, media: media).id(asset.id) }
+                        if allowsAlbumRating {
+                            ViewerRatingMenu(asset: asset, media: media, editAnnotations: { showsAnnotations = true }).id(asset.id)
+                        }
                     }
                     Button {
                         setInfoVisible(!showsInfo)
@@ -2052,11 +2061,16 @@ struct AssetViewerView: View {
                         }
                         .accessibilityLabel(L10n.string("编辑与管理"))
                         .accessibilityIdentifier("asset-viewer-manage")
+                    } else if allowsAlbumRating {
+                        Button { showsAnnotations = true } label: {
+                            Image(systemName: "tag").frame(width: controlHitSize, height: controlHitSize)
+                        }
+                        .accessibilityLabel("标签和备注")
                     }
                 }
                 .font(.title2.weight(.semibold))
                 .buttonStyle(.plain)
-                .frame(width: controlHitSize * ((media.management.client != nil ? 3 : 2) + (allowsAlbumRating ? 1 : 0)), height: controlVisualSize)
+                .frame(width: controlHitSize * ((media.management.client != nil || allowsAlbumRating ? 3 : 2) + (allowsAlbumRating ? 1 : 0)), height: controlVisualSize)
                 .adaptiveGlassEffect(.regular, in: Capsule())
 
                 Spacer(minLength: 12)

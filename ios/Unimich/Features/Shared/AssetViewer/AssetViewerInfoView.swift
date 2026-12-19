@@ -381,7 +381,7 @@ struct AssetViewerInfoView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .id("photo-context")
 
-            if let description = detail.description?.trimmingCharacters(in: .whitespacesAndNewlines),
+            if let description = (media.management.albumEdits.entries[asset.id]?.note ?? detail.description)?.trimmingCharacters(in: .whitespacesAndNewlines),
                !description.isEmpty
             {
                 Text(description)

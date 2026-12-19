@@ -16,7 +16,7 @@ struct SmartAlbumCatalogTests {
         func row(_ id: String, path: String, owner: String) -> [String: Any] {
             ["id": id, "ownerId": owner, "type": "IMAGE", "isFavorite": false, "visibility": "timeline",
              "isTrashed": false, "originalFileName": "1_%.jpg", "originalPath": path, "width": 1179, "height": 2556,
-             "createdAt": date, "fileCreatedAt": date, "localDateTime": date, "exifInfo": ["latitude": 0.0, "longitude": 179.999], "people": []]
+             "createdAt": date, "fileCreatedAt": date, "localDateTime": date, "exifInfo": ["latitude": 0.0, "longitude": 179.999, "description": "Offline note"], "people": []]
         }
         let items = [row(first, path: "/root/Test_/1_%.jpg", owner: user),
                      row(UUID().uuidString, path: "/root/Test_/sub/1_%.jpg", owner: user),
@@ -27,6 +27,9 @@ struct SmartAlbumCatalogTests {
         try await index.appendRelations([.init(kind: "tag", key: "fixture", assetID: first, text: tag, deleted: false)], run: run)
         for source in LocalSearchIndexSource.allCases { try await index.acceptSource(source, run: run) }
         let original = try await index.publish(run: run)
+        let annotations = try await index.annotations(first, scope: scope, permit: permit)
+        #expect(annotations.0 == "Offline note")
+        #expect(annotations.1 == [tag])
         func rule(_ values: [String: Any]) throws -> SmartAlbumRule {
             try .init(id: "smart:test", name: "Test", group: "", coverID: nil, sharedAlbumID: nil, createdAt: .now, updatedAt: .now,
                       conditions: JSONSerialization.data(withJSONObject: values))

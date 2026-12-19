@@ -1077,6 +1077,25 @@ final nonisolated class LibraryMutationClient: Sendable {
         return result
     }
 
+    nonisolated struct AlbumAnnotations: Decodable, Sendable {
+        struct Tag: Decodable, Sendable { let id: String }
+        let id: String
+        let ownerId: String
+        let visibility: String
+        let isTrashed: Bool
+        let exifInfo: ManagedAsset.Exif?
+        let tags: [Tag]?
+    }
+
+    /// 写前与写后都校验照片归属和可见性，缺失标签列表不能确认删除。
+    func albumAnnotations(_ id: String) async throws -> AlbumAnnotations {
+        let data = try await send("GET", ["assets", validID(id)], expectedStatus: 200)
+        let result = try JSONDecoder().decode(AlbumAnnotations.self, from: data)
+        guard result.id == id, result.ownerId == userID, !result.isTrashed,
+              ["timeline", "archive"].contains(result.visibility) else { throw LibraryWriteError.unavailable }
+        return result
+    }
+
     func asset(_ id: String) async throws -> ManagedAsset {
         try await JSONDecoder().decode(ManagedAsset.self, from: send("GET", ["assets", validID(id)]))
     }

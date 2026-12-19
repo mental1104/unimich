@@ -354,6 +354,17 @@ extension LocalSearchIndex {
         return updated
     }
 
+    func annotations(_ id: String, scope: MediaAccountScope, permit: LocalMediaSavePermit) throws -> (String, Set<String>) {
+        try current(permit)
+        let db = try LocalSearchDatabase(file(scope), create: false)
+        _ = try status(db)
+        let rows = try db.rows("SELECT coalesce(json_extract(doc,'$.exifInfo.description'),'') FROM assets WHERE id=?", [id])
+        guard let note = rows.first?.first else { throw LocalSearchFailure.unavailable }
+        let tags = try db.rows("SELECT text FROM relations WHERE asset=? AND kind='tag'", [id])
+        try current(permit)
+        return (note, Set(tags.map { $0[0].lowercased() }))
+    }
+
     func ratings(_ ids: [String], scope: MediaAccountScope, permit: LocalMediaSavePermit) throws -> [String: Int] {
         try current(permit)
         guard !ids.isEmpty, FileManager.default.fileExists(atPath: file(scope).path) else { return [:] }

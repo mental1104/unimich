@@ -56,6 +56,7 @@ struct AlbumFilterMenu: View {
 struct ViewerRatingMenu: View {
     let asset: TimelineAssetSummary
     let media: MediaLibraryController
+    let editAnnotations: () -> Void
     @State private var savedRating: Int?
     @State private var failed = false
 
@@ -64,6 +65,8 @@ struct ViewerRatingMenu: View {
         let edit = manager.albumEdits.entries[asset.id]
         let current = edit?.rating ?? savedRating
         Menu {
+            Button("标签和备注", systemImage: "tag", action: editAnnotations)
+            Divider()
             if edit?.pending == true {
                 Button("待同步，重试", systemImage: "arrow.triangle.2.circlepath") { manager.albumEdits.resume(manager) }
             }
@@ -91,7 +94,107 @@ struct ViewerRatingMenu: View {
                 .frame(width: 44, height: 44)
         }
         .task(id: asset.id) { savedRating = await media.localSearch.ratings([asset.id])[asset.id] }
-        .accessibilityLabel("照片星级")
+        .accessibilityLabel("照片星级、标签和备注")
         .alert("无法保存星级", isPresented: $failed) { Button("好") {} }
+    }
+}
+
+struct AlbumAnnotationEditor: View {
+    let asset: TimelineAssetSummary
+    let media: MediaLibraryController
+    let account: MediaAccountScope
+    let fallbackNote: String?
+    @Environment(\.dismiss) private var dismiss
+    @State private var loading = true
+    @State private var catalog: [NativeSearchTag] = []
+    @State private var original = Set<String>()
+    @State private var selected = Set<String>()
+    @State private var initialNote = ""
+    @State private var note = ""
+    @State private var search = ""
+    @State private var failed = false
+    @State private var missingIndex = false
+
+    private var changed: Bool { selected != original || note != initialNote }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("添加备注", text: $note, axis: .vertical)
+                        .lineLimit(3...8)
+                } header: {
+                    Text("备注")
+                } footer: {
+                    if missingIndex && fallbackNote == nil {
+                        Text("当前没有本机详情。填写备注会在同步时替换云端描述。")
+                    } else {
+                        Text("先保存在本机，联网后同步到照片描述。")
+                    }
+                }
+                Section("标签") {
+                    if catalog.isEmpty {
+                        Text("本机暂无标签，请联网同步照片详情和标签。").foregroundStyle(.secondary)
+                    } else {
+                        TextField("搜索标签", text: $search).autocorrectionDisabled()
+                        ForEach(catalog.filter { search.isEmpty || $0.value.localizedCaseInsensitiveContains(search) }) { tag in
+                            Button {
+                                if !selected.insert(tag.id).inserted { selected.remove(tag.id) }
+                            } label: {
+                                HStack {
+                                    Text(verbatim: tag.value).foregroundStyle(.primary)
+                                    Spacer()
+                                    if selected.contains(tag.id) { Image(systemName: "checkmark") }
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .accessibilityAddTraits(selected.contains(tag.id) ? .isSelected : [])
+                        }
+                    }
+                }
+                if media.management.albumEdits.entries[asset.id]?.pending == true {
+                    Button("待同步，重试", systemImage: "arrow.triangle.2.circlepath") {
+                        media.management.albumEdits.resume(media.management)
+                    }
+                }
+            }
+            .disabled(loading)
+            .overlay { if loading { ProgressView() } }
+            .navigationTitle("标签和备注")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("保存", action: save).disabled(loading || !changed) }
+            }
+            .alert("无法保存，请确认当前账号", isPresented: $failed) { Button("好") {} }
+            .interactiveDismissDisabled(changed)
+            .task {
+                let local = try? await media.localSearch.annotations(asset.id, account: account)
+                guard !Task.isCancelled, media.management.savedAccountScope == account else { return }
+                let edit = media.management.albumEdits.entries[asset.id]
+                missingIndex = local == nil
+                initialNote = edit?.note ?? local?.0 ?? fallbackNote ?? ""
+                note = initialNote
+                catalog = local?.2 ?? []
+                var ids = local?.1 ?? []
+                for (id, attached) in edit?.tags ?? [:] {
+                    if attached { ids.insert(id) } else { ids.remove(id) }
+                }
+                original = ids
+                selected = ids
+                loading = false
+            }
+        }
+    }
+
+    private func save() {
+        let manager = media.management
+        guard manager.savedAccountScope == account else { failed = true; return }
+        let changes = Dictionary(uniqueKeysWithValues: original.symmetricDifference(selected).map { ($0, selected.contains($0)) })
+        do {
+            try manager.albumEdits.stage(asset, note: note == initialNote ? nil : note, tags: changes)
+            manager.albumEdits.resume(manager)
+            dismiss()
+        } catch { failed = true }
     }
 }

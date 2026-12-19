@@ -1,3 +1,10 @@
+## 2026-12-19 | iOS 离线编辑照片标签和备注并联网回写
+- 基于 dev e292d5d00，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。保留 Fork 离线打分、喜欢、原图手动加载和智能相簿本机查询。未改服务端、鉴权、SDK、API 或 SQLite 表结构。
+- LocalAlbumEdits 在原账号队列增加可选备注、逐标签意图和独立待确认状态，兼容旧记录。支持清空备注和移除标签；只写主动改动过的字段，重连或同步时按照片所有权、回收站、可见性、编辑版本和账号代际校验，读回一致才确认。LibraryMutationClient 复用 GET/PUT assets 和 PUT/DELETE tags 成员接口。写入同字段以手机最后保存内容为准，未实现多端文本合并。保留未完成操作期间收到的重连信号。
+- AlbumMediaFilter、AssetViewerView、AssetViewerInfoView 增加标签和备注入口、搜索和待同步状态。LocalSearchIndex 与 LocalSearchController 读取已接受的照片描述与标签关系。仅限当前账号自己的云端资产和已同步到本机的标签，标签定义和层级管理仍需联网。
+- iOS 0.7.1 (5)，旧版 AssetMetadataStoreTests 13 项通过。新版在 iPhone 17e 模拟器通过 AssetMetadataStoreTests、SmartAlbumCatalogTests、AssetTagManagementTests、AssetViewerSessionTests 共 46 项。隔离 URLProtocol 验证断网无请求、切换账号、恢复端点后回放四项最终意图、清空备注、标签读回不符留队及重连幂等确认。iOS 27.2 iPhone 17e 和 iPad Pro 13 M5 通过调试入口写入合成数据，进程重启后实际查看器与编辑页保留四项待同步值，离线重开拦截到 0 次 HTTP。没有操作生产图库，真实服务器写回和多端并发未验证。
+- 内置盘复用设备缓存，Release 构建和严格签名检查通过，交付目录 20261219-edit-sync-3956。临时工作区及约 2.8 GiB 模拟器缓存已清理。iPhone 15 Pro 不可用，安装返回 CoreDevice 4016，实机未验证。回退前先确认队列已同步或备份，旧版不识别标签和备注字段，之后再回退本提交并重装。
+
 ## 2026-12-19 | iOS 加快离线缩略图补齐
 - 基于 dev dcc8ed6bb，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。保留 Fork 的全库缩略图优先、智能相簿纯本机读取、独立断点和手动原图请求，未改服务端、SDK、API、数据库结构或账号权限。
 - LibraryIndexController、LibraryThumbnailCache、LibraryTransferQueue 在缩略图轮按现有每主机 6 连接分批，持久队列仍用两个文件处理任务，直连最多六个。每批成功项一次 SQLite 提交后再统一清理对应下载回执，失败项可恢复。已命中整页时主动让出执行权，取消每页固定 40 ms 等待。详情批次不变。

@@ -74,6 +74,15 @@ import Observation
         status = accepted
     }
 
+    func annotations(_ id: String, account: MediaAccountScope) async throws -> (String, Set<String>, [NativeSearchTag]) {
+        guard scope == account else { throw CancellationError() }
+        let permit = permit
+        let (note, selected) = try await index.annotations(id, scope: account, permit: permit)
+        let catalog = try await index.tags(scope: account, permit: permit)
+        guard scope == account, self.permit === permit else { throw CancellationError() }
+        return (note, selected, catalog)
+    }
+
     func ratings(_ ids: [String]) async -> [String: Int] {
         guard let scope else { return [:] }
         let values = try? await index.ratings(ids, scope: scope, permit: permit)

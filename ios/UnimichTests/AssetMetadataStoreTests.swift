@@ -7,12 +7,19 @@ import Testing
 @Suite("Asset metadata management")
 struct AssetMetadataStoreTests {
     @Test @MainActor func offlineAlbumEditsSurviveRestartAndReplayLastValues() async throws {
+        let tag = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
         let rated = metadataJSON(rating: "5")
         let before = "{\"isFavorite\":false," + rated.dropFirst()
         let after = "{\"isFavorite\":true," + rated.dropFirst()
+        let annotated = after.replacingOccurrences(of: "\"exifInfo\":{", with: "\"exifInfo\":{\"description\":\"旅途\",")
+        let untagged = "{\"tags\":[]," + String(annotated.dropFirst())
+        let tagged = "{\"tags\":[{\"id\":\"\(tag)\"}]," + String(annotated.dropFirst())
         let fixture = MetadataHTTPFixture(exchanges: [
             metadataRead(), .init(method: "PUT", path: metadataPath, status: 200, json: rated),
-            metadataRead(before), .init(method: "PUT", path: metadataPath, status: 200, json: after), metadataRead(after)
+            metadataRead(before), .init(method: "PUT", path: metadataPath, status: 200, json: after), metadataRead(after),
+            metadataRead(after), .init(method: "PUT", path: metadataPath, status: 200, json: annotated), metadataRead(annotated),
+            metadataRead(untagged), .init(method: "PUT", path: "tags/\(tag)/assets", status: 200,
+                                          json: #"[{"id":"\#(metadataID)","success":true}]"#), metadataRead(tagged),
         ])
         defer { fixture.close() }
         let manager = fixture.manager
@@ -24,8 +31,8 @@ struct AssetMetadataStoreTests {
                                          isFavorite: false, visibility: .timeline, livePhotoVideoID: nil, stack: nil,
                                          projectionType: nil, thumbhash: nil, thumbnailRevision: .now)
         manager.configure(session: session, endpoint: nil)
-        try manager.albumEdits.stage(asset, rating: 2)
-        try manager.albumEdits.stage(asset, rating: 5, favorite: true)
+        try manager.albumEdits.stage(asset, rating: 2, note: "旧值", tags: [tag: false])
+        try manager.albumEdits.stage(asset, rating: 5, favorite: true, note: "旅途", tags: [tag: true])
         manager.albumEdits.resume(manager)
         #expect(await fixture.script.requests().isEmpty)
         manager.configure(session: metadataSession(endpoint: fixture.endpoint, user: metadataOtherOwner), endpoint: nil)
@@ -34,6 +41,7 @@ struct AssetMetadataStoreTests {
         manager.configure(session: session, endpoint: nil)
         let restored = try #require(manager.albumEdits.entries[asset.id])
         #expect(restored.pending && restored.rating == 5 && restored.favorite == true)
+        #expect(restored.note == "旅途" && restored.tags?[tag] == true)
         var filter = AlbumMediaFilter(kind: .photos, ratings: [4, 5], favorites: true)
         #expect(filter.matches(asset, rating: 1, edit: restored))
         filter.kind = .videos
@@ -44,9 +52,59 @@ struct AssetMetadataStoreTests {
         }
         #expect(manager.albumEdits.entries[asset.id]?.pending == false)
         let requests = await fixture.script.requests()
-        try #require(requests.count == 5)
+        try #require(requests.count == 11)
         try assertMetadataBody(requests[1], expected: #"{"rating":5}"#)
         try assertMetadataBody(requests[3], expected: #"{"isFavorite":true}"#)
+        try assertMetadataBody(requests[6], expected: #"{"description":"旅途"}"#)
+        try assertMetadataBody(requests[9], expected: #"{"ids":["\#(metadataID)"]}"#)
+        #expect(manager.albumEdits.entries[asset.id]?.confirmedAt != nil)
+        manager.albumEdits.acceptedSnapshot(account: account, startedAt: .distantFuture)
+        #expect(manager.albumEdits.entries.isEmpty)
+    }
+
+    @Test @MainActor func offlineNoteClearSurvivesTagFailureAndRetryChecksServerBeforeDeletingAgain() async throws {
+        let tag = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        let before = "{\"tags\":[{\"id\":\"\(tag)\"}]," + metadataJSON().dropFirst()
+        let cleared = before.replacingOccurrences(of: "\"exifInfo\":{", with: "\"exifInfo\":{\"description\":\"\",")
+        let detached = "{\"tags\":[]," + metadataJSON().dropFirst()
+        let fixture = MetadataHTTPFixture(exchanges: [
+            metadataRead(before), .init(method: "PUT", path: metadataPath, status: 200, json: cleared), metadataRead(cleared),
+            metadataRead(cleared), .init(method: "DELETE", path: "tags/\(tag)/assets", status: 200,
+                                         json: #"[{"id":"\#(metadataID)","success":true}]"#),
+            metadataRead(cleared), metadataRead(detached),
+        ])
+        defer { fixture.close() }
+        let session = metadataSession(endpoint: fixture.endpoint)
+        let account = MediaAccountScope(session: session)
+        defer { UserDefaults.standard.removeObject(forKey: LocalAlbumEdits.key(account.cacheNamespace)) }
+        let manager = fixture.manager
+        manager.configure(session: session, endpoint: nil)
+        let asset = TimelineAssetSummary(id: metadataID, ownerID: metadataOwner, capturedAt: .now, uploadedAt: .now,
+                                         localOffsetHours: 0, mediaKind: .image, durationMilliseconds: nil, aspectRatio: 1,
+                                         isFavorite: false, visibility: .timeline, livePhotoVideoID: nil, stack: nil,
+                                         projectionType: nil, thumbhash: nil, thumbnailRevision: .now)
+        try manager.albumEdits.stage(asset, note: "", tags: [tag: false])
+        manager.configure(session: session, endpoint: fixture.endpoint)
+        for _ in 0..<100 {
+            if await fixture.script.requests().count == 6 { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(await fixture.script.requests().count == 6)
+        let restored = LocalAlbumEdits()
+        restored.configure(account)
+        #expect(restored.entries[metadataID]?.notePending == false)
+        #expect(restored.entries[metadataID]?.pendingTags == [tag])
+        manager.configure(session: session, endpoint: nil)
+        manager.configure(session: session, endpoint: fixture.endpoint)
+        for _ in 0..<100 where manager.albumEdits.entries[metadataID]?.pending == true {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(manager.albumEdits.entries[metadataID]?.pending == false)
+        let requests = await fixture.script.requests()
+        try #require(requests.count == 7)
+        try assertMetadataBody(requests[1], expected: #"{"description":""}"#)
+        #expect(requests[4].method == "DELETE")
+        #expect(requests[6].method == "GET")
     }
 
     /// kind覆盖日期/时区、零坐标/边界、评分set/rejected/clear/keep和组合写；其他资源字段绝不进入PUT。
