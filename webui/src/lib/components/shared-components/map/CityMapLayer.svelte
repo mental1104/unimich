@@ -27,7 +27,14 @@
   let hover = $state<string>();
   const number = $derived(new Intl.NumberFormat($lang));
   const compact = $derived(new Intl.NumberFormat($lang, { notation: 'compact' }));
-  const cities = $derived(result?.cities.features ?? []);
+  const minimumAssets = 10;
+  let showSmallCities = $state(false);
+  const allCities = $derived(result?.cities.features ?? []);
+  // 只筛选城市图层，保留原始区划索引和全部标记，供点选和切换模式使用。
+  const cities = $derived(
+    showSmallCities ? allCities : allCities.filter(({ properties }) => properties.count >= minimumAssets),
+  );
+  const cityData = $derived({ type: 'FeatureCollection' as const, features: cities });
 
   const hoveredCity = $derived(cities.find(({ properties }) => properties.code === hover));
   const cityName = ({ properties }: CityFeature) =>
@@ -152,9 +159,19 @@
       {#if expanded}
         <div class="scale">
           {#each cityScale as step (step.minimum)}
-            <div><i style:background={step.color}></i>{compact.format(step.minimum)}+</div>
+            <div>
+              <i style:background={step.color}></i>{compact.format(
+                showSmallCities ? step.minimum : Math.max(minimumAssets, step.minimum),
+              )}+
+            </div>
           {/each}
         </div>
+        {#if allCities.some(({ properties }) => properties.count < minimumAssets)}
+          <label class="small-cities">
+            <input type="checkbox" bind:checked={showSmallCities} />
+            {$t('map_city_show_small', { values: { count: minimumAssets } })}
+          </label>
+        {/if}
         {#if cities.length}
           <div class="ranking">
             {#each cities as city (city.properties.code)}
@@ -189,7 +206,7 @@
 {#if result && cities.length > 0}
   <GeoJSON
     id="geojson-cities"
-    data={result.cities}
+    data={cityData}
     attribution="<a href=&quot;/map-data/china-cities.LICENSE.txt&quot; target=&quot;_blank&quot; rel=&quot;noreferrer&quot;>CTAmap 2.0</a>"
   >
     <FillLayer
@@ -290,6 +307,15 @@
     height: 7px;
     border-radius: 2px;
     margin-bottom: 4px;
+  }
+  .small-cities {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px;
+    margin-bottom: 4px;
+    cursor: pointer;
+    font-size: 12px;
   }
   .ranking {
     max-height: min(34cqh, 245px);

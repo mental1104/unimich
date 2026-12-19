@@ -1,6 +1,7 @@
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
+import { AssetTypeEnum } from '@immich/sdk';
 
 test.beforeEach(async ({ api, page }) => {
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
@@ -47,6 +48,10 @@ test('lights all of Shenzhen across districts, excludes other cities and selects
   const map = page.locator('.photo-map');
   await map.getByRole('button', { name: 'city', exact: true }).click();
   const summary = page.getByTestId('city-summary');
+  const small = summary.getByRole('checkbox', { name: 'map_city_show_small' });
+  await expect(small).toBeVisible();
+  await expect(summary.locator('button[data-city]')).toHaveCount(0);
+  await small.check();
   await expect(summary.locator('button[data-city]')).toHaveCount(3);
   await expect(summary.locator('[data-city="440300"] b')).toHaveText('3');
   await expect(summary.locator('[data-city="440100"] b')).toHaveText('1');
@@ -87,5 +92,49 @@ test('keeps the full city count independently of zoom and handles a failed bound
   await row.click();
   await expect(map.locator('.city-label strong')).toHaveText('30,000');
   await expect(page.getByTestId('city-summary').locator('button.total')).toHaveAttribute('aria-expanded', 'false');
+  expect(api.getMapMarkers.calls).toHaveLength(1);
+});
+
+test('city layer includes ten photos and videos combined and can reveal nine without reloading markers', async ({
+  page,
+  api,
+  data,
+}) => {
+  const assets = Array.from({ length: 19 }, (_, i) =>
+    factory.asset({
+      ownerId: data.user.id,
+      type: i % 2 ? AssetTypeEnum.Video : AssetTypeEnum.Image,
+    }),
+  );
+  data.addAssets(assets);
+  api.on({
+    getMapMarkers: () => ({
+      json: assets.map(({ id }, i) => ({
+        id,
+        lat: i < 9 ? 22.54 : 23.13,
+        lon: i < 9 ? 114.06 : 113.31,
+        city: null,
+        state: null,
+        country: null,
+      })),
+    }),
+  });
+  await page.goto(Route.map({ zoom: 9, lat: 22.54, lng: 114.06 }));
+  const map = page.locator('.photo-map');
+  await map.getByRole('button', { name: 'city', exact: true }).click();
+  const summary = page.getByTestId('city-summary');
+  const small = summary.getByRole('checkbox', { name: 'map_city_show_small' });
+  const shenzhen = map.locator('.city-label').filter({ hasText: 'Shenzhen' });
+  await expect(summary.locator('[data-city="440100"] b')).toHaveText('10');
+  await expect(summary.locator('[data-city="440300"]')).toHaveCount(0);
+  await expect(shenzhen).toHaveCount(0);
+  await expect(summary.locator('.scale div').first()).toHaveText('10+');
+  await small.check();
+  await expect(summary.locator('[data-city="440300"] b')).toHaveText('9');
+  await expect(shenzhen).toBeVisible();
+  await expect(summary.locator('.scale div').first()).toHaveText('1+');
+  await small.uncheck();
+  await expect(shenzhen).toHaveCount(0);
+  await expect(summary.locator('[data-city]')).toHaveCount(1);
   expect(api.getMapMarkers.calls).toHaveLength(1);
 });
