@@ -98,7 +98,7 @@
   const pending = $derived(
     !!editing ||
       (field === 'geo' && !!circle) ||
-      ((date || field === 'directory') && !!value) ||
+      ((date || field === 'directory' || field === 'versionCount') && !!value) ||
       (field === 'pixelSizes' && !!sizes?.length),
   );
 
@@ -147,6 +147,7 @@
     ['query', 'search'],
     ['isFavorite', 'favorites'],
     ['isArchive', 'archive'],
+    ['versionCount', 'photo_versions_gt'],
     ['rating', 'rating'],
     ['country', 'country'],
     ['state', 'state'],
@@ -239,7 +240,15 @@
         ...atoms.filter((atom) => atom.id !== editing?.id && added.every(({ id }) => id !== atom.id)),
         ...added,
       ];
-      if (editing || field === 'directory' || field === 'pixelSizes' || field === 'geo' || date) resetEditor();
+      if (
+        editing ||
+        field === 'versionCount' ||
+        field === 'directory' ||
+        field === 'pixelSizes' ||
+        field === 'geo' ||
+        date
+      )
+        resetEditor();
       error = false;
     } catch {
       error = true;
@@ -464,9 +473,23 @@
               circle = undefined;
               clock = undefined;
               sizes = field === 'pixelSizes' && draft.pixelSizes ? [...draft.pixelSizes] : undefined;
-              if (field === 'mediaCategory') value = draft.mediaCategory ?? '';
-              else if (field === 'mediaType') value = categoryType ?? MediaType.Image;
-              else value = field === 'rating' ? '5' : '';
+              switch (field) {
+                case 'mediaCategory': {
+                  value = draft.mediaCategory ?? '';
+                  break;
+                }
+                case 'mediaType': {
+                  value = categoryType ?? MediaType.Image;
+                  break;
+                }
+                case 'versionCount': {
+                  value = String(draft.versionCount ?? 3);
+                  break;
+                }
+                default: {
+                  value = field === 'rating' ? '5' : '';
+                }
+              }
               error = false;
             }}
           >
@@ -526,6 +549,18 @@
                 <option value={category.conditions.mediaCategory}>{$t(category.title)}</option>
               {/each}
             </select>
+          {:else if field === 'versionCount'}
+            <input
+              type="number"
+              min="0"
+              max="2147483647"
+              step="1"
+              required
+              class="w-28 rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
+              {value}
+              oninput={(e) => (value = e.currentTarget.value)}
+              aria-label={$t('photo_versions_gt')}
+            />
           {:else if field === 'rating'}
             <select
               class="rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"

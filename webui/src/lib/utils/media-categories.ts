@@ -91,5 +91,5 @@ export const resolutionPresets = [
 
 // Apple 截图在像素尺寸中提供可编辑的预设，保留旧标识供已有规则和链接读取。
 export const selectableMediaCategories = mediaCategories.filter(
-  ({ id }) => id !== 'iphone-screenshot' && id !== 'ipad-screenshot',
+  ({ id }) => id !== 'iphone-screenshot' && id !== 'ipad-screenshot' && id !== 'versions-over-three',
 );

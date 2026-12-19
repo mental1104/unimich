@@ -47,7 +47,7 @@ func (s *MediaStore) SearchStructured(ctx context.Context, userID string, query 
 	if result.HasNext {
 		ids = ids[:query.Size]
 	}
-	result.Items, e = s.searchItems(ctx, userID, ids, searchResultOptions{EXIF: query.WithEXIF, People: query.WithPeople, Stack: query.Browse.Enabled()})
+	result.Items, e = s.searchItems(ctx, userID, ids, searchResultOptions{EXIF: query.WithEXIF, People: query.WithPeople, Stack: query.Browse.Enabled() || b.versionFilter})
 	return result, e
 }
 
@@ -273,7 +273,13 @@ func (b *searchSQL) structuredCondition(condition domain.SearchCondition) (strin
 			return `asset.width>asset.height`, nil
 		}
 		return `asset.width<asset.height`, nil
+	case "forkVersionCount":
+		b.versionFilter = true
+		return photoVersionPredicate(b.bind(int64(value.Number)) + "::bigint"), nil
 	case "isPanorama", "isPhoneVideo", "isScreenshot", "isNintendo3dsScreenshot", "isSwitchScreenshot", "isSteamScreenshot", "isDeltaScreenshot", "forkIphoneScreenshot", "forkIpadScreenshot", "forkLightroomResult", "forkAffinityResult", "forkPhotoVersionsOverThree", "resolution":
+		if field == "forkPhotoVersionsOverThree" {
+			b.versionFilter = true
+		}
 		predicate, ok := mediaSearchPredicate(field, value.Text)
 		if !ok {
 			return "", errors.New("unknown media predicate")

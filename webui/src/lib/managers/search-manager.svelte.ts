@@ -90,6 +90,7 @@ class SearchManager {
       filter.display.albumStatus !== 'all' ||
       filter.mediaType !== MediaType.All ||
       filter.isPanorama ||
+      filter.versionCount !== undefined ||
       filter.mediaCategory ||
       filter.anyOf?.length ||
       filter.geo ||
@@ -209,6 +210,7 @@ class SearchManager {
     };
     if (source.mediaType !== MediaType.All) target.mediaType = source.mediaType;
     target.isPanorama ||= source.isPanorama;
+    target.versionCount = source.versionCount ?? target.versionCount;
     target.mediaCategory = source.mediaCategory || target.mediaCategory;
     target.forkShot = source.forkShot ?? target.forkShot;
     target.forkPlacement = source.forkPlacement ?? target.forkPlacement;
@@ -347,7 +349,13 @@ class SearchManager {
       rating: searchQuery.rating,
       exifConditions,
       isPanorama: searchQuery.isPanorama ?? false,
+      versionCount:
+        (structured as { forkVersionCount?: { gt: number } } | undefined)?.forkVersionCount?.gt ??
+        ((structured as { forkPhotoVersionsOverThree?: { eq: boolean } } | undefined)?.forkPhotoVersionsOverThree?.eq
+          ? 3
+          : undefined),
       mediaCategory: mediaCategories.find(({ flag }) => {
+        if (flag === 'forkPhotoVersionsOverThree') return false;
         if (isForkMediaFlag(flag)) {
           return (structured as Partial<Record<typeof flag, { eq: boolean }>> | undefined)?.[flag]?.eq;
         }
@@ -385,6 +393,7 @@ class SearchManager {
     const exifFilter: ApiSearchFilter = fileSearchFilter(filter);
     // Fork 设备分类只使用结构化分支，避免旧版平铺接口忽略未知字段。
     if (filter.anyOf?.length) Object.assign(exifFilter, { forkGroups: { any: filter.anyOf } });
+    if (filter.versionCount !== undefined) Object.assign(exifFilter, { forkVersionCount: { gt: filter.versionCount } });
     if (filter.geo) Object.assign(exifFilter, { forkGeo: { within: filter.geo } });
     if (filter.forkShot?.length) Object.assign(exifFilter, { forkShot: { in: [...filter.forkShot] } });
     if (filter.forkPlacement?.length) Object.assign(exifFilter, { forkPlacement: { in: [...filter.forkPlacement] } });

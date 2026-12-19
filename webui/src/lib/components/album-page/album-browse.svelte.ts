@@ -31,6 +31,7 @@ export function albumBrowse(id: string, conditions?: SearchPresetConditions, fal
     conditions?.directory?.path.startsWith('/**/') ||
     Boolean(conditions?.pixelSizes?.length) ||
     conditions?.mediaCategory === 'lightroom-result' ||
+    conditions?.versionCount !== undefined ||
     conditions?.mediaCategory === 'versions-over-three' ||
     conditions?.mediaCategory === 'affinity-result' ||
     conditions?.mediaCategory === 'iphone-screenshot' ||

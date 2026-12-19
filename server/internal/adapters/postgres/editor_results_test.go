@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/mental1104/immich/server/internal/domain"
 )
 
 func TestEditorResultMembership(t *testing.T) {
@@ -83,4 +84,15 @@ func TestPhotoVersionsOverThree(t *testing.T) {
 	}
 	check("", 4)
 	check(" AND id=1", 1)
+	for threshold, want := range map[int]int{0: 11, 1: 4, 3: 4, 4: 0, 5: 0} {
+		b := searchSQL{}
+		pred, err := b.structuredCondition(domain.SearchCondition{Field: "forkVersionCount", Operator: "gt", Value: domain.SearchValue{Kind: domain.SearchNumber, Number: float64(threshold)}})
+		if err != nil || !b.versionFilter {
+			t.Fatal("missing stack metadata", err)
+		}
+		var got int
+		if err = db.QueryRow(ctx, "SELECT count(*) FROM asset WHERE "+pred, b.args...).Scan(&got); err != nil || got != want {
+			t.Fatalf("threshold %d: got %d, want %d, err %v", threshold, got, want, err)
+		}
+	}
 }

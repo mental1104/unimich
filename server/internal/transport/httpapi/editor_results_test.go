@@ -27,3 +27,22 @@ func TestEditorResultPreset(t *testing.T) {
 		}
 	}
 }
+
+func TestVersionCountPreset(t *testing.T) {
+	for _, n := range []string{"0", "1", "5", "-1", "1.5", "null", "2147483648", `"4"`} {
+		valid := n == "0" || n == "1" || n == "5"
+		_, err := parseSearchBranch(json.RawMessage(`{"forkVersionCount":{"gt":`+n+`}}`), true)
+		if (err == nil) != valid {
+			t.Fatalf("filter %s: %v", n, err)
+		}
+		for _, shared := range []bool{true, false} {
+			q, err := compilePresetFilter(json.RawMessage(`{"versionCount":`+n+`}`), shared)
+			if (err == nil) != valid {
+				t.Fatalf("preset %s: %v", n, err)
+			}
+			if valid && (q.Filter.Conditions[0].Field != "forkVersionCount" || q.Filter.Conditions[0].Operator != "gt") {
+				t.Fatal(q.Filter)
+			}
+		}
+	}
+}

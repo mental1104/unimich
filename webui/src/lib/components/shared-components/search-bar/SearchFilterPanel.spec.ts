@@ -130,11 +130,11 @@ test('finds the version filter and submits a structured photo search', async ({ 
     await page.getByRole('combobox').click();
     await button('search_panel_more').click();
     await page.getByRole('searchbox', { name: 'search_panel_find' }).fill('versions');
-    await button('media_categories').click();
-    await button('photo_versions_over_three').click();
+    await button('photo_versions_gt').click();
+    await page.getByRole('spinbutton', { name: 'photo_versions_gt' }).fill('5');
     await page.getByRole('button', { name: 'search', exact: true }).first().click();
     const query = JSON.parse(router.url.searchParams.get('query')!);
-    expect(query.filter).toMatchObject({ forkPhotoVersionsOverThree: { eq: true }, type: { eq: 'IMAGE' } });
+    expect(query.filter).toMatchObject({ forkVersionCount: { gt: 5 } });
   } finally {
     searchManager.reset();
   }

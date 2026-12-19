@@ -141,3 +141,38 @@ test('reconnects a cropped descendant outside the search and trashes only that d
   await expect.poll(() => requests).toEqual([{ ids: [child.id], force: false }]);
   await app.viewer.waitForAsset(root);
 });
+
+test('version count shows one photo with the full owned stack even when only two versions match', async ({
+  page,
+  api,
+  data,
+  app,
+}) => {
+  const assets = Array.from({ length: 5 }, (_, i) =>
+    factory.asset({ ownerId: data.user.id, originalFileName: 'edit-' + i + '.jpg' }),
+  );
+  const group = factory.stack({ assets });
+  data.addStacks(group);
+  const stack = { id: group.id, primaryAssetId: assets[0].id, assetCount: assets.length };
+  api.on({
+    getAssetMetadata: () => ({ json: [] }),
+    getForkLocalizedNames: () => ({ json: [] }),
+    searchAssets: ({ body }) => {
+      expect(body.filter).toMatchObject({ forkVersionCount: { gt: 4 } });
+      const result = data.searchAssets({});
+      const items = assets.slice(0, 2).map((asset) => ({ ...asset, stack }));
+      return { json: { ...result, assets: { ...result.assets, items, total: 2, count: 2 } } };
+    },
+  });
+  await page.route('**/api/fork/photo-versions/query', (r) => r.fulfill({ json: [] }));
+  await page.route('**/api/fork/scene-stacks/query', (r) => r.fulfill({ json: { groups: [] } }));
+  await page.route('**/api/fork/photo-edit-advice', (r) => r.fulfill({ json: { enabled: true, projects: [] } }));
+  await page.goto('/search?query=' + encodeURIComponent(JSON.stringify({ filter: { forkVersionCount: { gt: 4 } } })));
+  await expect(app.timeline.thumbnail(assets[0])).toBeVisible();
+  await expect(app.timeline.thumbnail(assets[1])).toHaveCount(0);
+  await app.timeline.thumbnail(assets[0]).click();
+  await app.viewer.waitForAsset(assets[0]);
+  await expect(page.getByTestId('stack-slideshow')).toContainText('· 5');
+  await page.getByTestId('open-versions').click();
+  await expect(page.getByTestId('version-panel').getByTitle(assets[4].originalFileName, { exact: true })).toBeVisible();
+});

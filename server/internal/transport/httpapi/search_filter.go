@@ -40,6 +40,9 @@ func structuredField(field string) (searchFilterSpec, bool) {
 	case "isFavorite", "isMotion", "isOffline", "isEncoded", "hasAlbums", "hasPeople", "hasTags", "isPanorama", "isPhoneVideo", "isScreenshot", "isNintendo3dsScreenshot", "isSwitchScreenshot", "isSteamScreenshot", "isDeltaScreenshot", "forkIphoneScreenshot", "forkIpadScreenshot", "forkLightroomResult", "forkAffinityResult", "forkPhotoVersionsOverThree":
 		spec.kind = domain.SearchBoolean
 		spec.operators = []string{"eq"}
+	case "forkVersionCount":
+		spec.kind = domain.SearchNumber
+		spec.operators = []string{"gt"}
 	case "forkGeo":
 		spec.kind = domain.SearchNumber
 		spec.operators = []string{"within"}
@@ -124,6 +127,9 @@ func parseSearchBranch(raw json.RawMessage, allowOr bool) (domain.SearchBranch, 
 			operand, exists := operators[operator]
 			if !exists {
 				continue
+			}
+			if field == "forkVersionCount" && (len(operators) != 1 || !validVersionCount(operand)) {
+				return result, invalidBody()
 			}
 			if field == "forkPixelSize" && !validPixelSizes(operand) {
 				return result, invalidBody()

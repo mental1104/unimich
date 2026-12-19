@@ -13,6 +13,7 @@ import (
 
 // searchSQL 将动态条件限制在适配器，只有固定 SQL 片段可进入表达式，用户值始终绑定为参数。
 type searchSQL struct {
+	versionFilter    bool
 	pendingBase      int // 待整理基础条件的数量，其他查询为零。
 	needsPendingText bool
 	args             []any
@@ -138,7 +139,7 @@ func legacySearchConditions(userID string, elevated bool, query domain.MetadataS
 	return b, nil
 }
 
-// searchResultOptions 限定每种查询实际加载的关联；结构化查询仅在智能相簿浏览时加载 stack。
+// searchResultOptions 限定每种查询实际加载的关联；结构化查询在版本筛选或智能相簿浏览时加载 stack。
 type searchResultOptions struct{ EXIF, People, Stack bool }
 
 // searchItems 在 ctx 下装配 ids 的真实公开字段，userID 限定人物命名，options 只控制原查询会加载的关联。

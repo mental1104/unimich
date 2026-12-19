@@ -17,7 +17,6 @@ describe('SearchManager', () => {
 
   it.each([
     ['lightroom-result', 'forkLightroomResult'],
-    ['versions-over-three', 'forkPhotoVersionsOverThree'],
     ['affinity-result', 'forkAffinityResult'],
     ['iphone-screenshot', 'forkIphoneScreenshot'],
     ['ipad-screenshot', 'forkIpadScreenshot'],
@@ -33,6 +32,18 @@ describe('SearchManager', () => {
     albumBrowse('smart:device', conditions).setRatings([2]);
     expect(albumBrowse('smart:device', conditions).query.ratings).toBe('2');
     expect(albumBrowse('ordinary').query.ratings).toBe('5,4,3,0');
+  });
+  it('restores editable version thresholds including legacy presets and zero', () => {
+    for (const n of [0, 3, 6]) {
+      const conditions = n === 3 ? { mediaCategory: 'versions-over-three' as const } : { versionCount: n };
+      const query = getSmartAlbumQuery(conditions);
+      expect(query.filter).toMatchObject({ forkVersionCount: { gt: n } });
+      searchManager.setQuery(query);
+      expect(searchManager.filter.versionCount).toBe(n);
+      expect(albumBrowse('smart:versions', conditions).query.ratings).toBeUndefined();
+      searchManager.removeConditionAtom('versionCount');
+      expect(searchManager.filter.versionCount).toBeUndefined();
+    }
   });
   it('defaults to smart search', () => {
     expect(searchManager.filter.queryType).toBe('smart');
@@ -290,7 +301,7 @@ it('applies hidden people only to a smart album view, preserving positive filter
 });
 
 it('excludes trash in structured smart albums without changing saved tags or archive scope', () => {
-  const conditions = { tagIds: ['guide'], mediaType: MediaType.Image };
+  const conditions = { tagIds: ['guide'], mediaType: MediaType.Image as const };
   expect(getSmartAlbumQuery(conditions, ['hidden']).filter).toMatchObject({
     tagIds: { any: ['guide'] },
     personIds: { none: ['hidden'] },

@@ -80,6 +80,7 @@ export type SearchFilter = {
   mediaType: MediaType;
   /** 仅筛选全景，可与照片／视频等已有条件组合。 */
   isPanorama?: boolean;
+  versionCount?: number;
   mediaCategory?: MediaCategory;
   anyOf?: import('#lib/utils/search-presets.ts').SearchPresetConditions[];
   geo?: import('#lib/utils/travel-filter.ts').Circle;

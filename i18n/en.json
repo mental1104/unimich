@@ -2047,6 +2047,8 @@
   "pixel_tall": "Tall portraits (width 360–1800 px, height/width 2.14–2.19)",
   "lightroom_results": "Lightroom Classic exports",
   "lightroom_results_description": "Photo versions returned from Lightroom Classic via Unimich.",
+  "photo_versions_gt": "More versions than",
+  "photo_versions_gt_hint": "Enter a whole number. Includes the original. Library and archive are counted separately.",
   "photo_versions_over_three": "More than 3 versions",
   "photo_versions_over_three_description": "At least 4 photos in a stack, including the original. Library and archive are counted separately. Deleted photos are excluded.",
   "affinity_results": "Affinity exports",

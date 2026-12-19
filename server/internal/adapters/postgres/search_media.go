@@ -6,12 +6,7 @@ import "fmt"
 func mediaSearchPredicate(field, value string) (string, bool) {
 	switch field {
 	case "forkPhotoVersionsOverThree":
-		// 在其他搜索条件和分页之前统计同一可见范围的照片，原片也算一个版本。
-		return `(asset.type='IMAGE' AND asset."deletedAt" IS NULL AND asset."stackId" IS NOT NULL
- AND asset.visibility IN ('timeline','archive') AND (asset."stackId",asset."ownerId",asset.visibility) IN (
- SELECT v."stackId",v."ownerId",v.visibility FROM asset v
- WHERE v."stackId" IS NOT NULL AND v.type='IMAGE' AND v."deletedAt" IS NULL AND v.visibility IN ('timeline','archive')
- GROUP BY v."stackId",v."ownerId",v.visibility HAVING count(*) > 3))`, true
+		return photoVersionPredicate("3"), true
 	case "forkLightroomResult", "forkAffinityResult":
 		// 与 editor-bridge/selection/version.go 的回传标记一致。版本 ID 对应成片，assetId 指向原片。
 		note := "Affinity"
@@ -74,4 +69,13 @@ func appleScreenshotPredicate(sizes string, includeTallPortrait bool) string {
 		screen += " OR " + tallPortrait
 	}
 	return "coalesce(asset.type='IMAGE' AND (" + screen + "),false)"
+}
+
+// 先按可见范围统计版本。threshold 是绑定占位符或旧版固定值；单张未堆叠照片含原片一个版本。
+func photoVersionPredicate(threshold string) string {
+	return `(asset.type='IMAGE' AND asset."deletedAt" IS NULL AND asset.visibility IN ('timeline','archive')
+ AND (` + threshold + `=0 OR (asset."stackId" IS NOT NULL AND (asset."stackId",asset."ownerId",asset.visibility) IN (
+ SELECT v."stackId",v."ownerId",v.visibility FROM asset v
+ WHERE v."stackId" IS NOT NULL AND v.type='IMAGE' AND v."deletedAt" IS NULL AND v.visibility IN ('timeline','archive')
+ GROUP BY v."stackId",v."ownerId",v.visibility HAVING count(*) > ` + threshold + `))))`
 }

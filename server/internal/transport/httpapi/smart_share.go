@@ -54,6 +54,8 @@ func compilePresetFilter(raw json.RawMessage, shared bool) (domain.StructuredSea
 			} else {
 				put("takenAt", "lte", t.Add(unit-time.Millisecond))
 			}
+		case "versionCount":
+			put("forkVersionCount", "gt", v)
 		case "mediaType":
 			put("type", "eq", strings.ToUpper(v.(string)))
 		case "isFavorite", "isPanorama", "rating", "orientation", "resolution":

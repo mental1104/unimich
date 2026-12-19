@@ -52,6 +52,7 @@ export interface SearchFilterDefinition {
   editor:
     | { kind: 'choices'; choices: SearchChoice[] }
     | { kind: 'custom'; component: Component }
+    | { kind: 'versionCount' }
     | { kind: 'pixelSizes' }
     | { kind: 'exif' };
 }
@@ -178,14 +179,18 @@ export function getSearchFilterDefinitions(
       editor: { kind: 'pixelSizes' },
     },
     {
+      id: 'versionCount',
+      title: t('photo_versions_gt'),
+      description: t('photo_versions_gt_hint'),
+      group: 'content',
+      icon: mdiImage,
+      fields: ['versionCount'],
+      editor: { kind: 'versionCount' },
+    },
+    {
       id: 'mediaCategory',
       title: t('media_categories'),
-      description: [
-        t('screenshots'),
-        t('lightroom_results'),
-        t('affinity_results'),
-        t('photo_versions_over_three'),
-      ].join(' · '),
+      description: [t('screenshots'), t('lightroom_results'), t('affinity_results')].join(' · '),
       group: 'content',
       icon: mdiImage,
       fields: ['mediaCategory'],
@@ -355,6 +360,7 @@ export function describeSearchAtom(atom: SearchConditionAtom, t: MessageFormatte
 export function searchRelationshipMode(filter: SearchFilter, clipEnabled: boolean): 'any' | 'all' {
   return Boolean(filter.fileName) ||
     Boolean(filter.directory) ||
+    filter.versionCount !== undefined ||
     Boolean(filter.pixelSizes?.length) ||
     filter.exifConditions.length > 0 ||
     (clipEnabled && Boolean(filter.queryAssetId))

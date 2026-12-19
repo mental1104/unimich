@@ -89,6 +89,11 @@ func presetNumber(raw json.RawMessage) (float64, error) {
 	return value, nil
 }
 
+func validVersionCount(raw json.RawMessage) bool {
+	n, err := presetNumber(raw)
+	return err == nil && n <= math.MaxInt32 && math.Trunc(n) == n
+}
+
 // presetConditions 验证 raw 的完整原子白名单和重复 EXIF 槽；仅 query 子对象按原规则剔除未知字段。
 func presetConditions(raw json.RawMessage) (json.RawMessage, error) {
 	object, e := presetObject(raw)
@@ -209,6 +214,10 @@ func presetConditions(raw json.RawMessage) (json.RawMessage, error) {
 		case "orientation":
 			if _, e = presetEnum(value, "landscape", "portrait"); e != nil {
 				return nil, e
+			}
+		case "versionCount":
+			if !validVersionCount(value) {
+				return nil, invalidBody()
 			}
 		case "rating":
 			if !presetNull(value) {

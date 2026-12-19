@@ -22,6 +22,7 @@ export type SearchRuleField =
   | 'takenBefore'
   | 'isFavorite'
   | 'isArchive'
+  | 'versionCount'
   | 'rating'
   | 'iso'
   | 'fNumber'
@@ -73,6 +74,12 @@ export function createSearchRule(
     case 'mediaType': {
       if (value !== MediaType.Image && value !== MediaType.Video) throw new Error('Invalid media type');
       return { mediaType: value };
+    }
+    case 'versionCount': {
+      const versionCount = Number(value);
+      if (!Number.isSafeInteger(versionCount) || versionCount < 0 || versionCount > 2_147_483_647)
+        throw new Error('Invalid version count');
+      return { versionCount };
     }
     case 'rating': {
       if (value === 'none') return { rating: null };

@@ -29,6 +29,7 @@ export interface SearchPresetConditions {
   albumStatus?: 'in' | 'notIn';
   mediaType?: MediaType.Image | MediaType.Video;
   isPanorama?: true;
+  versionCount?: number;
   mediaCategory?: MediaCategory;
   geo?: Circle;
   forkShot?: string[];
@@ -87,6 +88,7 @@ export function captureSearchConditions(filter: SearchFilter): SearchPresetCondi
     albumStatus: filter.display.albumStatus === 'all' ? undefined : filter.display.albumStatus,
     mediaType: filter.mediaType === MediaType.All ? undefined : filter.mediaType,
     isPanorama: filter.isPanorama ? true : undefined,
+    versionCount: filter.versionCount,
     mediaCategory: filter.mediaCategory,
     anyOf: filter.anyOf,
     geo: filter.geo ? [...filter.geo] : undefined,
@@ -106,6 +108,9 @@ export function getSearchConditionAtoms(
   conditions: SearchPresetConditions,
   t: MessageFormatter,
 ): SearchConditionAtom[] {
+  if (conditions.mediaCategory === 'versions-over-three') {
+    conditions = { ...conditions, mediaCategory: undefined, versionCount: conditions.versionCount ?? 3 };
+  }
   const labels: Record<Exclude<keyof SearchPresetConditions, 'exifConditions'>, string> = {
     fileName: t('search_file_name'),
     directory: t('search_directory'),
@@ -127,6 +132,7 @@ export function getSearchConditionAtoms(
     albumStatus: t('albums'),
     mediaType: t('media'),
     isPanorama: t('panorama'),
+    versionCount: t('photo_versions_gt'),
     mediaCategory: t('media_categories'),
     anyOf: t('rule_groups'),
     geo: t('geo_circle'),
@@ -242,7 +248,9 @@ export function applySearchConditions(target: SearchFilter, conditions: SearchPr
   if (conditions.albumStatus !== undefined) target.display.albumStatus = conditions.albumStatus;
   if (conditions.mediaType !== undefined) target.mediaType = conditions.mediaType;
   if (conditions.isPanorama !== undefined) target.isPanorama = conditions.isPanorama;
-  if (conditions.mediaCategory !== undefined) target.mediaCategory = conditions.mediaCategory;
+  if (conditions.mediaCategory === 'versions-over-three') target.versionCount = 3;
+  else if (conditions.mediaCategory !== undefined) target.mediaCategory = conditions.mediaCategory;
+  if (conditions.versionCount !== undefined) target.versionCount = conditions.versionCount;
   if (conditions.forkShot) target.forkShot = [...conditions.forkShot];
   if (conditions.forkPlacement) target.forkPlacement = [...conditions.forkPlacement];
   if (conditions.pixelSizes) target.pixelSizes = [...conditions.pixelSizes];

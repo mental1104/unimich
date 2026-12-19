@@ -17,6 +17,7 @@
   import { AssetAction, QueryParameter } from '#lib/constants.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { eventManager } from '#lib/managers/event-manager.svelte.ts';
   import { offlinePlaces } from '#lib/managers/offline-places.svelte.ts';
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
@@ -213,6 +214,30 @@
     searchResultAssets = collapseStackedAssets(allSearchResultAssets);
   };
 
+  // 版本数针对整组。分页和其他条件只决定命中项，不能把本人照片的版本条截断。
+  const versionSearch = $derived.by(() => {
+    const filter = terms.filter as
+      | {
+          forkVersionCount?: { gt: number };
+          forkPhotoVersionsOverThree?: { eq: boolean };
+          forkGroups?: { any?: { versionCount?: number; mediaCategory?: string }[] };
+        }
+      | undefined;
+    return (
+      filter?.forkVersionCount?.gt !== undefined ||
+      filter?.forkPhotoVersionsOverThree?.eq === true ||
+      !!filter?.forkGroups?.any?.some(
+        (group) => group.versionCount !== undefined || group.mediaCategory === 'versions-over-three',
+      )
+    );
+  });
+  const fullVersionStack = (asset?: AssetResponseDto) =>
+    versionSearch &&
+    authManager.authenticated &&
+    !authManager.isSharedLink &&
+    asset?.ownerId === authManager.user.id &&
+    asset?.type === 'IMAGE';
+
   const collapseStackedAssets = (assets: AssetResponseDto[]): AssetResponseDto[] => {
     const collapsed: AssetResponseDto[] = [];
     const stackIndexes = new SvelteMap<string, number>();
@@ -238,6 +263,7 @@
 
     return collapsed.map((asset) => {
       const stackId = asset.stack?.id;
+      if (fullVersionStack(asset)) return asset;
       const assetCount = stackId ? stackCounts.get(stackId) : undefined;
       return asset.stack && assetCount ? { ...asset, stack: { ...asset.stack, assetCount } } : asset;
     });
@@ -659,6 +685,8 @@
         if (field === 'forkPixelSize')
           return $t('pixel_size') + ' · ' + pixelSizeLabel((conditions as unknown as { in: string[] }).in, $t);
         if (field === 'forkLightroomResult') return $t('lightroom_results');
+        if (field === 'forkVersionCount')
+          return $t('photo_versions_gt') + ' ' + (conditions as unknown as { gt: number }).gt;
         if (field === 'forkPhotoVersionsOverThree') return $t('photo_versions_over_three');
         if (field === 'forkAffinityResult') return $t('affinity_results');
         if (field === 'forkIphoneScreenshot') return $t('iphone_screenshots');
@@ -877,7 +905,7 @@
         matchTimelineSize={embedded}
         {scrollTop}
         withStacked={!collection}
-        {stackAssetIds}
+        stackAssetIds={fullVersionStack(assetViewerManager.asset ?? undefined) ? undefined : stackAssetIds}
         onContextTrash={removeSearchAssets}
         onViewerAction={handleViewerAction}
         assetInteraction={assetMultiSelectManager}

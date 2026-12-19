@@ -328,6 +328,21 @@
                 >
               {/each}
             </div>
+          {:else if active.editor.kind === 'versionCount'}
+            <label class="flex items-center gap-3"
+              >{$t('photo_versions_gt')}
+              <input
+                class="w-28 rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
+                type="number"
+                min="0"
+                max="2147483647"
+                step="1"
+                inputmode="numeric"
+                placeholder="3"
+                bind:value={searchManager.filter.versionCount}
+              />
+            </label>
+            <p class="mt-2 text-sm text-immich-fg/60 dark:text-immich-dark-fg/60">{active.description}</p>
           {:else if active.editor.kind === 'pixelSizes'}
             <PixelSizeEditor bind:sizes={searchManager.filter.pixelSizes} />
           {:else if active.editor.kind === 'custom'}
