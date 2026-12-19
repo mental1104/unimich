@@ -16,6 +16,7 @@
     savePeopleHeadings,
     savePeopleOrder,
     setIgnoredPeople,
+    setPeopleTimelineExcluded,
     type PeoplePlacement,
   } from '#lib/queries/people-preferences.ts';
   import { Route } from '#lib/route.ts';
@@ -29,8 +30,17 @@
   import { handleError } from '#lib/utils/handle-error.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import { getClusterGroupUsers, getPerson, type PersonResponseDto, type UserResponseDto } from '@immich/sdk';
-  import { ActionButton, Button, Field, Icon, IconButton, Switch, modalManager } from '@immich/ui';
-  import { mdiAccountOff, mdiCheckCircle, mdiCircleOutline, mdiDragVertical, mdiPencilOutline, mdiTune } from '@mdi/js';
+  import { ActionButton, Button, Field, Icon, IconButton, Switch, modalManager, toastManager } from '@immich/ui';
+  import {
+    mdiAccountOff,
+    mdiCheckCircle,
+    mdiCircleOutline,
+    mdiDragVertical,
+    mdiEyeOffOutline,
+    mdiEyeOutline,
+    mdiPencilOutline,
+    mdiTune,
+  } from '@mdi/js';
   import { onMount, tick, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
@@ -197,6 +207,21 @@
   function cancelSelection() {
     selecting = false;
     selected = [];
+  }
+  async function changeTimeline(excluded: boolean) {
+    if (selected.length === 0 || savingHeadings) return;
+    const scope = data;
+    savingHeadings = true;
+    try {
+      await setPeopleTimelineExcluded(selected, excluded);
+      if (scope !== data) return;
+      cancelSelection();
+      toastManager.primary($t('settings_saved'));
+    } catch (error) {
+      handleError(error, $t('errors.unable_to_save_settings'));
+    } finally {
+      savingHeadings = false;
+    }
   }
   async function changeIgnored(ids: string[]) {
     if (ids.length === 0 || savingHeadings) return;
@@ -509,10 +534,27 @@
         >
       {/if}
       {#if selecting}
+        <Button
+          size="small"
+          leadingIcon={mdiEyeOffOutline}
+          disabled={selected.length === 0 || savingHeadings}
+          onclick={() => changeTimeline(true)}
+        >
+          {$t('exclude_people_timeline')} ({selected.length})
+        </Button>
+        <Button
+          size="small"
+          variant="outline"
+          leadingIcon={mdiEyeOutline}
+          disabled={selected.length === 0 || savingHeadings}
+          onclick={() => changeTimeline(false)}
+        >
+          {$t('restore_people_timeline')}
+        </Button>
         <Button size="small" disabled={selected.length === 0 || savingHeadings} onclick={() => changeIgnored(selected)}
           >{$t(data.ignored ? 'restore' : 'ignore_people')} ({selected.length})</Button
         >
-        {#if data.custom}
+        {#if data.custom && data.headings}
           {#if allTitles.length}
             <select
               aria-label={$t('move_to')}
@@ -539,14 +581,10 @@
         {/if}<Button size="small" variant="ghost" disabled={savingHeadings} onclick={cancelSelection}
           >{$t('cancel')}</Button
         >
+        <p class="w-full text-sm text-subtle">{$t('people_timeline_hint')}</p>
       {:else if countVisiblePeople > 0}
-        <Button
-          size="small"
-          variant="outline"
-          disabled={(data.custom && !data.headings) || savingHeadings}
-          onclick={() => (selecting = true)}
-          >{$t(data.custom ? 'people_heading_set' : 'select_people') +
-            (data.custom ? ' · ' + $t('ignore_people') : '')}</Button
+        <Button size="small" variant="outline" disabled={savingHeadings} onclick={() => (selecting = true)}
+          >{$t('select_people')}</Button
         >
         {#if groupedCount > 0 && total > 0}<Button
             size="small"

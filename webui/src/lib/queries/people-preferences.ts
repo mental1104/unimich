@@ -121,11 +121,20 @@ export function isPersonExcluded(id: string) {
   return authManager.authenticated && exclusions.get(authManager.user.id)?.[id] === 'true';
 }
 export async function togglePersonTimeline(id: string) {
+  try {
+    await setPeopleTimelineExcluded([id], !isPersonExcluded(id));
+  } catch {
+    failed();
+  }
+}
+
+export async function setPeopleTimelineExcluded(ids: string[], excluded: boolean) {
+  if (ids.length === 0) return;
   const user = authManager.user.id;
-  const key = user + '.' + id;
-  if (saving.has(key)) return;
-  saving.add(key);
-  const patch = { [id]: String(!isPersonExcluded(id)) };
+  const keys = ids.map((id) => user + '.' + id);
+  if (keys.some((key) => saving.has(key))) throw new Error('People preferences update in progress');
+  const patch = Object.fromEntries(ids.map((id) => [id, String(excluded)]));
+  for (const key of keys) saving.add(key);
   try {
     await write(endpoint(user, 'people-timeline'), patch);
     revisions.set(user, (revisions.get(user) ?? 0) + 1);
@@ -134,10 +143,8 @@ export async function togglePersonTimeline(id: string) {
     for (const key of ['explore-home', 'explore-topics', 'theme-counts']) {
       queryClient.removeQueries({ queryKey: [key, user] });
     }
-  } catch {
-    failed();
   } finally {
-    saving.delete(key);
+    for (const key of keys) saving.delete(key);
   }
 }
 

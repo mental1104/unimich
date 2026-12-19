@@ -345,7 +345,7 @@ test('custom is the list default and headings survive switching, editing and cle
   await expect(cards.first()).toHaveAttribute('draggable', 'false');
   await expect(set).toHaveCount(0);
   await sort.selectOption('custom');
-  await set.click();
+  await page.getByRole('button', { name: 'select_people' }).click();
   await cards.first().locator('button[aria-pressed]').click();
   await cards.last().locator('button[aria-pressed]').click();
   await set.click();
@@ -459,7 +459,7 @@ test('reorders whole headings by pointer and keyboard without moving ungrouped o
   await page.getByRole('button', { name: 'save', exact: true }).click();
   await expect(handles).toHaveText(['Family', 'South']);
   expect(JSON.parse(headings.headingOrder)).toEqual(['Family', 'Hidden', 'South']);
-  await page.getByRole('button', { name: 'people_heading_set' }).click();
+  await page.getByRole('button', { name: 'select_people' }).click();
   await expect(handles).toHaveCount(0);
 });
 
@@ -663,7 +663,7 @@ test('moving selected portraits to an existing heading keeps the selection on fa
     route.fulfill({ json: { people, total: 4, hidden: 0, hasNextPage: false } }),
   );
   await page.goto(Route.people() + '?peopleSort=custom');
-  const start = page.getByRole('button', { name: 'people_heading_set' });
+  const start = page.getByRole('button', { name: 'select_people' });
   const move = page.getByRole('combobox', { name: 'move_to', exact: true });
   const select = (id: string) => page.locator('[data-order-id="' + id + '"] button[aria-pressed]');
   const members = (title: string) => page.locator('[data-order-target="group:' + title + '"] [data-order-id]');
@@ -721,7 +721,7 @@ test('ignore and restore are independent of hidden people and photo exclusion', 
   await expect(cards).toHaveCount(3);
   await expect(page.getByText('show_and_hide_people')).toHaveCount(0);
   const select = page.getByRole('button', { name: 'select_people', exact: true });
-  await page.getByRole('button', { name: /people_heading_set/ }).click();
+  await page.getByRole('button', { name: /select_people/ }).click();
   await cards.nth(0).locator('[aria-pressed]').click();
   await cards.nth(1).locator('[aria-pressed]').click();
   await page.getByRole('button', { name: 'ignore_people (2)' }).click();
@@ -811,7 +811,7 @@ test('grouped directory keeps headings together and pages only ungrouped portrai
   await page.goto(Route.people() + '?peopleSort=custom');
   const ungrouped = page.locator('[data-order-target="group:"] [data-order-id]');
   await expect(ungrouped).toHaveCount(100);
-  await page.getByRole('button', { name: 'people_heading_set' }).click();
+  await page.getByRole('button', { name: 'select_people' }).click();
   await ungrouped.first().locator('[aria-pressed]').click();
   await page.getByRole('combobox', { name: 'people_page_jump' }).first().selectOption('6');
   await expect(ungrouped.first()).toHaveAttribute('data-order-id', people[513].id);
@@ -932,4 +932,60 @@ test('person detail sets and clears only the current person’s group', async ({
   await expect(input).toBeHidden();
   expect(writes).toEqual([{ [person.id]: 'Family' }, { [person.id]: '' }]);
   await expect(page).toHaveURL(Route.viewPerson(person));
+});
+
+test('batch timeline actions set mixed portraits together, retain selection on failure and restore after reload', async ({
+  page,
+  api,
+  data,
+  logger,
+}) => {
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  const people = ['Ari', 'Bo', 'Cal'].map((name) => factory.person({ name }));
+  data.addPeople(people);
+  const [a, b, c] = people;
+  const state: Record<string, string> = { [a.id]: 'true', [c.id]: 'true' };
+  const writes: Record<string, string>[] = [];
+  await page.route('**/api/fork/browse-preferences/people-timeline?*', (route) => {
+    if (route.request().method() === 'PATCH') {
+      const patch = route.request().postDataJSON();
+      writes.push(patch);
+      if (writes.length === 1) return route.fulfill({ status: 500 });
+      Object.assign(state, patch);
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: state });
+  });
+  const start = page.getByRole('button', { name: 'select_people', exact: true });
+  const hide = page.getByRole('button', { name: /exclude_people_timeline/ });
+  const show = page.getByRole('button', { name: 'restore_people_timeline' });
+  const portrait = (id: string) => page.locator('[data-order-id="' + id + '"] button[aria-pressed]');
+  const select = async () => {
+    await start.click();
+    await expect(hide).toBeDisabled();
+    await expect(show).toBeDisabled();
+    await portrait(a.id).click();
+    await portrait(b.id).click();
+  };
+  await page.goto(Route.people() + '?peopleSort=custom');
+  await select();
+  await hide.click();
+  await expect.poll(() => writes.length).toBe(1);
+  await expect(hide).toBeEnabled();
+  await expect(portrait(a.id)).toHaveAttribute('aria-pressed', 'true');
+  await expect(portrait(b.id)).toHaveAttribute('aria-pressed', 'true');
+  expect(logger.error).toHaveBeenCalledWith(/500/);
+  expect(logger.error).toHaveBeenCalledWith(/People preferences update failed/);
+  await hide.click();
+  await expect(start).toBeVisible();
+  const hidden = { [a.id]: 'true', [b.id]: 'true' };
+  expect(writes).toEqual([hidden, hidden]);
+  expect(state).toEqual({ ...hidden, [c.id]: 'true' });
+  await page.goto(Route.people() + '?peopleSort=recent');
+  await select();
+  await show.click();
+  await expect(start).toBeVisible();
+  expect(writes).toEqual([hidden, hidden, { [a.id]: 'false', [b.id]: 'false' }]);
+  expect(state[c.id]).toBe('true');
+  expect(api.updatePerson).not.toHaveBeenCalled();
 });
