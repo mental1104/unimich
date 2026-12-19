@@ -1,3 +1,7 @@
+2026-12-19 | 历史语音批次优先处理普通视频
+- 基于 dev 747ce8c67，保留官方 v3.4.2 基线，本轮未同步上游。server/cmd/video-speech/main.go 在 Fork 全量查询分页前按原文件名将 INSV 排在其他格式之后，组内保持原顺序。保留版本去重、失败重试和 NAS 增量顺序，未改 API、数据库结构、客户端或模型。同步更新 storage_test.go 和 server/docs/fork-video-speech.md。
+- Mac Go 语音包竞态测试、vet、Linux amd64 构建通过。独立 PostgreSQL 17 容器测试验证后到的 MP4 能排在 33 条混合大小写后缀的 INSV 前面，增量保持原顺序。NAS 部署核验 SHA-256 后恢复 Windows 4 路，前 15 条均为 MP4，未新增 INSV。未验证全库完成、末页实际切换或客户端。调度异常时停批并恢复 speech-insv-1219/speech.old，重启语音容器再续跑。
+
 2026-12-19 | 在两端选片器增加剪辑环境检查和挂载修复
 - 以 dev f336f0ca1 构建部署，提交前快进至 c744547b6，沿用 v3.4.2，未同步上游。editor-bridge 的 Mac 设置及 Windows 登录框、选片器底栏共用 environment.go，检查图库、素材和配乐共享、真实 UUID 视频首尾、项目库握手、三组路径、登录任务与 NAS 定时器。复用 Fork 的挂载任务，支持诊断展开、重试及复检，保留原工程和授权。更新两端文档与 auto-mount.md。无服务端 API、数据库、移动端或 NAS 部署改动。
 - Mac mini 的 editor-bridge check、构建安装及签名核验通过，含超时隔离、映射错配、缺失原片和视频抽查测试。Windows 10 编译、自检、安装、程序摘要和 ZIP 校验通过。无桌面登录，非交互测试副本改用 Application.Run 验证三按钮，未验正式模态交互和登录后的 SMB 读片。Mac 独立渲染 SwiftUI 面板，已安装桥接实测修复与复检。登录任务恢复返回 0，NAS 重启后服务自动启动并直接读片成功。Mac 普通卸载并重挂只读素材卷，恢复配乐挂载，8 项中 7 项通过，UUID 视频抽查仍超时。网络卷授权状态未确认。握手不验证账号与工程，未验证 Resolve 21.2.1 播放、官方及移动客户端。

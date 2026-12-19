@@ -27,7 +27,7 @@ func TestTranscriptDatabase(t *testing.T) {
 	exec(`create extension pg_trgm;
  create function f_unaccent(text) returns text immutable language sql as 'select $1';
  create function fork_search_short_grams_v1(text) returns text[] immutable language sql as 'select array[substr($1,1,2)]';
- create table asset(id uuid primary key,type text,visibility text,"deletedAt" timestamptz,"isOffline" bool,duration int,"originalPath" text,"createdAt" timestamptz,"backupSourceId" uuid,"contentChecksum" bytea,checksum bytea);
+ create table asset(id uuid primary key,type text,visibility text,"deletedAt" timestamptz,"isOffline" bool,duration int,"originalPath" text,"createdAt" timestamptz,"backupSourceId" uuid,"contentChecksum" bytea,checksum bytea,"originalFileName" text);
  create table fork_asset_version("assetId" uuid,current bool,"fileSHA1" bytea,"contentId" uuid);
  create table fork_content_object(id uuid,path text);
  create table fork_iphone_source_snapshot("sourceId" uuid,path text,checksum bytea);
@@ -82,4 +82,14 @@ func TestTranscriptDatabase(t *testing.T) {
 	exec("delete from asset")
 	check("fork_video_transcript", 0)
 	check("fork_video_transcript_cue", 0)
+	exec(`insert into asset select gen_random_uuid(),'VIDEO','timeline',null,false,10000,'/early',now(),null,null,'abc','clip.InSv' from generate_series(1,33);
+ insert into asset values(gen_random_uuid(),'VIDEO','timeline',null,false,10000,'/later',now()+interval '1 day',null,null,'xyz','clip.mp4');`)
+	all, e = inventory(ctx, true)
+	if e != nil || len(all) != 32 || all[0].path != "/later" || all[1].path != "/early" {
+		t.Fatal("bulk must defer INSV across pages", e)
+	}
+	all, e = inventory(ctx, false)
+	if e != nil || len(all) != 34 || all[0].path != "/early" {
+		t.Fatal("incremental order changed", e)
+	}
 }

@@ -45,10 +45,10 @@ func inventory(ctx context.Context, bulk bool) ([]asset, error) {
  where a.type='VIDEO' and a.visibility='timeline' and a."deletedAt" is null and not a."isOffline" and a.duration>0`
 	if bulk {
 		query += ` and a."createdAt"<$1::timestamptz and (t.id is null or (t.state='subtitles' and s."transcriptId" is distinct from t.id))`
-	}
-	query += ` order by a."createdAt",a.id`
-	if bulk {
-		query += " limit 32"
+		// 先全局排序再分页，确保跨页的普通视频也排在 INSV 前。
+		query += ` order by lower(right(a."originalFileName",5))='.insv',a."createdAt",a.id limit 32`
+	} else {
+		query += ` order by a."createdAt",a.id`
 	}
 	rows, err := conn.Query(ctx, query, os.Getenv("SPEECH_SINCE"))
 	if err != nil {
