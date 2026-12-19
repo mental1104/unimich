@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -132,6 +133,19 @@ func TestAlbumCountStableConditions(t *testing.T) {
 	}
 }
 
+type albumHitCounter struct {
+	*jobqueue.SearchCache
+	hits atomic.Int32
+}
+
+func (c *albumHitCounter) ReadAlbumCount(ctx context.Context, key string) (int64, bool) {
+	n, ok := c.SearchCache.ReadAlbumCount(ctx, key)
+	if ok {
+		c.hits.Add(1)
+	}
+	return n, ok
+}
+
 func TestAlbumMediaRedis(t *testing.T) {
 	if os.Getenv("UNIMICH_ALBUM_COUNT_TEST") != "isolated" {
 		t.Skip("dedicated PostgreSQL and Valkey required")
@@ -179,11 +193,40 @@ func TestAlbumMediaRedis(t *testing.T) {
 	both := domain.AlbumMedia{Image: true, Video: true}
 	check(owner, both)
 	check(owner, both)
+	t.Run("queued revision retains cached flags", func(t *testing.T) {
+		counter := &albumHitCounter{SearchCache: cache}
+		store := MediaStore{pool: pool, AlbumCounts: counter}
+		batch := make([]domain.AlbumMediaFilter, 89)
+		for i := range batch {
+			batch[i].Legacy = &domain.MetadataSearch{Visibility: "timeline"}
+		}
+		// 占住唯一连接超过版本查询预算，模拟打开分区时封面与统计并发。
+		held, err := pool.Acquire(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := time.Now()
+		time.AfterFunc(350*time.Millisecond, held.Release)
+		got, err := store.SearchAlbumMedia(ctx, owner, false, batch)
+		t.Logf("elapsed=%v hits=%d", time.Since(start), counter.hits.Load())
+		if err != nil || len(got) != len(batch) || counter.hits.Load() != int32(len(batch)) {
+			t.Fatalf("queued batch lost cache hits: %v", err)
+		}
+		for _, m := range got {
+			if m == nil || *m != both {
+				t.Fatal("unexpected queued flags")
+			}
+		}
+	})
 	b, err := s.albumMediaConditions(ctx, owner, false, filters[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, ok := cache.ReadAlbumCount(ctx, "media:v2:"+albumCountKey(owner, s.albumCountRevision(ctx, owner), b)); !ok || n != 3 {
+	version, err := s.albumCountRevision(ctx, owner)
+	if err != nil || version == "" {
+		t.Fatalf("missing revision: %v", err)
+	}
+	if n, ok := cache.ReadAlbumCount(ctx, "media:v2:"+albumCountKey(owner, version, b)); !ok || n != 3 {
 		t.Fatal("missing flags")
 	}
 	check("00000000-0000-4000-8000-000000000002", domain.AlbumMedia{})

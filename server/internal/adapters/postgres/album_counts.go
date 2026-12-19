@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"github.com/jackc/pgx/v5"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -27,14 +28,26 @@ SELECT concat_ws('|', current_database(), pg_postmaster_start_time(),
 WHERE current_setting('track_counts')='on'
   AND NOT EXISTS (SELECT 1 FROM partner WHERE "sharedWithId"=$1 AND "inTimeline")`
 
-func (s *MediaStore) albumCountRevision(ctx context.Context, userID string) string {
-	ctx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+func (s *MediaStore) albumCountRevision(ctx context.Context, userID string) (string, error) {
+	// 封面和统计可能占满连接池。排队遵循调用方截止时间，取到连接后才计 SQL 预算。
+	start := time.Now()
+	conn, err := s.pool.Acquire(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer conn.Release()
+	queued := time.Since(start)
+	queryCtx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
 	defer cancel()
 	var version string
-	if err := s.pool.QueryRow(ctx, albumCountRevisionSQL, userID).Scan(&version); err != nil {
-		return ""
+	err = conn.QueryRow(queryCtx, albumCountRevisionSQL, userID).Scan(&version)
+	if err == pgx.ErrNoRows {
+		return "", nil
 	}
-	return version
+	if ctx.Err() == nil && (err != nil || queued >= 200*time.Millisecond) {
+		slog.WarnContext(ctx, "Album media revision delayed", "queue_ms", queued.Milliseconds(), "query_ms", (time.Since(start) - queued).Milliseconds(), "failed", err != nil)
+	}
+	return version, err
 }
 
 // 在权限校验、可见范围和查询条件编译完成后生成键。规则、用户或依赖数据

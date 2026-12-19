@@ -50,8 +50,9 @@ func (s *MediaStore) SearchAlbumMedia(ctx context.Context, user string, elevated
 
 func (s *MediaStore) albumMediaBatch(ctx context.Context, user string, elevated bool, filters []domain.AlbumMediaFilter, background bool) ([]*domain.AlbumMedia, error) {
 	version := ""
+	var revisionErr error
 	if s.AlbumCounts != nil {
-		version = s.albumCountRevision(ctx, user)
+		version, revisionErr = s.albumCountRevision(ctx, user)
 	}
 	if background && version == "" {
 		return make([]*domain.AlbumMedia, len(filters)), nil
@@ -90,7 +91,8 @@ func (s *MediaStore) albumMediaBatch(ctx context.Context, user string, elevated 
 						}
 					}
 				}
-				if keys[i] != "" {
+				// 版本读取异常时仍可由增量快照事务独立核验权限和依赖，禁止写入无版本键。
+				if keys[i] != "" || revisionErr != nil {
 					itemCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
 					out[i], _ = s.albumWitnesses(itemCtx, user, b)
 					cancel()
@@ -105,7 +107,11 @@ func (s *MediaStore) albumMediaBatch(ctx context.Context, user string, elevated 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if version != "" && slices.ContainsFunc(keys, func(k string) bool { return k != "" }) && version == s.albumCountRevision(ctx, user) {
+	if version != "" && slices.ContainsFunc(keys, func(k string) bool { return k != "" }) {
+		current, err := s.albumCountRevision(ctx, user)
+		if err != nil || version != current {
+			return out, ctx.Err()
+		}
 		for i, key := range keys {
 			if key == "" || out[i] == nil {
 				continue
