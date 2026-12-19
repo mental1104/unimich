@@ -295,6 +295,7 @@ final class MediaLibraryController {
     private let profileImageCache = ProfileImageCache()
     private let profileImageSession: URLSession
     private var profileImageCacheTask: Task<Void, Never>?
+    private var lastProfileSync: ContinuousClock.Instant?
     private var cachedProfileImageURL: URL?
     private var profileImageCacheRevision = 0
 
@@ -447,7 +448,8 @@ final class MediaLibraryController {
         localMediaMatches.downloadedBinding = { [weak exports] id in exports?.binding(for: id) }
         exports.configure(media: self, scope: nextScope)
         let profileStartedAt = Date()
-        prepareProfileImageCache(scope: nextScope, session: session, endpoint: activeEndpoint)
+        lastProfileSync = nil
+        prepareProfileImageCache(scope: nextScope)
         Self.logger.info(
             "Media configuration finished profileCacheMs=\(Self.elapsedMilliseconds(since: profileStartedAt)) totalMs=\(Self.elapsedMilliseconds(since: startedAt))"
         )
@@ -464,8 +466,8 @@ final class MediaLibraryController {
         photoBackups.automaticConditionsChanged(using: management, scope: scope)
         photoBackupAlbumAutomation.conditionsChanged(using: management, scope: scope)
         localMediaMatches.restoreAndRefresh(using: management, scope: scope)
-        guard let scope, let session else { return }
-        prepareProfileImageCache(scope: scope, session: session, endpoint: endpoint)
+        guard let scope, session != nil else { return }
+        prepareProfileImageCache(scope: scope)
         if endpoint != nil {
             exports.recoverInterruptedDownloads()
         }
@@ -608,6 +610,7 @@ final class MediaLibraryController {
         useLocalPhotos: Bool = true,
         isSpeculative: Bool = false
     ) -> ImageRequest? {
+        if isSpeculative, descriptor.derivative != .thumbnail && descriptor.derivative != .preview { return nil }
         var request = makeImageRequest(for: descriptor, priority: priority, useSavedPhotos: useSavedPhotos,
                                        useLocalPhotos: useLocalPhotos, bypassConfirmedPhotoPolicy: false, isSpeculative: isSpeculative)
         #if DEBUG
@@ -639,11 +642,17 @@ final class MediaLibraryController {
         if let url = managedThumbnailURL(for: descriptor), url.isFileURL {
             return managedThumbnailRequest(for: descriptor, scope: scope, fileURL: url, priority: priority)
         }
+        return cacheOnlyDisplayRequest(for: descriptor, scope: scope, priority: priority)
+    }
+
+    // 只提供缓存身份，缺失时没有可请求的 URL，也没有远端加载闭包。
+    private func cacheOnlyDisplayRequest(for descriptor: MediaRequestDescriptor, scope: MediaAccountScope,
+                                         priority: ImageRequest.Priority) -> ImageRequest {
         var request = ImageRequest(id: Self.displayCacheKey(for: descriptor, scope: scope),
                                    data: { throw URLError(.resourceUnavailable) }, priority: priority,
                                    options: [.returnCacheDataDontLoad])
         if let pixels = descriptor.targetPixels {
-            request.thumbnail = .init(size: .init(width: pixels.width, height: pixels.height), unit: .pixels, contentMode: .aspectFill)
+            request.thumbnail = .init(size: .init(width: pixels.width, height: pixels.height), unit: .pixels, contentMode: descriptor.derivative == .thumbnail ? .aspectFill : .aspectFit)
         }
         return request
     }
@@ -676,7 +685,7 @@ final class MediaLibraryController {
             let pixels = descriptor.targetPixels.map { CGSize(width: min($0.width, limit), height: min($0.height, limit)) }
                 ?? CGSize(width: limit, height: limit)
             return ImageRequest(id: id, image: {
-                guard let image = try await SavedPhotosLibrary.image(item, pixels: pixels, fit: true, network: true)
+                guard let image = try await SavedPhotosLibrary.image(item, pixels: pixels, fit: true)
                 else { throw SavedPhotosMediaError.unavailable }
                 return ImageContainer(image: image)
             }, priority: priority, options: [.disableDiskCache])
@@ -711,6 +720,13 @@ final class MediaLibraryController {
                 return request
             }
         #endif
+        // 预取不得发起缺失关联的远端核验，也不得绕过尚未确定的本机来源。
+        if isSpeculative, !localMediaMatches.browsesWithoutPhotoLibrary,
+           localMediaMatches.association(assetID: descriptor.assetID, revision: descriptor.updatedAt) == nil,
+           localMediaMatches.requiresConfirmedPhotoSource || localMediaMatches.hasLocalPhotoIdentity(assetID: descriptor.assetID, revision: descriptor.updatedAt),
+           !localMediaMatches.permitsImmichFallback(assetID: descriptor.assetID, revision: descriptor.updatedAt) {
+            return nil
+        }
         if preferPhotos, let local = localPhotoImageRequest(for: descriptor, priority: priority, useSavedPhotos: useSavedPhotos, isSpeculative: isSpeculative) {
             return local
         }
@@ -741,7 +757,7 @@ final class MediaLibraryController {
            exports.savedReceipt(assetID: descriptor.assetID, revision: descriptor.updatedAt, tier: tier,
                                 requiredSourceMode: tier.requiredDisplaySourceMode) != nil
         {
-            let remote = imageRequest(for: descriptor, priority: priority, useSavedPhotos: false, useLocalPhotos: false)
+            let remote = isSpeculative ? nil : imageRequest(for: descriptor, priority: priority, useSavedPhotos: false, useLocalPhotos: false)
             let exports = exports
             var request = ImageRequest(id: "saved-photos|" + Self.displayCacheKey(for: descriptor, scope: scope), data: {
                 if let data = try await exports.localImageData(assetID: descriptor.assetID, revision: descriptor.updatedAt, tier: tier,
@@ -767,6 +783,9 @@ final class MediaLibraryController {
             return request
         }
         guard let scope, let session else { return nil }
+        if isSpeculative {
+            return cacheOnlyDisplayRequest(for: descriptor, scope: scope, priority: priority)
+        }
         let isCacheOnly = activeAPIURL == nil
         guard !isCacheOnly || descriptor.derivative == .thumbnail,
               let url = Self.mediaURL(for: descriptor, apiURL: activeAPIURL ?? session.apiURL)
@@ -923,7 +942,8 @@ final class MediaLibraryController {
         guard association != nil || localMediaMatches.requiresConfirmedPhotoSource
             || (priority != .low && management.client != nil) else { return nil }
         let accountGeneration = management.generation
-        let fallback = makeImageRequest(for: descriptor, priority: priority, useSavedPhotos: useSavedPhotos,
+        if isSpeculative, association == nil { return nil }
+        let fallback = isSpeculative ? nil : makeImageRequest(for: descriptor, priority: priority, useSavedPhotos: useSavedPhotos,
                                         useLocalPhotos: false, bypassConfirmedPhotoPolicy: true)
         let fallbackPipeline = photoFallbackPipeline(for: pipeline)
         // 端点代际变化后生成新请求身份，让视图和Nuke重新执行当前上下文，不能合并到已失效的旧读取。
@@ -1027,7 +1047,7 @@ final class MediaLibraryController {
         return response.container
     }
 
-    /// 关联/账号代际固定读取身份；存在Photos对象时仅由Photos/iCloud提供，只有对象缺失才回源。
+    /// 关联/账号代际固定读取身份；存在Photos对象时仅读取设备已有内容，只有对象缺失才回源。
     /// 返回已解码图像，不把当前Photos展示图伪装成可导出的原片字节或备份回执。
     private func readLocalPhotoImage(_ association: LocalMediaAssociation, descriptor: MediaRequestDescriptor,
                                      scope: MediaAccountScope, accountGeneration: UUID,
@@ -1201,7 +1221,7 @@ final class MediaLibraryController {
         try Task.checkCancellation()
         if let item = deviceGallery.item(assetID: assetID, revision: revision) {
             let owner = scope, epoch = playbackSessionGeneration
-            let result = try await SavedPhotosLibrary.video(item, network: true)
+            let result = try await SavedPhotosLibrary.video(item)
             guard owner == scope, epoch == playbackSessionGeneration,
                   deviceGallery.item(assetID: assetID, revision: revision)?.revision == item.revision else { throw CancellationError() }
             return result
@@ -1732,9 +1752,7 @@ final class MediaLibraryController {
         urlRequest.setValue("Bearer \(session.accessToken)", forHTTPHeaderField: "Authorization")
         var request = ImageRequest(urlRequest: urlRequest)
         request.imageID = "\(scope.cacheNamespace):\(id):\(revision.timeIntervalSinceReferenceDate)"
-        if activeAPIURL == nil {
-            request.options.insert(.returnCacheDataDontLoad)
-        }
+        request.options.insert(.returnCacheDataDontLoad)
         request.thumbnail = .init(size: .init(width: pixels, height: pixels), unit: .pixels, contentMode: .aspectFill)
         return request
     }
@@ -1810,7 +1828,7 @@ final class MediaLibraryController {
     func updatePrefetch(_ descriptors: [MediaRequestDescriptor]) {
         prefetcher?.stopPrefetching()
         prefetcher?.priority = .low
-        let requests = descriptors.compactMap { imageRequest(for: $0, priority: .low) }
+        let requests = descriptors.compactMap { imageRequest(for: $0, priority: .low, isSpeculative: true) }
         prefetcher?.startPrefetching(with: requests)
     }
 
@@ -1837,8 +1855,10 @@ final class MediaLibraryController {
     }
 
     func updateViewerPrefetch(_ descriptors: [MediaRequestDescriptor]) {
+        var seen = Set<MediaRequestDescriptor>()
         let desired = descriptors.compactMap { descriptor -> (MediaRequestDescriptor, ImageRequest)? in
-            imageRequest(for: descriptor).map { (descriptor, $0) }
+            guard seen.insert(descriptor).inserted else { return nil }
+            return imageRequest(for: descriptor, priority: .low, isSpeculative: true).map { (descriptor, $0) }
         }
         let desiredDescriptors = Set(desired.map(\.0))
         let previousDescriptors = Set(viewerPrefetchRequests.keys)
@@ -2629,18 +2649,20 @@ final class MediaLibraryController {
             profileImageCacheTask?.cancel()
             profileImageCacheTask = nil
         }
+        if scope?.cacheNamespace == namespace { lastProfileSync = nil }
         await profileImageCache.remove(namespace: namespace)
         guard scope?.cacheNamespace == namespace else { return }
         cachedProfileImageURL = nil
         profileImageCacheRevision &+= 1
     }
 
-    private func prepareProfileImageCache(
-        scope: MediaAccountScope,
-        session: AccountSession,
-        endpoint: URL?
-    ) {
+    func cancelProfileSync() {
         profileImageCacheTask?.cancel()
+        profileImageCacheTask = nil
+    }
+
+    private func prepareProfileImageCache(scope: MediaAccountScope) {
+        cancelProfileSync()
         if let cachedURL = ProfileImageCache.cachedURLIfPresent(namespace: scope.cacheNamespace),
            cachedProfileImageURL != cachedURL
         {
@@ -2648,9 +2670,14 @@ final class MediaLibraryController {
             profileImageCacheRevision &+= 1
             Self.logger.info("Profile image restored from account cache")
         }
-        guard let endpoint else { return }
+    }
+
+    // 仅由已检查持久暂停状态的索引任务调用。路由恢复和重复资产通知不触发头像轮询。
+    func syncProfileImage(for scope: MediaAccountScope, endpoint: URL) {
+        guard self.scope == scope, activeAPIURL == endpoint, let session, profileImageCacheTask == nil else { return }
+        if let lastProfileSync, lastProfileSync.duration(to: .now) < .seconds(6 * 3600) { return }
         profileImageCacheTask = Task { [weak self] in
-            guard let self else { return }
+            guard let self, !Task.isCancelled else { return }
             let result = await profileImageCache.refresh(
                 namespace: scope.cacheNamespace,
                 userID: session.userID,
@@ -2658,7 +2685,8 @@ final class MediaLibraryController {
                 accessToken: session.accessToken,
                 session: profileImageSession
             )
-            guard !Task.isCancelled, self.scope == scope else { return }
+            guard !Task.isCancelled, self.scope == scope, activeAPIURL == endpoint else { return }
+            lastProfileSync = .now
             switch result {
             case let .stored(url):
                 cachedProfileImageURL = url
@@ -3047,6 +3075,7 @@ private actor ProfileImageCache {
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         do {
             let (data, response) = try await session.data(for: request)
+            try Task.checkCancellation()
             guard let response = response as? HTTPURLResponse else {
                 return .failed("The server returned an invalid response.")
             }

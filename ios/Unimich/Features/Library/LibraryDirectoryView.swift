@@ -286,7 +286,7 @@ final class LibraryDirectoryStore {
         return entries.prefix(forHub ? min(limit, layout.count) : limit).compactMap { entry in
             if case let .place(_, asset) = entry {
                 let descriptor = LibraryCollectionCardMetrics.coverDescriptor(.init(asset), scale: scale)
-                return media.imageRequest(for: descriptor, priority: .low)
+                return media.imageRequest(for: descriptor, priority: .low, isSpeculative: true)
             }
             let size = forHub ? layout.size : cardWidth
             return LibraryDirectoryPortrait.request(for: entry, media: media, pixels: max(1, Int((size * scale).rounded(.up))))

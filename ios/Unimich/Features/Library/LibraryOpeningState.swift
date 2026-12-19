@@ -144,7 +144,7 @@ final class LibraryOpeningState {
     func prepareHistoryRows(media: MediaLibraryController, viewport: LibraryOpeningViewport) {
         let rows = Int(ceil(viewport.listSize.height / 108)) * TimelineGridOrder.openingScreenCount
         let requests = media.exports.jobs.prefix(rows).compactMap {
-            media.imageRequest(for: DownloadsView.thumbnailDescriptor(for: $0, scale: viewport.scale), priority: .low)
+            media.imageRequest(for: DownloadsView.thumbnailDescriptor(for: $0, scale: viewport.scale), priority: .low, isSpeculative: true)
         }
         prefetch(requests, media: media, forHub: false)
     }
@@ -175,7 +175,7 @@ final class LibraryOpeningState {
                     memory.assets.first.flatMap {
                         media.imageRequest(for: TimelineMemoryCardPresentation.coverDescriptor(
                             for: $0, width: width, height: width / LibraryCollectionCardMetrics.aspectRatio, scale: scale
-                        ), priority: .low)
+                        ), priority: .low, isSpeculative: true)
                     }
                 }
                 self.prefetch(requests, media: media, forHub: false)
@@ -346,7 +346,7 @@ final class LibraryOpeningState {
         let (catalog, descriptors) = await withTaskCancellationHandler { await build.value } onCancel: { build.cancel() }
         guard !Task.isCancelled, store.isOpeningWindow, store.semanticContentRevision == revision else { return }
         runtime.preparedOpeningCatalog = catalog
-        prefetch(descriptors.compactMap { media.imageRequest(for: $0, priority: .low) }, media: media, forHub: false)
+        prefetch(descriptors.compactMap { media.imageRequest(for: $0, priority: .low, isSpeculative: true) }, media: media, forHub: false)
     }
 
     private func prefetchCovers(_ covers: [LibraryCoverAsset], media: MediaLibraryController, scale: CGFloat) {
@@ -358,7 +358,7 @@ final class LibraryOpeningState {
     }
 
     private func coverRequests(_ covers: [LibraryCoverAsset], media: MediaLibraryController, scale: CGFloat) -> [ImageRequest] {
-        covers.compactMap { media.imageRequest(for: LibraryCollectionCardMetrics.coverDescriptor($0, scale: scale), priority: .low) }
+        covers.compactMap { media.imageRequest(for: LibraryCollectionCardMetrics.coverDescriptor($0, scale: scale), priority: .low, isSpeculative: true) }
     }
 
     private func prefetch(_ requests: [ImageRequest], media: MediaLibraryController, forHub: Bool) {

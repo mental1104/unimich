@@ -369,17 +369,13 @@ struct AccountSettingsView: View {
         }
         .onDisappear {
             pageTransition?.cancel()
+            connectionLatency.reset()
             if selectedPage == .connection {
                 restoreConnectionDraft()
             }
         }
         .task { appIcons.refresh(); libraryIndex.refreshStoredAccounts() }
-        .task(id: connectionLatencyTargets) {
-            let targets = connectionLatencyTargets
-            guard !targets.isEmpty else { await connectionLatency.run(endpoints: []); return }
-            do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
-            await connectionLatency.run(endpoints: targets)
-        }
+        .onChange(of: connectionLatencyTargets) { _, _ in connectionLatency.reset() }
         .task(id: updatesProfileCardSummaries) {
             guard updatesProfileCardSummaries else { return }
             while !Task.isCancelled {
@@ -1117,7 +1113,13 @@ struct AccountSettingsView: View {
             }
             Button("Add fallback address", systemImage: "plus") { fallbackAddresses.append("") }
                 .font(.footnote).adaptiveGlassButton().buttonBorderShape(.capsule)
-            Text("Use addresses for the same Unimich account. Primary is checked first, then fallbacks. Response times refresh while this page is open.")
+            Button("Check response times", systemImage: "stopwatch") {
+                connectionLatency.check(connectionLatencyTargets)
+            }
+            .font(.footnote).adaptiveGlassButton().buttonBorderShape(.capsule)
+            .disabled(connectionLatencyTargets.isEmpty || connectionLatency.isChecking || isSaving)
+            .accessibilityIdentifier("connection-check-latency")
+            Text("Use addresses for the same Unimich account. Tap Check response times to test each address once.")
                 .font(.footnote).foregroundStyle(.secondary)
             Button { validateAndSaveProfile() } label: {
                 if isSaving {
@@ -1154,8 +1156,7 @@ struct AccountSettingsView: View {
                     Label("Connected", systemImage: "checkmark.circle.fill").labelStyle(.iconOnly).foregroundStyle(.green)
                 }
                 Spacer(minLength: 4)
-                if let endpoint = connectionEndpoint(address) {
-                    let sample = connectionLatency.samples[endpoint] ?? .checking
+                if let endpoint = connectionEndpoint(address), let sample = connectionLatency.samples[endpoint] {
                     Group {
                         switch sample {
                         case let .response(milliseconds):

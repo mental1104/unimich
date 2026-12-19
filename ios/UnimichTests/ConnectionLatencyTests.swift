@@ -24,22 +24,37 @@ struct ConnectionLatencyTests {
         await #expect(throws: URLError.self) { try await probe.measure(endpoint) }
     }
 
-    @Test @MainActor func roundsAreBoundedNonoverlappingAndCancellationStopsThem() async throws {
+    @Test @MainActor func onlyExplicitChecksStartOneBoundedRound() async throws {
         let tracker = ConnectionProbeTracker()
-        let monitor = ConnectionLatencyMonitor(interval: .milliseconds(10)) { endpoint in try await tracker.measure(endpoint) }
+        let monitor = ConnectionLatencyMonitor { endpoint in try await tracker.measure(endpoint) }
         let targets = (1 ... 3).map { URL(string: "https://photos\($0).example/api")! }
-        let work = Task { await monitor.run(endpoints: targets + targets) }
-        try await waitUntil { await tracker.finished >= 6 }
-        work.cancel()
-        await work.value
+        #expect(await tracker.started == 0)
+        monitor.check(targets + targets)
+        monitor.check(targets)
+        try await waitUntil { !monitor.isChecking }
         #expect(await tracker.peak <= 2)
         #expect(await tracker.active == 0)
-        #expect(await tracker.finishedWhenFourthStarted == 3)
+        #expect(await tracker.finished == 3)
         #expect(monitor.samples.count == 3)
         #expect(monitor.samples.values.allSatisfy { $0 == .response(milliseconds: 12) })
-        let count = await tracker.started
+        monitor.check(targets)
+        try await waitUntil { !monitor.isChecking }
+        #expect(await tracker.finishedWhenFourthStarted == 3)
+        #expect(await tracker.finished == 6)
         try await Task.sleep(for: .milliseconds(20))
-        #expect(await tracker.started == count)
+        #expect(await tracker.started == 6)
+    }
+
+    @Test @MainActor func leavingSettingsCancelsQueuedChecks() async throws {
+        let gate = ConnectionProbeGate()
+        let monitor = ConnectionLatencyMonitor { _ in await gate.wait() }
+        let url = try #require(URL(string: "https://old.example/api"))
+        monitor.check([url])
+        try await waitUntil { await gate.started }
+        monitor.reset()
+        await gate.resolve()
+        await Task.yield()
+        #expect(!monitor.isChecking && monitor.samples.isEmpty)
     }
 
     @Test @MainActor func newerTargetsRejectLateOldResults() async throws {

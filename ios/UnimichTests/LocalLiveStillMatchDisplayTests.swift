@@ -47,7 +47,7 @@ import UIKit
         #expect(request.url == nil && response.image.size == CGSize(width: 3, height: 2))
         #expect(response.image.cgImage?.width == 3 && response.image.cgImage?.height == 2)
         #expect(fixture.images.imageRequests == 1 && fixture.images.kinds == [.livePhoto] && fixture.images.videoRequests == 0)
-        #expect(fixture.images.version == .current && fixture.images.network == true && fixture.images.pixels == .init(width: 2048, height: 2048))
+        #expect(fixture.images.version == .current && fixture.images.network == false && fixture.images.pixels == .init(width: 2048, height: 2048))
         #expect(fixture.loader.requests.isEmpty && fixture.media.mediaReadOrigin(assetID: stillDisplayAssetID.uuidString, revision: stillDisplayRevision) == .devicePhotos)
         let afterDisplay = await fixture.remote.reads
         #expect(afterDisplay.metadataCalls == 0 && afterDisplay.assetIDs == [stillDisplayAssetID] && afterDisplay.digests.count == 1)

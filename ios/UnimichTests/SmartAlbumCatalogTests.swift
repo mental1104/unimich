@@ -18,9 +18,11 @@ struct SmartAlbumCatalogTests {
              "isTrashed": false, "originalFileName": "1_%.jpg", "originalPath": path, "width": 1179, "height": 2556,
              "createdAt": date, "fileCreatedAt": date, "localDateTime": date, "exifInfo": ["latitude": 0.0, "longitude": 179.999, "description": "Offline note"], "people": []]
         }
-        let items = [row(first, path: "/root/Test_/1_%.jpg", owner: user),
+        var items = [row(first, path: "/root/Test_/1_%.jpg", owner: user),
                      row(UUID().uuidString, path: "/root/Test_/sub/1_%.jpg", owner: user),
                      row(UUID().uuidString, path: "/root/Test_/1_%.jpg", owner: UUID().uuidString)]
+        let tied = (0 ..< 201).map { _ in UUID().uuidString.lowercased() }
+        items += tied.map { row($0, path: "/other/1_%.jpg", owner: user) }
         try await index.begin(scope: scope, run: run, permit: permit)
         _ = try await index.appendMetadata(JSONSerialization.data(withJSONObject: ["assets": ["items": items]]), run: run)
         _ = try await index.appendTags(JSONSerialization.data(withJSONObject: [["id": tag, "value": "Example"]]), run: run)
@@ -48,6 +50,16 @@ struct SmartAlbumCatalogTests {
             #expect(tile.assetID == first && tile.updatedAt == asset.thumbnailRevision)
             #expect(tile.targetPixels?.width == 233 && tile.targetPixels?.height == 233)
         }
+        let images = try rule(["mediaType": "image"])
+        let page1 = try await index.smartPage(images, cursor: nil, scope: scope, permit: permit)
+        let cursor1 = try #require(page1.cursor)
+        let page2 = try await index.smartPage(images, cursor: cursor1, scope: scope, permit: permit)
+        let cursor2 = try #require(page2.cursor)
+        let page3 = try await index.smartPage(images, cursor: cursor2, scope: scope, permit: permit)
+        let ids = (page1.assets + page2.assets + page3.assets).map(\.id)
+        #expect(ids.count == 203 && ids == ids.sorted() && Set(ids).count == 203)
+        #expect(Set(tied).isSubset(of: Set(ids)))
+        #expect(page3.cursor == nil)
         let selection = AlbumMediaFilter(kind: .photos, ratings: [4, 5], favorites: true)
         let none = try await index.smartPage(tagged, cursor: nil, scope: scope, permit: permit, selection: selection)
         #expect(none.assets.isEmpty)
@@ -62,6 +74,9 @@ struct SmartAlbumCatalogTests {
         let refreshed = try await index.addMissingTags([.init(id: newID, value: "Added")], members: [newID: [first]],
                                                         generation: original.generation, scope: scope, permit: permit)
         #expect(refreshed.generation != original.generation && refreshed.updatedAt == original.updatedAt)
+        await #expect(throws: LocalSearchFailure.self) {
+            _ = try await index.smartPage(images, cursor: cursor1, scope: scope, permit: permit)
+        }
         let after = try await index.smartPage(added, cursor: nil, scope: scope, permit: permit)
         #expect(after.assets.map(\.id) == [first])
         #expect(throws: NativeSearchError.self) { try LocalSmartAlbumFilter(rule(["unknown": true])) }

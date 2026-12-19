@@ -1242,7 +1242,8 @@
 "Use Local Names" = "使用当地地名";
 "Use Natural Aspect Layout" = "按原始比例布局";
 "Use Square Layout" = "使用方形布局";
-"Use addresses for the same Unimich account. Primary is checked first, then fallbacks. Response times refresh while this page is open." = "请填写同一 Unimich 账户的服务器地址。优先检查主地址，再检查备用地址；打开本页时会持续更新响应时间。";
+"Use addresses for the same Unimich account. Tap Check response times to test each address once." = "请填写同一 Unimich 账户的服务器地址。轻点“检测响应时间”可对每个地址测量一次。";
+"Check response times" = "检测响应时间";
 "Use an existing group" = "使用已有分组";
 "Use as album cover" = "设为相簿封面";
 "Use decimal degrees with a period. Coordinates go only to your Unimich server. Clearing coordinates is not supported by this server." = "使用小数点表示的十进制度数，坐标仅发送至你的 Unimich 服务器，此服务器不支持清除坐标。";

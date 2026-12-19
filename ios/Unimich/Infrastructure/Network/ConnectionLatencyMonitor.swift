@@ -69,11 +69,9 @@ final class ConnectionLatencyMonitor {
     typealias Measure = @Sendable (URL) async throws -> Int
     private(set) var samples: [URL: ConnectionLatencySample] = [:]
     private let measure: Measure
-    private let interval: Duration
     private var generation: UInt64 = 0
 
-    init(interval: Duration = .seconds(1), measure: Measure? = nil) {
-        self.interval = interval
+    init(measure: Measure? = nil) {
         if let measure {
             self.measure = measure
         } else {
@@ -82,48 +80,59 @@ final class ConnectionLatencyMonitor {
         }
     }
 
-    /// The view owns this task. Cancelling it cancels outstanding probes and
-    /// the cadence wait; a newer target list invalidates late older results.
+    private var work: Task<Void, Never>?
+
+    func check(_ endpoints: [URL]) {
+        guard work == nil, !endpoints.isEmpty else { return }
+        work = Task { [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            await run(endpoints: endpoints)
+            if !Task.isCancelled { work = nil }
+        }
+    }
+
+    func reset() {
+        generation &+= 1
+        work?.cancel()
+        work = nil
+        samples.removeAll()
+    }
+
+    var isChecking: Bool { work != nil }
+
+    /// 一次点击只检测一轮。地址变更或离开页面会取消请求并丢弃迟到的结果。
     func run(endpoints: [URL]) async {
+        guard !Task.isCancelled else { return }
         generation &+= 1
         let current = generation
         var seen = Set<URL>()
         let targets = endpoints.filter { seen.insert($0).inserted }
-        samples = samples.filter { seen.contains($0.key) }
-        for target in targets where samples[target] == nil {
-            samples[target] = .checking
-        }
+        samples = Dictionary(uniqueKeysWithValues: targets.map { ($0, .checking) })
         guard !targets.isEmpty else { return }
         let measure = measure
-        while !Task.isCancelled, generation == current {
-            let started = ContinuousClock.now
-            await withTaskGroup(of: (URL, ConnectionLatencySample?).self) { group in
-                var iterator = targets.makeIterator()
-                func enqueue(_ target: URL) {
-                    group.addTask {
-                        do { return try await (target, .response(milliseconds: measure(target))) }
-                        catch is CancellationError { return (target, nil) }
-                        catch { return (target, .unavailable) }
-                    }
-                }
-                for _ in 0 ..< 2 {
-                    if let target = iterator.next() {
-                        enqueue(target)
-                    }
-                }
-                while let (target, sample) = await group.next() {
-                    guard !Task.isCancelled, generation == current else { group.cancelAll(); break }
-                    if let sample {
-                        samples[target] = sample
-                    }
-                    if let next = iterator.next() {
-                        enqueue(next)
-                    }
+        await withTaskGroup(of: (URL, ConnectionLatencySample?).self) { group in
+            var iterator = targets.makeIterator()
+            func enqueue(_ target: URL) {
+                group.addTask {
+                    do { return try await (target, .response(milliseconds: measure(target))) }
+                    catch is CancellationError { return (target, nil) }
+                    catch { return (target, .unavailable) }
                 }
             }
-            guard !Task.isCancelled, generation == current else { return }
-            let delay = max(Duration.zero, interval - started.duration(to: .now))
-            do { try await Task.sleep(for: delay) } catch { return }
+            for _ in 0 ..< 2 {
+                if let target = iterator.next() {
+                    enqueue(target)
+                }
+            }
+            while let (target, sample) = await group.next() {
+                guard !Task.isCancelled, generation == current else { group.cancelAll(); break }
+                if let sample {
+                    samples[target] = sample
+                }
+                if let next = iterator.next() {
+                    enqueue(next)
+                }
+            }
         }
     }
 }

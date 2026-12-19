@@ -9,6 +9,55 @@ import UIKit
 @Suite("Offline thumbnail cache", .serialized)
 @MainActor
 struct MediaOfflineThumbnailTests {
+    @Test func connectedPrefetchUsesOnlyLocalDataAndRejectsOriginals() async throws {
+        let session = makeSession()
+        let loader = OfflineThumbnailLoader(data: jpeg())
+        let media = serverCacheClient(loader: loader)
+        media.configure(session: session, activeEndpoint: session.apiURL)
+        defer { media.clearAll() }
+        let pipeline = try #require(media.pipeline)
+        let tile = thumbnail()
+        func descriptor(_ type: MediaDerivative) -> MediaRequestDescriptor {
+            .init(assetID: tile.assetID, updatedAt: tile.updatedAt, derivative: type, targetPixels: tile.targetPixels)
+        }
+        let preview = descriptor(.preview)
+        media.updatePrefetch([tile])
+        media.updateViewerPrefetch([preview, preview])
+        for item in [tile, preview] {
+            let request = try #require(media.imageRequest(for: item, priority: .low, isSpeculative: true))
+            #expect(request.options.contains(.returnCacheDataDontLoad))
+            #expect(request.url == nil)
+            try await expectCacheMiss(request, pipeline: pipeline)
+            let visible = try #require(media.imageRequest(for: item))
+            pipeline.cache.storeCachedData(jpeg(), for: visible)
+            _ = try await pipeline.imageTask(with: request).response
+        }
+        for type in [MediaDerivative.original, .fullSize, .videoPlayback] {
+            #expect(media.imageRequest(for: descriptor(type), isSpeculative: true) == nil)
+        }
+        media.cancelPrefetching()
+        media.cancelViewerPrefetching()
+        #expect(loader.loadCount == 0)
+    }
+
+    @Test func directoryPortraitMissesStayOfflineWithActiveRoute() async throws {
+        let session = makeSession()
+        let loader = OfflineThumbnailLoader(data: jpeg())
+        let media = serverCacheClient(loader: loader)
+        media.configure(session: session, activeEndpoint: session.apiURL)
+        defer { media.clearAll() }
+        let pipeline = try #require(media.pipeline)
+        let person = LibraryPerson(id: "person", name: "Person", updatedAt: .now)
+        let partner = LibraryPartner(id: "partner", name: "Partner", hasProfileImage: true, profileChangedAt: .now)
+        let face = try #require(media.personThumbnailRequest(person, pixels: 128))
+        let avatar = try #require(media.partnerProfileRequest(partner, pixels: 128))
+        for request in [face, avatar] {
+            #expect(request.options.contains(.returnCacheDataDontLoad))
+            try await expectCacheMiss(request, pipeline: pipeline)
+        }
+        #expect(loader.loadCount == 0)
+    }
+
     @Test func onlineAlbumGridNeverDownloadsOnCacheMissAndReadsLocalFiles() async throws {
         let session = makeSession()
         let loader = OfflineThumbnailLoader(data: jpeg())

@@ -416,14 +416,13 @@ final class SavedPhotosLibrary: NSObject {
         return Snapshot(state: .ready, title: album.localizedTitle ?? "Remmich", albumID: album.localIdentifier, items: items)
     }
 
-    nonisolated static func image(_ item: SavedPhoto, pixels: CGSize, fit: Bool = false,
-                                  network: Bool = false) async throws -> UIImage?
+    nonisolated static func image(_ item: SavedPhoto, pixels: CGSize, fit: Bool = false) async throws -> UIImage?
     {
         let request = PhotoResourceRead<UIImage>()
         let options = PHImageRequestOptions()
         options.deliveryMode = .highQualityFormat
         options.resizeMode = .fast
-        options.isNetworkAccessAllowed = network
+        options.isNetworkAccessAllowed = false
         let manager = PHImageManager.default()
         return try await withTaskCancellationHandler {
             try Task.checkCancellation()
@@ -442,10 +441,10 @@ final class SavedPhotosLibrary: NSObject {
         } onCancel: { request.cancel() }
     }
 
-    nonisolated static func video(_ item: SavedPhoto, network: Bool) async throws -> AVPlayerItem? {
+    nonisolated static func video(_ item: SavedPhoto) async throws -> AVPlayerItem? {
         let request = PhotoResourceRead<AVPlayerItem>()
         let options = PHVideoRequestOptions()
-        options.isNetworkAccessAllowed = network
+        options.isNetworkAccessAllowed = false
         let manager = PHImageManager.default()
         return try await withTaskCancellationHandler {
             try Task.checkCancellation()
@@ -494,7 +493,7 @@ final class SavedPhotosLibrary: NSObject {
         let options = PHImageRequestOptions()
         options.version = .original
         options.deliveryMode = .highQualityFormat
-        options.isNetworkAccessAllowed = true
+        options.isNetworkAccessAllowed = false
         let manager = PHImageManager.default()
         let data: Data? = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
@@ -515,7 +514,7 @@ final class SavedPhotosLibrary: NSObject {
         let name = (resource.originalFilename as NSString).lastPathComponent
         let url = directory.appending(path: name.isEmpty || name == "." || name == ".." ? "Media" : name)
         let options = PHAssetResourceRequestOptions()
-        options.isNetworkAccessAllowed = true
+        options.isNetworkAccessAllowed = false
         let file = MediaShareFile(url: url, directory: directory, files: files)
         try Task.checkCancellation()
         try await PHAssetResourceManager.default().writeData(for: resource, toFile: url, options: options)

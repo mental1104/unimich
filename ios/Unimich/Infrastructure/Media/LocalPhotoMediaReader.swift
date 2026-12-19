@@ -12,7 +12,7 @@ import UIKit
 
 /// 本机current媒体展示边界；nil仅表示当前本机不可读，取消或调用方代际错误必须抛出，不能触发旧账户回源。
 @MainActor protocol LocalPhotoMediaReading: Sendable {
-    /// 仅由当前选中图片的详情页触发，可从iCloud取原图；不供网格预取或备份匹配使用。
+    /// 仅由当前选中图片的详情页触发，仅读本机原图；不供网格预取或备份匹配使用。
     func original(for expected: LocalPhotoIdentity, validateContext: @MainActor () throws -> Void) async throws -> UIImage?
     /// 已确认Photos对象的当前身份；nil表示当前授权下对象不存在。
     func currentIdentity(for expected: LocalPhotoIdentity, validateContext: @MainActor () throws -> Void) throws -> LocalPhotoIdentity?
@@ -99,13 +99,13 @@ nonisolated struct LocalPhotoMediaRequest: Sendable {
     let cancel: @Sendable () -> Void
 }
 
-/// 隔离系统读取点以测试真实reader时序；默认实现只使用公开PhotoKit，options由reader构造，仅展示可从iCloud取图。
+/// 隔离系统读取点以测试真实reader时序；默认实现只使用公开PhotoKit，options由reader构造，展示不触发iCloud下载。
 @MainActor protocol LocalPhotoMediaRequesting: Sendable {
     /// localIdentifier是当前设备Photos身份；返回当前公开观察，权限不足或对象消失返回nil。
     func observation(for localIdentifier: String) -> LocalPhotoMediaObservation?
     func cachedObservation(for localIdentifier: String) -> LocalPhotoMediaObservation?
     func prepareObservation(for localIdentifier: String) async throws -> LocalPhotoMediaObservation?
-    /// expected限定当前源版本，targetPixels为界面像素，options由展示策略允许iCloud；任意线程多次result由上层gate收束，nil表示未启动。
+    /// expected限定当前源版本，targetPixels为界面像素，options禁止iCloud下载；任意线程多次result由上层gate收束，nil表示未启动。
     func requestImage(for expected: LocalPhotoIdentity, targetPixels: MediaPixelSize, options: PHImageRequestOptions,
                       result: @escaping @Sendable (LocalPhotoImageDelivery) -> Void) -> LocalPhotoMediaRequest?
     /// The caller has just prepared the current observation asynchronously; production must not fetch PHAsset here.
@@ -155,7 +155,7 @@ extension LocalPhotoMediaRequesting {
     private let driver: any LocalPhotoMediaRequesting
     private let timeout: Duration
 
-    /// driver默认真实PhotoKit，timeout限制Photos/iCloud展示等待；nil不代表允许转向Immich。
+    /// driver默认真实PhotoKit，timeout限制Photos展示等待；nil不代表允许转向Immich。
     init(driver: any LocalPhotoMediaRequesting = PhotoKitLocalPhotoMediaDriver(), timeout: Duration = .seconds(20)) {
         self.driver = driver
         self.timeout = max(.milliseconds(1), timeout)
@@ -177,7 +177,7 @@ extension LocalPhotoMediaRequesting {
     func offlineThumbnail(for expected: LocalPhotoIdentity, targetPixels: MediaPixelSize,
                           validateContext: @MainActor () throws -> Void) async throws -> UIImage?
     {
-        try await readImage(for: expected, targetPixels: targetPixels, acceptsDegraded: true, network: false, validateContext: validateContext)
+        try await readImage(for: expected, targetPixels: targetPixels, acceptsDegraded: true, validateContext: validateContext)
     }
 
     func original(for expected: LocalPhotoIdentity, validateContext: @MainActor () throws -> Void) async throws -> UIImage? {
@@ -226,7 +226,7 @@ extension LocalPhotoMediaRequesting {
         return "\(value.identity.localIdentifier)|\(modified.timeIntervalSinceReferenceDate)|\(value.adjustmentTime?.timeIntervalSinceReferenceDate ?? -1)|\(value.hasAdjustments)|\(value.pixelWidth)x\(value.pixelHeight)|\(value.duration)|\(value.mediaSubtypes)|\(value.access)"
     }
 
-    private func readImage(for expected: LocalPhotoIdentity, targetPixels: MediaPixelSize, acceptsDegraded: Bool, original: Bool = false, network: Bool = true,
+    private func readImage(for expected: LocalPhotoIdentity, targetPixels: MediaPixelSize, acceptsDegraded: Bool, original: Bool = false,
                            validateContext: @MainActor () throws -> Void) async throws -> UIImage?
     {
         try checkContext(validateContext)
@@ -247,7 +247,7 @@ extension LocalPhotoMediaRequesting {
                 options.version = original ? .original : .current
                 options.deliveryMode = acceptsDegraded ? .opportunistic : .highQualityFormat
                 options.resizeMode = .fast
-                options.isNetworkAccessAllowed = network
+                options.isNetworkAccessAllowed = false
                 let receive: @Sendable (LocalPhotoImageDelivery) -> Void = { delivery in
                     if delivery.failed {
                         read.finish(nil)
@@ -291,7 +291,7 @@ extension LocalPhotoMediaRequesting {
                 guard !Task.isCancelled else { read.cancel(); return }
                 let options = PHVideoRequestOptions()
                 options.version = .current
-                options.isNetworkAccessAllowed = true
+                options.isNetworkAccessAllowed = false
                 let request = driver.requestPreparedPlayerItem(for: before.identity, options: options) { read.finish($0) }
                 if let request {
                     read.install(request.cancel)
@@ -612,7 +612,7 @@ nonisolated struct LocalPhotoPreparedMediaObservation: Sendable {
                      pixelWidth: asset.pixelWidth, pixelHeight: asset.pixelHeight, duration: asset.duration, mediaSubtypes: asset.mediaSubtypes.rawValue)
     }
 
-    /// options由真实展示reader固定current/original，可由Photos取iCloud；result只接收图片/质量状态，不发布原始PhotoKit错误正文。
+    /// options由真实展示reader固定current/original，禁止隐式iCloud下载；result只接收图片/质量状态，不发布原始PhotoKit错误正文。
     func requestImage(for expected: LocalPhotoIdentity, targetPixels: MediaPixelSize, options: PHImageRequestOptions,
                       result: @escaping @Sendable (LocalPhotoImageDelivery) -> Void) -> LocalPhotoMediaRequest?
     {
@@ -645,14 +645,14 @@ nonisolated struct LocalPhotoPreparedMediaObservation: Sendable {
     {
         guard expected.mediaKind == .video,
               let asset = observationCache.preparedAsset(for: expected, access: access()),
-              options.version == .current, options.isNetworkAccessAllowed else { return nil }
+              options.version == .current, !options.isNetworkAccessAllowed else { return nil }
         return requestPlayerItem(asset: asset, options: options, result: result)
     }
 
     func requestPlayerItem(for expected: LocalPhotoIdentity, options: PHVideoRequestOptions,
                            result: @escaping @Sendable (AVPlayerItem?) -> Void) -> LocalPhotoMediaRequest?
     {
-        guard expected.mediaKind == .video, let asset = asset(expected), options.version == .current, options.isNetworkAccessAllowed else { return nil }
+        guard expected.mediaKind == .video, let asset = asset(expected), options.version == .current, !options.isNetworkAccessAllowed else { return nil }
         return requestPlayerItem(asset: asset, options: options, result: result)
     }
 

@@ -1242,7 +1242,8 @@
 "Use Local Names" = "Use Local Names";
 "Use Natural Aspect Layout" = "Use Natural Aspect Layout";
 "Use Square Layout" = "Use Square Layout";
-"Use addresses for the same Unimich account. Primary is checked first, then fallbacks. Response times refresh while this page is open." = "Use addresses for the same Unimich account. Primary is checked first, then fallbacks. Response times refresh while this page is open.";
+"Use addresses for the same Unimich account. Tap Check response times to test each address once." = "Use addresses for the same Unimich account. Tap Check response times to test each address once.";
+"Check response times" = "Check response times";
 "Use an existing group" = "Use an existing group";
 "Use as album cover" = "Use as album cover";
 "Use decimal degrees with a period. Coordinates go only to your Unimich server. Clearing coordinates is not supported by this server." = "Use decimal degrees with a period. Coordinates go only to your Unimich server. Clearing coordinates is not supported by this server.";

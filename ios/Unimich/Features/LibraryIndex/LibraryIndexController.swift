@@ -764,6 +764,7 @@ final class LibraryIndexController {
     func pause() {
         guard let scope, status == .indexing else { return }
         indexPaused = true
+        media?.cancelProfileSync()
         runID &+= 1
         completedElapsed = startedAt.map { Date().timeIntervalSince($0) }
         task?.cancel()
@@ -1251,6 +1252,7 @@ final class LibraryIndexController {
 
     /// 停止当前网络run及日期意图；cancelBootstrapCatalogs为true时也取消分组构建，保留已接受数据供离线使用。
     private func suspend(cancelBootstrapCatalogs: Bool) {
+        media?.cancelProfileSync()
         albumIndex.suspend()
         collections.suspend()
         stopPlaceWork(preservingTransfers: true)
@@ -1529,6 +1531,9 @@ final class LibraryIndexController {
                     status = .paused
                     task = nil
                     return
+                }
+                if !refreshOnly, let dateEndpoint {
+                    media?.syncProfileImage(for: scope, endpoint: dateEndpoint)
                 }
                 if resetTransfers {
                     await transfers?.finishIndexPass(namespace: scope.cacheNamespace)

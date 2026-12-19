@@ -680,7 +680,7 @@ final class VideoPlaybackSession {
 
     private func savedVideoItem(in library: SavedPhotosLibrary) async throws -> AVPlayerItem {
         guard let asset = library.item(timelineID: assetID),
-              let item = try await SavedPhotosLibrary.video(asset, network: true)
+              let item = try await SavedPhotosLibrary.video(asset)
         else { throw SavedPhotosMediaError.unavailable }
         return item
     }

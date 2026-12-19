@@ -77,3 +77,12 @@ Mac mini、Node 26.13.1，在 ios/ 执行 `node Scripts/benchmark-smart-page.mjs
 | 100000 | 20.984/27.343/28.764 | 0.053/0.098/0.129 |
 
 仅比较取页 SQL。未包含 Swift 端游标校验、打开数据库、解码、过滤复杂规则、实际闪存、网格渲染或真机能耗。普通搜索和外部成员快照不在本次测量内。
+
+### 2026-12-19 第一轮离线与分页回归
+
+在 iPhone 17e 模拟器 iOS 27.2 运行 SmartAlbumCatalogTests、NativeSearchStoreTests、MediaOfflineThumbnailTests、LocalMediaNukeRoutingTests、LocalPhotoMediaReaderTests、LocalLiveStillMatchDisplayTests 和 ConnectionLatencyTests，合计 87 项通过。会话 localfirst1219 的 20261219T131747.189636-43186.xcresult 对应此轮。
+
+- P0 智能相簿本地规则三页 203 项同时间资产无重复，更新代际后旧游标失效。成员快照及普通搜索的 OFFSET 仍需单独优化。
+- P0 预取、P1 目录头像使用已激活路由的注入式 Nuke 加载器验证，缓存缺失不触发该加载器。PhotoKit 驱动验证本机图、视频及 Live 静态帧不允许网络。真实 iCloud 状态、显式云端打开与未同步头像待补。
+- 设置页取消自动循环测速，手动测试去重、两路并发、取消及代际验证通过。账户头像更新移入索引同步。
+- 普通可见网格的旧测试仍会验证路由到达后可下载，不能据此宣称全程离线。下一步核对可见项、关联证据、地图、详情、暂停与重连。

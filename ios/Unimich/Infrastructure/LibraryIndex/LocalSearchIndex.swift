@@ -386,11 +386,15 @@ extension LocalSearchIndex {
         guard FileManager.default.fileExists(atPath: file(scope).path) else { throw LocalSearchFailure.unavailable }
         let db = try LocalSearchDatabase(file(scope), create: false)
         let generation = try status(db).generation.uuidString
-        var offset = 0
+        var anchor: String?
         if let cursor {
-            let parts = cursor.split(separator: ":")
-            guard parts.count == 2, parts[0] == generation, let value = Int(parts[1]), value > 0 else { throw LocalSearchFailure.changedSnapshot }
-            offset = value
+            let prefix = "\(generation):after:"
+            guard cursor.hasPrefix(prefix) else { throw LocalSearchFailure.changedSnapshot }
+            let id = String(cursor.dropFirst(prefix.count))
+            guard !id.isEmpty, try !db.rows("SELECT 1 FROM assets WHERE id=?", [id]).isEmpty else {
+                throw LocalSearchFailure.changedSnapshot
+            }
+            anchor = id
         }
         if !filter.tags.isEmpty {
             let available = try Set(db.rows("SELECT id FROM tags").map { $0[0] })
@@ -426,14 +430,27 @@ extension LocalSearchIndex {
             }
         }
         // 智能相簿只读本人的索引，不合入共享时间线，也不按页面请求网络。
-        let rows = try db.rows("""
-        SELECT summary FROM assets WHERE (\(filter.predicate)) AND lower(json_extract(doc,'$.ownerId'))=?\(conditions)
-        ORDER BY capture DESC,id LIMIT 101 OFFSET ?
-        """, arguments + [String(offset)])
+        // 分两次利用 capture_sort，避免大批同秒照片重复扫描。时间留在 SQLite 内比较，保留亚秒精度。
+        func page(_ clause: String, _ values: [String], limit: Int) throws -> [[String]] {
+            try db.rows("""
+            SELECT summary,id FROM assets WHERE (\(filter.predicate)) AND lower(json_extract(doc,'$.ownerId'))=?\(conditions) \(clause)
+            ORDER BY capture DESC,id LIMIT ?
+            """, arguments + values + [String(limit)])
+        }
+        var rows: [[String]]
+        if let anchor {
+            rows = try page("AND capture=(SELECT capture FROM assets WHERE id=?) AND id>?", [anchor, anchor], limit: 101)
+            if rows.count < 101 {
+                let remaining = 101 - rows.count
+                rows += try page("AND capture<(SELECT capture FROM assets WHERE id=?)", [anchor], limit: remaining)
+            }
+        } else {
+            rows = try page("", [], limit: 101)
+        }
         let assets = try rows.prefix(100).map { try JSONDecoder().decode(TimelineAssetSummary.self, from: Data($0[0].utf8)) }
         try current(permit)
         try Task.checkCancellation()
-        return (assets, rows.count > 100 ? "\(generation):\(offset + 100)" : nil)
+        return (assets, rows.count > 100 ? "\(generation):after:\(rows[99][1])" : nil)
     }
 }
 
