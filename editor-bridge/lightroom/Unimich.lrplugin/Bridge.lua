@@ -77,6 +77,7 @@ local function ingest(cat, body)
     return #photos
 end
 
+local render
 function bridge.listen()
     files.createAllDirectories(root)
     local session = uuid.generateUUID()
@@ -95,6 +96,7 @@ function bridge.listen()
             end
             files.delete(request)
         end
+        require('Annual').poll(cat, session, root, originals, read, validID, write, render)
         tasks.sleep(1)
     end
 end
@@ -110,10 +112,10 @@ local function source(photo)
     return site, id
 end
 
-local function render(photo)
+render = function(photo, destination)
     local site, id = source(photo)
     local token = uuid.generateUUID()
-    local dir = root .. token
+    local dir = destination and paths.parent(destination) .. '/' .. token or root .. token
     files.createAllDirectories(dir)
     local session = import('LrExportSession') {
         photosToExport = {photo},
@@ -127,7 +129,7 @@ local function render(photo)
     for _, rendition in session:renditions() do
         local ok, path = rendition:waitForRender()
         assert(ok and paths.parent(path) == dir, '渲染失败。')
-        assert(files.move(path, root .. site .. '_' .. id .. '_' .. token .. '.jpg'))
+        assert(files.move(path, destination or root .. site .. '_' .. id .. '_' .. token .. '.jpg'))
         files.delete(dir)
         return
     end

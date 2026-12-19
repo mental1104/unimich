@@ -1,3 +1,7 @@
+2026-12-19 | Lightroom Classic 选片器批量编辑与参数恢复
+- 基于 dev ad375f560，未同步上游。沿用 Fork 的选片器 UUID 挂载、图库身份、插件元数据和原有手动 JPEG 回传。editor-bridge/lightroom 增加独立 Catalog 指定、快照、读回调整、全尺寸 sRGB 导出、编辑 UUID 重入检查和恢复提交。无服务端 API、数据库或 Web 和移动端改动。
+- Lua 5.1 模拟导入、导出、重入和目录保护通过，Python 3.9 test_submit 参数提交、跨来源拒绝及恢复编码通过。Mac Lightroom Classic 16.0.1 经选片器导入后，实机完成 DNG 基准快照、读回及 JPEG 导出，sips 确认 sRGB。尚未验证所有机型、AI 蒙版和跨机器恢复。异常时停发任务并换回旧插件，保留工程包与目录快照。
+
 2026-12-19 | 选片器 Lightroom 照片级编辑与幂等回传
 - 基于 dev 82fb46751，沿用 Immich v3.4.2，未同步上游。editor-bridge/cmd/lrpublish 与 selection 复用工作台父版本、草稿、提交和资产接口，核对选片器请求、调整和成片摘要，断线后按编辑 ID 恢复并保存回执。保留既有手动上传流程，未改服务端 API、数据库、Web 或移动客户端。
 - macOS Go 1.27.4 下 go test ./...、go vet ./...、go build ./cmd/lrpublish 通过。模拟服务覆盖断线、错误成片、重复提交及调整变更。真实 Lightroom 渲染、站点回传与恢复尚未验证。回退时停用命令并保留工程包和已有版本。

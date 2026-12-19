@@ -35,7 +35,7 @@ local warning
 local sdk = {
     LrApplication={activeCatalog=function() return cat end}, LrFileUtils=files,
     LrPathUtils={getStandardFilePath=function() return '/test' end,parent=function(p) return p:match('(.+)/') end},
-    LrTasks={pcall=pcall,sleep=function() unimichRunning=false end,startAsyncTask=function(fn) fn() end},
+    LrTasks={pcall=pcall,yield=function() end,sleep=function() unimichRunning=false end,startAsyncTask=function(fn) fn() end},
     LrDialogs={message=function(_,text,kind) if kind=='warning' then warning=text end end},
     LrUUID={generateUUID=function() return token end},
     LrExportSession=function(opts)
@@ -50,7 +50,7 @@ local sdk = {
 function import(name) return assert(sdk[name]) end
 io.open=function(path,mode)
     if mode=='rb' and not disk[path] then return nil end
-    return {read=function() return disk[path] end, write=function(_,v) disk[path]=v end, close=function() end}
+    return {read=function() return disk[path] end, write=function(_,v) disk[path]=v; return true end, close=function() return true end}
 end
 local bridge=require 'Bridge'
 disk[root..'site']=site
@@ -75,3 +75,37 @@ selected[1].path='/other/'..id..'.jpg'
 bridge.run('save')
 assert(warning and warning:find('重新链接'))
 print('Lightroom simulated import, repeat, export and relink checks passed')
+
+assert(request(id..'.jpg')=='OK 1')
+local photo=selected[1]
+photo.path='/test/NAS/UnimichUUID/Originals/'..id..'.jpg'
+local settings, snapshots={}, {}
+function cat:getPath() return '/test/annual.lrcat' end
+function photo:getDevelopSettings() return settings end
+function photo:createDevelopSnapshot(label,replace)
+    assert(not replace and not snapshots[label])
+    snapshots[label]=settings
+    return true
+end
+function photo:applyDevelopSettings(t) settings=t end
+local function annual(edit, catalog)
+    local dir=root..'annual/'..edit..'/'
+    disk[root..token..'.annual']=edit
+    disk[dir..'request']=site..'\n'..catalog..'\n'..id..'.jpg\n'..edit..'\n'..
+        't3\ns4578706f7375726532303132\nn0.5\ns61\nt2\nn1\nb1\nn2\ns22\ns62\ns\n'
+    unimichRunning=true
+    bridge.listen()
+    assert(not disk[root..token..'.annual'])
+    return dir
+end
+local bad=annual(id,'/other.lrcat')
+assert(disk[bad..'error']:find('mismatch') and not next(snapshots))
+local d=annual(token,cat:getPath())
+assert(disk[d..'done']==token,disk[d..'error'])
+assert(disk[d..'result.jpg']=='rendered')
+assert(disk[d..'develop.json']=='{"Exposure2012":0.5,"a":[true,"\\u0022"],"b":""}')
+assert(snapshots['Unimich '..token]==settings)
+assert(snapshots['Unimich '..token..' before']~=settings)
+annual(token,cat:getPath())
+assert(not disk[d..'error'])
+print('Annual snapshot, export, repeat and catalog guard checks passed')
