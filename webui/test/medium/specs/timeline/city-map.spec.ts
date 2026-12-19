@@ -48,10 +48,10 @@ test('lights all of Shenzhen across districts, excludes other cities and selects
   const map = page.locator('.photo-map');
   await map.getByRole('button', { name: 'city', exact: true }).click();
   const summary = page.getByTestId('city-summary');
-  const small = summary.getByRole('checkbox', { name: 'map_city_show_small' });
-  await expect(small).toBeVisible();
+  const minimum = summary.getByRole('combobox', { name: 'map_city_minimum' });
+  await expect(minimum).toHaveValue('10');
   await expect(summary.locator('button[data-city]')).toHaveCount(0);
-  await small.check();
+  await minimum.selectOption('1');
   await expect(summary.locator('button[data-city]')).toHaveCount(3);
   await expect(summary.locator('[data-city="440300"] b')).toHaveText('3');
   await expect(summary.locator('[data-city="440100"] b')).toHaveText('1');
@@ -123,18 +123,64 @@ test('city layer includes ten photos and videos combined and can reveal nine wit
   const map = page.locator('.photo-map');
   await map.getByRole('button', { name: 'city', exact: true }).click();
   const summary = page.getByTestId('city-summary');
-  const small = summary.getByRole('checkbox', { name: 'map_city_show_small' });
+  const minimum = summary.getByRole('combobox', { name: 'map_city_minimum' });
   const shenzhen = map.locator('.city-label').filter({ hasText: 'Shenzhen' });
   await expect(summary.locator('[data-city="440100"] b')).toHaveText('10');
   await expect(summary.locator('[data-city="440300"]')).toHaveCount(0);
   await expect(shenzhen).toHaveCount(0);
   await expect(summary.locator('.scale div').first()).toHaveText('10+');
-  await small.check();
+  await minimum.selectOption('1');
   await expect(summary.locator('[data-city="440300"] b')).toHaveText('9');
   await expect(shenzhen).toBeVisible();
   await expect(summary.locator('.scale div').first()).toHaveText('1+');
-  await small.uncheck();
+  await minimum.selectOption('10');
   await expect(shenzhen).toHaveCount(0);
   await expect(summary.locator('[data-city]')).toHaveCount(1);
   expect(api.getMapMarkers.calls).toHaveLength(1);
+});
+
+test('city minimum remembers the last choice across modes and page loads', async ({ page, api }) => {
+  const points = [
+    [114.06, 22.54, 19],
+    [113.31, 23.13, 20],
+    [121.4, 31.2, 50],
+    [114.16, 22.28, 100],
+  ];
+  const markers = points.flatMap(([lon, lat, count]) =>
+    Array.from({ length: count }, () => ({
+      id: crypto.randomUUID(),
+      lat,
+      lon,
+      city: null,
+      state: null,
+      country: null,
+    })),
+  );
+  api.on({ getMapMarkers: () => ({ json: markers }) });
+  await page.goto(Route.map());
+  const summary = page.getByTestId('city-summary');
+  const minimum = summary.getByRole('combobox', { name: 'map_city_minimum' });
+  const rows = summary.locator('[data-city] b');
+  await expect(minimum).toHaveValue('10');
+  await expect(rows).toHaveText(['100', '50', '20', '19']);
+  await minimum.selectOption('20');
+  await expect(rows).toHaveText(['100', '50', '20']);
+  await minimum.selectOption('100');
+  await expect(rows).toHaveText(['100']);
+  await expect(summary.locator('.scale div').filter({ hasText: /^100\+$/ })).toHaveCount(1);
+  await minimum.selectOption('50');
+  await expect(rows).toHaveText(['100', '50']);
+  expect(api.getMapMarkers.calls).toHaveLength(1);
+  const map = page.locator('.photo-map');
+  await map.getByRole('button', { name: 'photos', exact: true }).click();
+  await expect(summary).toHaveCount(0);
+  await map.getByRole('button', { name: 'city', exact: true }).click();
+  await expect(minimum).toHaveValue('50');
+  await page.goto(Route.map());
+  await expect(minimum).toHaveValue('50');
+  await expect(rows).toHaveText(['100', '50']);
+  await minimum.selectOption('1');
+  await page.goto(Route.map());
+  await expect(minimum).toHaveValue('1');
+  await expect(rows).toHaveCount(4);
 });

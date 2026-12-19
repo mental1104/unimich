@@ -15,6 +15,7 @@ type Scope =
   | `person:${string}`;
 type Option =
   | 'sort'
+  | 'cityMinimum'
   | 'ratings'
   | 'media'
   | 'favorites'

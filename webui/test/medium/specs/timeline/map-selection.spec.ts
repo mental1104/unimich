@@ -168,7 +168,7 @@ test('opens in city mode and switches to photos, count and density without fetch
   await page.goto(Route.map());
   const map = page.locator('.photo-map');
   await expect(map.getByRole('button', { name: 'city', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('checkbox', { name: 'map_city_show_small' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'map_city_minimum' })).toBeVisible();
   await expect(page.getByTestId('city-summary').locator('[data-city]')).toHaveCount(0);
   await map.getByRole('button', { name: 'photos', exact: true }).click();
   const pins = map.locator('.maplibregl-marker');

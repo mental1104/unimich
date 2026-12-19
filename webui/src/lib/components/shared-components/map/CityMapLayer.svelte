@@ -1,5 +1,6 @@
 <script lang="ts">
   import { lang } from '#lib/stores/preferences.store.ts';
+  import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import { cityScale, type CityFeature, type CityMapResult } from '#lib/utils/city-map.ts';
   import type { MapMarkerResponseDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
@@ -27,13 +28,17 @@
   let hover = $state<string>();
   const number = $derived(new Intl.NumberFormat($lang));
   const compact = $derived(new Intl.NumberFormat($lang, { notation: 'compact' }));
-  const minimumAssets = 10;
-  let showSmallCities = $state(false);
+  const thresholds = [1, 10, 20, 50, 100];
+  const preferences = $derived(browsePreferences('map'));
+  let minimumAssets = $derived.by(() => {
+    const saved = Number(preferences.read('cityMinimum'));
+    return thresholds.includes(saved) ? saved : 10;
+  });
+  // 选择 100+ 时，去掉已无对应城市的第一档，避免重复标注。
+  const scale = $derived(cityScale.filter((_, index) => (cityScale[index + 1]?.minimum ?? Infinity) > minimumAssets));
   const allCities = $derived(result?.cities.features ?? []);
   // 只筛选城市图层，保留原始区划索引和全部标记，供点选和切换模式使用。
-  const cities = $derived(
-    showSmallCities ? allCities : allCities.filter(({ properties }) => properties.count >= minimumAssets),
-  );
+  const cities = $derived(allCities.filter(({ properties }) => properties.count >= minimumAssets));
   const cityData = $derived({ type: 'FeatureCollection' as const, features: cities });
 
   const hoveredCity = $derived(cities.find(({ properties }) => properties.code === hover));
@@ -158,20 +163,27 @@
       </button>
       {#if expanded}
         <div class="scale">
-          {#each cityScale as step (step.minimum)}
+          {#each scale as step (step.minimum)}
             <div>
-              <i style:background={step.color}></i>{compact.format(
-                showSmallCities ? step.minimum : Math.max(minimumAssets, step.minimum),
-              )}+
+              <i style:background={step.color}></i>{compact.format(Math.max(minimumAssets, step.minimum))}+
             </div>
           {/each}
         </div>
-        {#if allCities.some(({ properties }) => properties.count < minimumAssets)}
-          <label class="small-cities">
-            <input type="checkbox" bind:checked={showSmallCities} />
-            {$t('map_city_show_small', { values: { count: minimumAssets } })}
-          </label>
-        {/if}
+        <label class="minimum">
+          {$t('map_city_minimum')}
+          <select
+            value={minimumAssets}
+            onchange={(event) => {
+              minimumAssets = Number(event.currentTarget.value);
+              preferences.save('cityMinimum', String(minimumAssets));
+              hover = undefined;
+            }}
+          >
+            {#each thresholds as count (count)}
+              <option value={count}>{count === 1 ? $t('all') : number.format(count) + '+'}</option>
+            {/each}
+          </select>
+        </label>
         {#if cities.length}
           <div class="ranking">
             {#each cities as city (city.properties.code)}
@@ -308,7 +320,7 @@
     border-radius: 2px;
     margin-bottom: 4px;
   }
-  .small-cities {
+  .minimum {
     display: flex;
     align-items: center;
     gap: 7px;
@@ -316,6 +328,16 @@
     margin-bottom: 4px;
     cursor: pointer;
     font-size: 12px;
+  }
+  .minimum select {
+    margin-inline-start: auto;
+    border: 1px solid #8996b270;
+    border-radius: 8px;
+    padding: 4px 8px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-weight: 600;
   }
   .ranking {
     max-height: min(34cqh, 245px);
