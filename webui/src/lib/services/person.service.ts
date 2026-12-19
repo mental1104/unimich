@@ -186,29 +186,18 @@ const handleSetFeaturedPhoto = async (person: PersonResponseDto, featureFaceAsse
   }
 };
 
-export async function groupPerson(
-  id: string,
-  isCurrent: () => boolean,
-  onSaved?: (titles: Record<string, string>) => void,
-) {
+export async function loadPersonGroup(id: string) {
   const user = authManager.user.id;
   const snapshot = await loadPeopleHeadings().catch(() => undefined);
-  if (!snapshot) {
-    toastManager.danger((await getFormatter())('errors.something_went_wrong'));
-    return;
-  }
-  if (user !== authManager.user.id || !isCurrent()) return;
+  if (!snapshot || user !== authManager.user.id) return;
   const { titles: headings, order } = snapshot;
   const existing = new Set(Object.values(headings).filter(Boolean));
   const choices = [...new Set([...order.filter((name) => existing.has(name)), ...existing])];
-  await modalManager.show(AlbumHeadingModal, {
-    label: '',
-    keys: [id],
-    editing: false,
+  return {
     headings,
     choices,
-    savePeople: async (value: string) => {
-      if (user !== authManager.user.id || !isCurrent()) throw new Error('Person changed');
+    async save(value: string) {
+      if (user !== authManager.user.id) throw new Error('Account changed');
       const updated = { ...headings, [id]: value };
       const remaining = new Set(Object.values(updated));
       const next = order.filter((name) => remaining.has(name));
@@ -216,7 +205,27 @@ export async function groupPerson(
         [id]: value,
         ...(next.length !== order.length && { headingOrder: JSON.stringify(next) }),
       });
-      onSaved?.(updated);
+      if (user === authManager.user.id) eventManager.emit('PeopleHeadingsUpdate', { titles: updated, order: next });
+    },
+  };
+}
+
+export async function groupPerson(id: string, isCurrent: () => boolean) {
+  const group = await loadPersonGroup(id);
+  if (!group) {
+    toastManager.danger((await getFormatter())('errors.something_went_wrong'));
+    return;
+  }
+  if (!isCurrent()) return;
+  await modalManager.show(AlbumHeadingModal, {
+    label: '',
+    keys: [id],
+    editing: false,
+    headings: group.headings,
+    choices: group.choices,
+    savePeople: async (value: string) => {
+      if (!isCurrent()) throw new Error('Person changed');
+      await group.save(value);
     },
   });
 }

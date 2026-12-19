@@ -4236,6 +4236,8 @@
   },
   "people_sort_time": "Time",
   "people_sort_custom": "Custom order",
+  "person_edit_group_unavailable": "Could not load groups. You can still edit this person’s details.",
+  "person_edit_group_partial": "Details saved. Could not save the group. Submit again to retry.",
   "people_heading_set": "Set group",
   "people_heading_selection": "Selected people: {count}",
   "people_heading_section": "All {count} people in this group",

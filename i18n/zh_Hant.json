@@ -2433,6 +2433,8 @@
   },
   "people_sort_time": "按時間排序",
   "people_sort_custom": "自訂排序",
+  "person_edit_group_unavailable": "分組載入失敗，仍可編輯人物資料。",
+  "person_edit_group_partial": "人物資料已儲存，分組儲存失敗。請重新提交分組。",
   "people_heading_set": "設定分組",
   "people_heading_selection": "已選 {count} 人",
   "people_heading_section": "此分組中的全部 {count} 人",

@@ -491,7 +491,13 @@
   };
 </script>
 
-<OnEvents {onPersonUpdate} />
+<OnEvents
+  {onPersonUpdate}
+  onPeopleHeadingsUpdate={(updated) => {
+    headings = updated.titles;
+    headingOrder = updated.order;
+  }}
+/>
 
 {#snippet peopleHeader()}
   <span class="me-3 text-base font-semibold whitespace-nowrap">{$t('people')}</span>

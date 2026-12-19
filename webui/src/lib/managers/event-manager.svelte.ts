@@ -59,6 +59,7 @@ export type Events = {
   AlbumUserUpdate: [{ albumId: string; userId: string; role: AlbumUserRole }];
   AlbumUserDelete: [{ albumId: string; userId: string }];
 
+  PeopleHeadingsUpdate: [{ titles: Record<string, string>; order: string[] }];
   PersonUpdate: [PersonResponseDto];
   PersonShare: [{ personId: string }];
   PersonUserDelete: [{ personId: string; userId: string }];

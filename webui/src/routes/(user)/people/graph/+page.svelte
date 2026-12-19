@@ -97,14 +97,7 @@
     const group = {
       title: $t('people_heading_set'),
       icon: mdiFolderAccountOutline,
-      onAction: () =>
-        groupPerson(
-          id,
-          () => people.has(id),
-          (updated) => {
-            titles = updated;
-          },
-        ),
+      onAction: () => groupPerson(id, () => people.has(id)),
     };
     return showPersonMenu(event, [Edit, merge, group, ignore, HidePerson], $t('show_person_options'));
   }
@@ -470,7 +463,12 @@
     {/if}
   </div>
 {/snippet}
-<OnEvents {onPersonUpdate} />
+<OnEvents
+  {onPersonUpdate}
+  onPeopleHeadingsUpdate={(updated) => {
+    titles = updated.titles;
+  }}
+/>
 {#snippet peopleHeader()}
   <span class="me-3 text-base font-semibold">{$t('people')}</span>
   <PeopleTabs graph />
