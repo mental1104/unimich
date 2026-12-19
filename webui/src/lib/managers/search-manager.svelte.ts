@@ -523,6 +523,14 @@ export function getSearchPresetQuery(conditions: SearchPresetConditions, exclude
   return query;
 }
 
+// 结构化搜索允许查询回收站，智能相簿需要显式限定未删除成员。平铺查询沿用服务端默认值。
+export function getSmartAlbumQuery(conditions: SearchPresetConditions, excludedPeople: string[] = []): SearchQuery {
+  const raw = getSearchPresetQuery(conditions, excludedPeople);
+  const query = conditions.tagIds?.length ? structuredTerms(raw) : raw;
+  if (query.filter) query.filter.trashedAt = { eq: null };
+  return query;
+}
+
 /** 将搜索栏的普通条件转换成可与相簿规则求交的筛选分支。 */
 export function structuredTerms(query: SearchQuery) {
   if (query.filter) return query;

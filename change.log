@@ -1,3 +1,8 @@
+2026-12-19 | 智能相簿排除回收站照片
+- 基于 dev 7fb610b52，沿用官方 v3.4.2，未同步上游。Fork Web search-manager、saved-searches、album-sort、search-preset 和 collection 查询在标签及结构化智能相簿详情、封面、统计和相簿内搜索显式约束 trashedAt eq null。沿用平铺搜索默认删除过滤，保留归档可见范围。无 API、数据库、SDK、原生客户端或已保存规则变更。
+- Web 3.4.2 隔离构建、ESLint、Prettier、搜索管理器 26 项通过。Chromium 模拟接口验证三张标签照片移入回收站后重开为空，本地和 NAS 静态资源均通过。Playwright 26/27，分享弹窗旧文案断言在隔离副本按当前翻译调整后复测通过。隔离补齐导航 snapshot mock 后详情页单测通过，相册列表 5 项分组和侧栏断言在修改前后同样失败。未验证真实账号浏览器和原生端。
+- NAS 校验产物摘要、健康和未授权访问，保留 smart-trash-20261219/previous.tar.gz。若出现成员误排，恢复旧 Web 入口和静态资源并重启服务。
+
 2026-12-19 | 人物关系图谱侧栏直接起名
 - 基于 dev 3ac4b70d0，沿用官方 v3.4.2，未同步上游。Fork Web people/graph/+page.svelte 和 PersonName.svelte 在详情链接旁提供添加人名与编辑名称，按人物 ID 隔离草稿，沿用隐藏姓名偏好、handleUpdatePersonName 的更新策略和 PersonUpdate 通知。无 API、数据库、SDK 或原生客户端变更。
 - Web 3.4.2 隔离构建通过，复用 SDK 与依赖，检查时将 rootDirs 指向隔离副本及生成的路由类型。TypeScript、Svelte、ESLint 和格式检查通过。people-graph.spec.ts 增加未命名人物输入、保存目标、同步显示及取消断言，本地与 NAS 静态资源 Chromium 模拟接口各 10 项通过。未验证真实账号写入及原生端。

@@ -4,7 +4,7 @@
   import { albumBrowse } from '#lib/components/album-page/album-browse.svelte.ts';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import SearchResults from '#lib/components/search/SearchResults.svelte';
-  import { getSearchPresetQuery } from '#lib/managers/search-manager.svelte.ts';
+  import { getSmartAlbumQuery } from '#lib/managers/search-manager.svelte.ts';
   import AlbumOptionsModal from '#lib/modals/AlbumOptionsModal.svelte';
   import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
   import { albumsQueryKey, getAllAlbumsQuery } from '#lib/queries/album.query.ts';
@@ -92,7 +92,7 @@
   const searchTerms = $derived(
     preset && browse
       ? {
-          ...getSearchPresetQuery(preset.conditions, personExclusionIds()),
+          ...getSmartAlbumQuery(preset.conditions, personExclusionIds()),
           forkAlbumBrowse: { ...browse.query, order: browse.sorting.value, shuffleSeed: browse.sorting.seed },
         }
       : undefined,

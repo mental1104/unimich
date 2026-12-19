@@ -1,4 +1,4 @@
-import { getSearchPresetQuery, structuredTerms } from '#lib/managers/search-manager.svelte.ts';
+import { getSmartAlbumQuery, structuredTerms } from '#lib/managers/search-manager.svelte.ts';
 import { albumCategoriesQueryKey } from '#lib/queries/album-category.query.ts';
 import { asMutation, executeMutation, queryClient } from '#lib/queries/client.ts';
 import { personExclusionIds } from '#lib/queries/people-preferences.ts';
@@ -165,7 +165,7 @@ export const searchPresetCoverMutation = () =>
 
 // 只按已保存的条件判断成员，不带入浏览时的临时星级、收藏、媒体和排序。
 async function coverCandidate(preset: SearchPreset, signal: AbortSignal, excludedPeople: string[], id?: string) {
-  const raw = getSearchPresetQuery(preset.conditions, excludedPeople);
+  const raw = getSmartAlbumQuery(preset.conditions, excludedPeople);
   // 语义搜索不接受顶层 id，必须和其他条件一起放进 filter。
   const terms = ('query' in raw || 'queryAssetId' in raw ? structuredTerms(raw) : raw) as MetadataSearchDto &
     Pick<SmartSearchDto, 'query' | 'queryAssetId'>;
@@ -177,6 +177,7 @@ async function coverCandidate(preset: SearchPreset, signal: AbortSignal, exclude
       ? {
           filter: {
             ...terms.filter,
+            trashedAt: { eq: null },
             visibility: terms.filter.visibility ?? { eq: AssetVisibility.Timeline },
             ...(id && { id: { eq: id } }),
           },

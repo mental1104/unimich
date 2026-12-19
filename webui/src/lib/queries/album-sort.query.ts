@@ -1,4 +1,4 @@
-import { getSearchPresetQuery } from '#lib/managers/search-manager.svelte.ts';
+import { getSmartAlbumQuery } from '#lib/managers/search-manager.svelte.ts';
 import { withTimelineVisibility, type SearchTerms } from '#lib/queries/collection.query.ts';
 import { personExclusionIds } from '#lib/queries/people-preferences.ts';
 import { cancelUnifiedSearch, fetchUnifiedSearch, unifiedTextQuery } from '#lib/queries/unified-search.query.ts';
@@ -56,7 +56,7 @@ async function metric(
   media?: AssetTypeEnum,
 ) {
   const terms: SearchTerms = withTimelineVisibility({
-    ...getSearchPresetQuery(album.preset.conditions, excludedPeople),
+    ...getSmartAlbumQuery(album.preset.conditions, excludedPeople),
   });
   const ranked = unifiedTextQuery(terms) ?? (terms.queryAssetId ? terms : undefined);
   if (ranked) return rankedValue(ranked, sort, signal, media);

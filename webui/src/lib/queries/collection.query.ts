@@ -266,7 +266,7 @@ export function albumSearch(
   const newText = extra.query || extra.queryAssetId;
   // 两组独立的文件名候选或两次文字排名都无法无损合成一个请求，按原规则全部命中的 ID 求交。
   if ('forkGroups' in extraFilter || (savedNames && extraNames) || (newText && (base.query || base.queryAssetId))) {
-    return { terms: { ...extra, filter: { visibility, ...filter } }, membership: saved };
+    return { terms: { ...extra, filter: { visibility, ...filter, trashedAt: { eq: null } } }, membership: saved };
   }
   const names = savedNames ?? extraNames;
   const or = names
@@ -274,7 +274,9 @@ export function albumSearch(
     : Object.keys(extraFilter).length > 0
       ? [extraFilter]
       : undefined;
-  return { terms: { ...(newText ? extra : base), filter: { ...savedFilter, visibility, or } } };
+  return {
+    terms: { ...(newText ? extra : base), filter: { ...savedFilter, visibility, trashedAt: { eq: null }, or } },
+  };
 }
 
 export async function albumMemberIds(terms: SearchTerms, signal: AbortSignal, language: string, clip: boolean) {

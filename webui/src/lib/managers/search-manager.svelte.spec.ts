@@ -1,6 +1,6 @@
 import { albumBrowse } from '#lib/components/album-page/album-browse.svelte.ts';
 import { MediaType, QueryType } from '#lib/constants.ts';
-import { getSearchPresetQuery, searchManager } from '#lib/managers/search-manager.svelte.ts';
+import { getSearchPresetQuery, getSmartAlbumQuery, searchManager } from '#lib/managers/search-manager.svelte.ts';
 import { editableSizes } from '#lib/utils/pixel-sizes.ts';
 import { AssetTypeEnum } from '@immich/sdk';
 import { goto } from '$app/navigation';
@@ -286,4 +286,18 @@ it('applies hidden people only to a smart album view, preserving positive filter
     filter: { city: { eq: 'Kyoto' }, personIds: { any: ['included'], none: ['hidden'] } },
   });
   expect(getSearchPresetQuery(conditions)).toEqual({ personIds: ['included'], city: 'Kyoto', query: 'temple' });
+});
+
+it('excludes trash in structured smart albums without changing saved tags or archive scope', () => {
+  const conditions = { tagIds: ['guide'], mediaType: MediaType.Image };
+  expect(getSmartAlbumQuery(conditions, ['hidden']).filter).toMatchObject({
+    tagIds: { any: ['guide'] },
+    personIds: { none: ['hidden'] },
+    trashedAt: { eq: null },
+  });
+  expect(getSmartAlbumQuery(conditions).filter).toMatchObject({ tagIds: { any: ['guide'] }, trashedAt: { eq: null } });
+  expect(getSmartAlbumQuery({ directory: { path: '/**/Games', recursive: true } }).filter).toMatchObject({
+    trashedAt: { eq: null },
+    visibility: { in: ['timeline', 'archive'] },
+  });
 });
