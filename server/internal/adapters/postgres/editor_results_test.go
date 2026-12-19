@@ -45,3 +45,42 @@ func TestEditorResultMembership(t *testing.T) {
 		}
 	}
 }
+
+func TestPhotoVersionsOverThree(t *testing.T) {
+	url := os.Getenv("UNIMICH_COLLECTION_TEST_URL")
+	if url == "" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	ctx := context.Background()
+	db, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close(ctx)
+	_, err = db.Exec(ctx, `
+ CREATE TEMP TABLE asset(id int, "stackId" int, "ownerId" int, visibility text, type text, "deletedAt" timestamp);
+ INSERT INTO asset SELECT i,1,1,'timeline','IMAGE',null FROM generate_series(1,3) i;
+ INSERT INTO asset VALUES (4,1,1,'timeline','IMAGE',now()),(5,1,1,'timeline','VIDEO',null),
+ (6,1,2,'timeline','IMAGE',null),(7,1,1,'locked','IMAGE',null),(8,1,1,'archive','IMAGE',null);
+ INSERT INTO asset SELECT i,null,1,'timeline','IMAGE',null FROM generate_series(9,13) i;`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, ok := mediaSearchPredicate("forkPhotoVersionsOverThree", "")
+	if !ok {
+		t.Fatal("missing version predicate")
+	}
+	check := func(extra string, want int) {
+		t.Helper()
+		var got int
+		if err := db.QueryRow(ctx, "SELECT count(*) FROM asset WHERE "+p+extra).Scan(&got); err != nil || got != want {
+			t.Fatalf("got %d, want %d, err %v", got, want, err)
+		}
+	}
+	check("", 0)
+	if _, err = db.Exec(ctx, `UPDATE asset SET "deletedAt"=null WHERE id=4`); err != nil {
+		t.Fatal(err)
+	}
+	check("", 4)
+	check(" AND id=1", 1)
+}

@@ -121,3 +121,21 @@ test('describes relationships using unified text, reference images and structure
   searchManager.setQueryType('smart');
   searchManager.reset();
 });
+
+test('finds the version filter and submits a structured photo search', async ({ router }) => {
+  await authManager.load();
+  searchManager.reset();
+  try {
+    await render(SearchBarHost);
+    await page.getByRole('combobox').click();
+    await button('search_panel_more').click();
+    await page.getByRole('searchbox', { name: 'search_panel_find' }).fill('versions');
+    await button('media_categories').click();
+    await button('photo_versions_over_three').click();
+    await page.getByRole('button', { name: 'search', exact: true }).first().click();
+    const query = JSON.parse(router.url.searchParams.get('query')!);
+    expect(query.filter).toMatchObject({ forkPhotoVersionsOverThree: { eq: true }, type: { eq: 'IMAGE' } });
+  } finally {
+    searchManager.reset();
+  }
+});

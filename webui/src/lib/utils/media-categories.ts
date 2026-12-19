@@ -65,6 +65,13 @@ export const mediaCategories = [
     type: AssetTypeEnum.Image,
   },
   {
+    id: 'versions-over-three',
+    flag: 'forkPhotoVersionsOverThree',
+    title: 'photo_versions_over_three',
+    description: 'photo_versions_over_three_description',
+    type: AssetTypeEnum.Image,
+  },
+  {
     id: 'affinity-result',
     flag: 'forkAffinityResult',
     title: 'affinity_results',

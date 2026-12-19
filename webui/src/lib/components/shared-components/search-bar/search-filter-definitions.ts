@@ -180,7 +180,12 @@ export function getSearchFilterDefinitions(
     {
       id: 'mediaCategory',
       title: t('media_categories'),
-      description: t('media_type_description'),
+      description: [
+        t('screenshots'),
+        t('lightroom_results'),
+        t('affinity_results'),
+        t('photo_versions_over_three'),
+      ].join(' · '),
       group: 'content',
       icon: mdiImage,
       fields: ['mediaCategory'],

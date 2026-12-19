@@ -5,6 +5,13 @@ import "fmt"
 // mediaSearchPredicate 为 field/value 返回源码中固定的分类条件；尺寸仅来自受控枚举，不能拼接用户文本。
 func mediaSearchPredicate(field, value string) (string, bool) {
 	switch field {
+	case "forkPhotoVersionsOverThree":
+		// 在其他搜索条件和分页之前统计同一可见范围的照片，原片也算一个版本。
+		return `(asset.type='IMAGE' AND asset."deletedAt" IS NULL AND asset."stackId" IS NOT NULL
+ AND asset.visibility IN ('timeline','archive') AND (asset."stackId",asset."ownerId",asset.visibility) IN (
+ SELECT v."stackId",v."ownerId",v.visibility FROM asset v
+ WHERE v."stackId" IS NOT NULL AND v.type='IMAGE' AND v."deletedAt" IS NULL AND v.visibility IN ('timeline','archive')
+ GROUP BY v."stackId",v."ownerId",v.visibility HAVING count(*) > 3))`, true
 	case "forkLightroomResult", "forkAffinityResult":
 		// 与 editor-bridge/selection/version.go 的回传标记一致。版本 ID 对应成片，assetId 指向原片。
 		note := "Affinity"

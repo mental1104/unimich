@@ -659,6 +659,7 @@
         if (field === 'forkPixelSize')
           return $t('pixel_size') + ' · ' + pixelSizeLabel((conditions as unknown as { in: string[] }).in, $t);
         if (field === 'forkLightroomResult') return $t('lightroom_results');
+        if (field === 'forkPhotoVersionsOverThree') return $t('photo_versions_over_three');
         if (field === 'forkAffinityResult') return $t('affinity_results');
         if (field === 'forkIphoneScreenshot') return $t('iphone_screenshots');
         if (field === 'forkIpadScreenshot') return $t('ipad_screenshots');

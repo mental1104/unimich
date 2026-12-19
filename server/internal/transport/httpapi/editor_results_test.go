@@ -6,7 +6,7 @@ import (
 )
 
 func TestEditorResultPreset(t *testing.T) {
-	for category, flag := range map[string]string{"lightroom-result": "forkLightroomResult", "affinity-result": "forkAffinityResult"} {
+	for category, flag := range map[string]string{"lightroom-result": "forkLightroomResult", "affinity-result": "forkAffinityResult", "versions-over-three": "forkPhotoVersionsOverThree"} {
 		for _, shared := range []bool{false, true} {
 			query, err := compilePresetFilter(json.RawMessage(`{"mediaType":"image","mediaCategory":"`+category+`"}`), shared)
 			if err != nil {

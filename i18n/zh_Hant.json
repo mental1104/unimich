@@ -2003,6 +2003,8 @@
   "pixel_tall": "細長直圖（寬 360–1800 像素，高寬比 2.14–2.19）",
   "lightroom_results": "LrC 成片",
   "lightroom_results_description": "透過 Unimich 從 Lightroom Classic 回傳的相片版本。",
+  "photo_versions_over_three": "版本數大於 3",
+  "photo_versions_over_three_description": "同一堆疊中至少有 4 張相片，含原片。圖庫和封存分別計數，不含已刪除的相片。",
   "affinity_results": "Affinity 成片",
   "affinity_results_description": "透過 Unimich 從 Affinity 回傳的相片版本。",
   "iphone_screenshots": "iPhone截圖",

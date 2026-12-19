@@ -37,7 +37,7 @@ func structuredField(field string) (searchFilterSpec, bool) {
 	case "encodedVideoPath":
 	case "checksum":
 		spec.kind = domain.SearchHash
-	case "isFavorite", "isMotion", "isOffline", "isEncoded", "hasAlbums", "hasPeople", "hasTags", "isPanorama", "isPhoneVideo", "isScreenshot", "isNintendo3dsScreenshot", "isSwitchScreenshot", "isSteamScreenshot", "isDeltaScreenshot", "forkIphoneScreenshot", "forkIpadScreenshot", "forkLightroomResult", "forkAffinityResult":
+	case "isFavorite", "isMotion", "isOffline", "isEncoded", "hasAlbums", "hasPeople", "hasTags", "isPanorama", "isPhoneVideo", "isScreenshot", "isNintendo3dsScreenshot", "isSwitchScreenshot", "isSteamScreenshot", "isDeltaScreenshot", "forkIphoneScreenshot", "forkIpadScreenshot", "forkLightroomResult", "forkAffinityResult", "forkPhotoVersionsOverThree":
 		spec.kind = domain.SearchBoolean
 		spec.operators = []string{"eq"}
 	case "forkGeo":

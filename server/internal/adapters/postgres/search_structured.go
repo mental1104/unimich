@@ -273,7 +273,7 @@ func (b *searchSQL) structuredCondition(condition domain.SearchCondition) (strin
 			return `asset.width>asset.height`, nil
 		}
 		return `asset.width<asset.height`, nil
-	case "isPanorama", "isPhoneVideo", "isScreenshot", "isNintendo3dsScreenshot", "isSwitchScreenshot", "isSteamScreenshot", "isDeltaScreenshot", "forkIphoneScreenshot", "forkIpadScreenshot", "forkLightroomResult", "forkAffinityResult", "resolution":
+	case "isPanorama", "isPhoneVideo", "isScreenshot", "isNintendo3dsScreenshot", "isSwitchScreenshot", "isSteamScreenshot", "isDeltaScreenshot", "forkIphoneScreenshot", "forkIpadScreenshot", "forkLightroomResult", "forkAffinityResult", "forkPhotoVersionsOverThree", "resolution":
 		predicate, ok := mediaSearchPredicate(field, value.Text)
 		if !ok {
 			return "", errors.New("unknown media predicate")

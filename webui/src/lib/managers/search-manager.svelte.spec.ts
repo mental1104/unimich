@@ -17,6 +17,7 @@ describe('SearchManager', () => {
 
   it.each([
     ['lightroom-result', 'forkLightroomResult'],
+    ['versions-over-three', 'forkPhotoVersionsOverThree'],
     ['affinity-result', 'forkAffinityResult'],
     ['iphone-screenshot', 'forkIphoneScreenshot'],
     ['ipad-screenshot', 'forkIpadScreenshot'],

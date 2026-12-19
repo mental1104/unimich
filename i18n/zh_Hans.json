@@ -2041,6 +2041,8 @@
   "pixel_tall": "窄长竖图（宽 360–1800 像素，高宽比 2.14–2.19）",
   "lightroom_results": "LrC 成片",
   "lightroom_results_description": "通过 Unimich 从 Lightroom Classic 回传的照片版本。",
+  "photo_versions_over_three": "版本数大于 3",
+  "photo_versions_over_three_description": "同一堆叠中至少有 4 张照片，含原片。图库和归档分别计数，不含已删除的照片。",
   "affinity_results": "Affinity 成片",
   "affinity_results_description": "通过 Unimich 从 Affinity 回传的照片版本。",
   "iphone_screenshots": "iPhone截图",
