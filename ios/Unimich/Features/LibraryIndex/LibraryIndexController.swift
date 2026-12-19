@@ -985,6 +985,7 @@ final class LibraryIndexController {
         if let scope {
             Task { await transfers?.setAssetCacheEnabled(false, namespace: scope.cacheNamespace) }
         }
+        traceCache("paused")
         Self.logger.info("Offline asset caching paused")
     }
 
@@ -1059,6 +1060,7 @@ final class LibraryIndexController {
             preferences.removeObject(forKey: "library-transfer-cache-intent-\(scope.cacheNamespace)")
             preferences.removeObject(forKey: "library-transfer-place-intent-\(scope.cacheNamespace)")
             preferences.removeObject(forKey: "library-cache-cursor-\(scope.cacheNamespace)")
+            preferences.removeObject(forKey: "library-thumbnail-inclusive-" + scope.cacheNamespace)
             preferences.removeObject(forKey: "library-thumbnail-cursor-\(scope.cacheNamespace)")
             try? await thumbnailCache.clearThumbnails(scope: scope)
             await locations?.reloadProgress()
@@ -1831,6 +1833,7 @@ final class LibraryIndexController {
             thumbnailWarmingStatus = .waiting
             thumbnailWarmingWaitingReason = reason
             thumbnailWarmingThermalState = reason == .lowPowerMode ? nil : conditions.thermalState
+            traceCache(reason.rawValue)
         } else if thumbnailWarmingStatus == .waiting {
             let request = pendingThumbnailRequest
             warmThumbnails(manual: request?.manual ?? false, rebuild: request?.rebuild ?? false)
@@ -1925,18 +1928,30 @@ final class LibraryIndexController {
         return externalPower ? .milliseconds(250) : .seconds(1)
     }
 
-    #if DEBUG
-        @ObservationIgnored private var lastCacheDiagnostic = ""
-        /// 仅供主动启动的真机诊断。固定状态和计数，不收集账号、媒体标识、路径或错误正文。
-        private func traceCache(_ stage: String) {
-            guard ProcessInfo.processInfo.arguments.contains("-thumbnail-sync-diagnostics"),
-                  lastCacheDiagnostic != stage else { return }
-            lastCacheDiagnostic = stage
-            preferences.set(["stage": stage, "at": Date(), "images": thumbnailWarmingThumbnailCount,
-                             "metadata": thumbnailWarmingMetadataCount, "total": indexedAssetCount] as [String: Any],
-                            forKey: "thumbnail-sync-debug")
-        }
-    #endif
+    @ObservationIgnored private var lastCacheDiagnostic = ""
+    @ObservationIgnored private var lastCacheSample = Date.distantPast
+
+    // 仅在状态变化或已有进度回调中更新一个本机快照。无轮询、网络、账号或媒体标识。
+    private func traceCache(_ stage: String) {
+        let now = Date()
+        if stage == lastCacheDiagnostic, now.timeIntervalSince(lastCacheSample) < 30 { return }
+        lastCacheSample = now
+        lastCacheDiagnostic = stage
+        let conditions = resourceConditions()
+        let sample: [String: Any] = [
+            "stage": stage, "at": now, "thermal": conditions.thermalState.rawValue,
+            "lowPower": conditions.lowPowerMode, "foreground": UIApplication.shared.applicationState == .active,
+            "visible": media?.thumbnailEngine.visibleDemand ?? 0, "processed": thumbnailWarmingProcessedCount,
+        ]
+        preferences.set(sample, forKey: "thumbnail-sync-state")
+        #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-thumbnail-sync-diagnostics") {
+                preferences.set(["stage": stage, "at": now, "images": thumbnailWarmingThumbnailCount,
+                                 "metadata": thumbnailWarmingMetadataCount, "total": indexedAssetCount] as [String: Any],
+                                forKey: "thumbnail-sync-debug")
+            }
+        #endif
+    }
 
     private func waitForAutomaticCache(run: UInt64, afterBatch: Bool, thumbnailsOnly: Bool = false) async throws {
         var needsInterval = afterBatch
@@ -1958,11 +1973,11 @@ final class LibraryIndexController {
                                                  thermal: conditions.thermalState, visibleDemand: media?.thumbnailEngine.visibleDemand ?? 0,
                                                  idleSeconds: CACurrentMediaTime() - (media?.lastTimelineMovement ?? -.infinity),
                                                  afterBatch: needsInterval, foregroundSeconds: foregroundSeconds, thumbnailsOnly: thumbnailsOnly)
-            #if DEBUG
-                if delay > .zero, !needsInterval {
-                    traceCache((media?.thumbnailEngine.visibleDemand ?? 0) > 0 ? "visible" : "scroll")
-                }
-            #endif
+            if delay > .zero, !needsInterval {
+                traceCache((media?.thumbnailEngine.visibleDemand ?? 0) > 0 ? "visible" : "scroll")
+            } else if delay == .zero, lastCacheDiagnostic == "visible" || lastCacheDiagnostic == "scroll" {
+                traceCache("resumed")
+            }
             guard delay > .zero else { return }
             try await Task.sleep(for: delay)
             needsInterval = false
@@ -1985,9 +2000,7 @@ final class LibraryIndexController {
             thumbnailWarmingWaitingReason = reason
             thumbnailWarmingThermalState = reason == .lowPowerMode ? nil : conditions.thermalState
             thumbnailWarmingStatus = .waiting
-            #if DEBUG
-                traceCache(reason.rawValue)
-            #endif
+            traceCache(reason.rawValue)
             Self.logger.info("Thumbnail warming deferred reason=\(reason.rawValue, privacy: .public)")
             return
         }
@@ -1995,6 +2008,7 @@ final class LibraryIndexController {
         guard let scope, let endpoint, let accessToken else {
             thumbnailWarmingWaitingReason = .session
             thumbnailWarmingStatus = .waiting
+            traceCache("session")
             Self.logger.info("Thumbnail warming deferred reason=session-unavailable")
             return
         }
@@ -2004,9 +2018,7 @@ final class LibraryIndexController {
         warmingRunID &+= 1
         let currentWarmingRunID = warmingRunID
         thumbnailWarmingStatus = .warming
-        #if DEBUG
-            traceCache("start")
-        #endif
+        traceCache("start")
         // Keep the last committed inventory visible while the next window
         // restores its snapshot. Continuation is still the same cache operation.
         warmingProcessedOffset = continuesRun ? thumbnailWarmingProcessedCount : 0
@@ -2067,9 +2079,7 @@ final class LibraryIndexController {
                 let state = try await store.syncState(scope: scope)
                 let paged = !rebuild && state.acceptedGeneration != nil && state.indexedAssetCount > 0
                 if paged, let generation = state.acceptedGeneration {
-                    #if DEBUG
-                        traceCache("images")
-                    #endif
+                    traceCache("images")
                     readingGeneration = generation
                     // 两轮各自保存资产 ID。增量换代后按当前排序定位，锚点消失时从头核对。
                     let imageKey = "library-thumbnail-cursor-\(scope.cacheNamespace)"
@@ -2077,25 +2087,49 @@ final class LibraryIndexController {
                         guard let self, warmingRunID == currentWarmingRunID, self.scope == scope, !Task.isCancelled else { return }
                         media?.registerWarmedThumbnails(files, replacing: false)
                     }
-                    let images = try await cache.warmPages(
-                        database: store, scope: scope, generation: generation, total: state.indexedAssetCount,
-                        endpoint: endpoint, accessToken: accessToken, resumeAfter: preferences.string(forKey: imageKey),
-                        thumbnailsOnly: true, automaticPacing: { [weak self] afterBatch in
-                            guard let self else { throw CancellationError() }
-                            if automatic {
-                                try await waitForAutomaticCache(run: currentWarmingRunID, afterBatch: afterBatch, thumbnailsOnly: true)
-                            }
-                        }, publish: publish, priorityIDs: { [weak self] in
-                            guard let self, self.warmingRunID == currentWarmingRunID else { return [] }
-                            return await self.albumIndex.priorityIDs(account: scope, run: currentWarmingRunID)
-                        }, checkpoint: { [weak self] id in
-                            await self?.checkpointCache(id, key: imageKey, run: currentWarmingRunID)
-                        }, progress: progress
-                    )
+                    // 分页之间可被系统终止。第二轮持久标记确保重启后不会反复跳过同一批已关联项目。
+                    let inclusiveKey = "library-thumbnail-inclusive-" + scope.cacheNamespace
+                    let linkedPhotos: LibraryThumbnailCache.LinkedPhotos = { [weak self] candidates in
+                        guard let self, self.warmingRunID == currentWarmingRunID, self.scope == scope,
+                              let media = self.media, media.scope == scope else { return [] }
+                        let matches = media.localMediaMatches
+                        return Set(candidates.compactMap { asset in
+                            matches.hasLocalPhotoIdentity(assetID: asset.id, revision: asset.updatedAt) ? asset.id : nil
+                        })
+                    }
+                    @MainActor func imagePass(linked: LibraryThumbnailCache.LinkedPhotos?) async throws -> LibraryThumbnailCache.WarmProgress {
+                        try await cache.warmPages(
+                            database: store, scope: scope, generation: generation, total: state.indexedAssetCount,
+                            endpoint: endpoint, accessToken: accessToken, resumeAfter: preferences.string(forKey: imageKey),
+                            thumbnailsOnly: true, automaticPacing: { [weak self] afterBatch in
+                                guard let self else { throw CancellationError() }
+                                if automatic {
+                                    try await waitForAutomaticCache(run: currentWarmingRunID, afterBatch: afterBatch, thumbnailsOnly: true)
+                                }
+                            }, publish: publish, linkedPhotos: linked, priorityIDs: { [weak self] in
+                                guard let self, self.warmingRunID == currentWarmingRunID else { return [] }
+                                return await self.albumIndex.priorityIDs(account: scope, run: currentWarmingRunID)
+                            }, checkpoint: { [weak self] id in
+                                await self?.checkpointCache(id, key: imageKey, run: currentWarmingRunID)
+                            }, progress: progress
+                        )
+                    }
+                    let preferGaps = automatic && media != nil && !preferences.bool(forKey: inclusiveKey)
+                    var imageResult = try await imagePass(linked: preferGaps ? linkedPhotos : nil)
                     guard currentWarmingRunID == warmingRunID, !Task.isCancelled, self.scope == scope else { return }
+                    if imageResult.deferredThumbnails > 0 {
+                        traceCache("remainingImages")
+                        preferences.set(true, forKey: inclusiveKey)
+                        warmingProcessedOffset += imageResult.processedCount
+                        imageResult = try await imagePass(linked: nil)
+                        guard currentWarmingRunID == warmingRunID, !Task.isCancelled, self.scope == scope else { return }
+                    }
+                    preferences.removeObject(forKey: inclusiveKey)
+                    let images = imageResult
                     if images.cachedCount == state.indexedAssetCount {
                         finalProgress = images
                     } else {
+                        traceCache("metadata")
                         let key = "library-cache-cursor-\(scope.cacheNamespace)"
                         let cursor = preferences.string(forKey: key) ?? (preferences.dictionary(forKey: key)?["id"] as? String)
                         finalProgress = try await cache.warmPages(
@@ -2122,6 +2156,7 @@ final class LibraryIndexController {
                         pendingThumbnailRequest = activeThumbnailRequest
                         thumbnailWarmingWaitingReason = .index
                         thumbnailWarmingStatus = .waiting
+                        traceCache("index")
                         Self.logger.info("Thumbnail warming deferred reason=index-unavailable")
                         if currentWarmingRunID == warmingRunID {
                             warmingTask = nil
@@ -2178,6 +2213,7 @@ final class LibraryIndexController {
                 let completedAt = Date()
                 await recordCacheSync(at: completedAt, scope: scope)
                 guard currentWarmingRunID == warmingRunID, !Task.isCancelled else { return }
+                traceCache(unavailableCount == 0 ? "complete" : "incomplete")
                 if unavailableCount == 0 {
                     await transfers?.finishCachePass(namespace: scope.cacheNamespace)
                     await locations?.reloadProgress()
@@ -2243,6 +2279,7 @@ final class LibraryIndexController {
                             "Failed: \(Self.message(for: error))"
                         )
                         thumbnailWarmingFailedAt = failedAt
+                        traceCache("failed")
                         await recordCacheSync(at: failedAt, scope: scope)
                     }
                     Self.logger.error(
@@ -2284,9 +2321,7 @@ final class LibraryIndexController {
         if reason == "suspended" || reason == "index-changed" {
             pendingThumbnailRequest = activeThumbnailRequest
         }
-        #if DEBUG
-            traceCache(reason)
-        #endif
+        traceCache(reason)
         warmingTask.cancel()
         self.warmingTask = nil
         thumbnailWarmingStatus = thumbnailWarmingEnabled ? (thumbnailWarmingPaused ? .paused : .waiting) : .off
@@ -2309,11 +2344,9 @@ final class LibraryIndexController {
         warmingRunID: UInt64
     ) async {
         guard warmingRunID == self.warmingRunID else { return }
-        #if DEBUG
-            if progress.processedCount > 0 { traceCache("committing") }
-        #endif
         let metadataChanged = progress.metadataCachedCount != thumbnailWarmingMetadataCount
         applyThumbnailWarmingProgress(progress, updateWorkSample: true)
+        if progress.processedCount > 0 { traceCache("committing") }
         if metadataChanged {
             // Progress is coalesced by the cache worker. Schedule place work
             // alongside it without awaiting any Photon network requests.

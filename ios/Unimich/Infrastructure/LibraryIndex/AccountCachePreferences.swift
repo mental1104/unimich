@@ -52,6 +52,7 @@ nonisolated struct AccountCachePreferences: Codable, Equatable, Sendable {
         defaults.removeObject(forKey: key(namespace))
         defaults.removeObject(forKey: "library-thumbnail-retention-v1-\(namespace)")
         defaults.removeObject(forKey: "library-cache-cursor-\(namespace)")
+        defaults.removeObject(forKey: "library-thumbnail-inclusive-" + namespace)
         defaults.removeObject(forKey: "library-thumbnail-cursor-\(namespace)")
     }
 

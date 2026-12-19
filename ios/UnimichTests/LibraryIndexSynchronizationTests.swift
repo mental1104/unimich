@@ -327,10 +327,16 @@ struct LibraryIndexSynchronizationTests {
         #expect(controller.thumbnailWarmingWaitingReason == .session)
     }
 
-    @Test @MainActor func thermalWaitRequiresAnActiveAppBeforeRetrying() {
+    @Test @MainActor func thermalWaitRequiresAnActiveAppBeforeRetrying() throws {
+        let suite = "cache-wait-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
         var conditions = LibraryCacheResourceConditions(lowPowerMode: false, thermalState: .critical)
-        let controller = LibraryIndexController(source: IndexSource(buckets: [:]), resourceConditions: { conditions })
+        let controller = LibraryIndexController(source: IndexSource(buckets: [:]), resourceConditions: { conditions }, preferences: defaults)
         controller.setThumbnailWarmingEnabled(true)
+        let sample = try #require(defaults.dictionary(forKey: "thumbnail-sync-state"))
+        #expect(Set(sample.keys) == ["stage", "at", "thermal", "lowPower", "foreground", "visible", "processed"])
+        #expect(sample["stage"] as? String == "thermalCritical")
         #expect(controller.thumbnailWarmingWaitingReason == .thermalCritical)
         #expect(controller.thumbnailWarmingThermalState == .critical)
         conditions.thermalState = .nominal
@@ -888,6 +894,60 @@ struct LibraryIndexSynchronizationTests {
         #expect(await Set(details.requestedIDs) == Set(assets.map(\.id)))
     }
 
+    private func seedThumbnailReceipts(_ assets: [LibraryIndexAssetRecord], endpoint: URL, file: URL, failedID: String? = nil) throws {
+        let owner = LibraryTransferOwner(scope: Self.scope, endpoint: endpoint, accessToken: "synthetic")
+        var journal = LibraryTransferJournal()
+        _ = journal.activate(owner)
+        for asset in assets {
+            let url = try #require(LibraryThumbnailCache.displayThumbnailURL(assetID: asset.id, endpoint: endpoint))
+            var job = try journal.job(url: url, kind: .thumbnail, owner: owner, sourceRevision: asset.updatedAt.ISO8601Format(),
+                                      thumbnailVersion: LibraryThumbnailCache.displayThumbnailVersion(updatedAt: asset.updatedAt))
+            job.state = .completed
+            job.statusCode = asset.id == failedID ? 404 : 200
+            journal.update(job)
+            try Data([1]).write(to: file.deletingLastPathComponent().appending(path: job.responseFilename))
+        }
+        try journal.save(to: file)
+    }
+
+    @Test func gapPassDefersLinkedPhotosWithoutMarkingThemComplete() async throws {
+        let fixture = try IndexFixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let assets = (0 ..< 7).map { Self.record(id: "item-\($0)", bucket: "2026-10-01") }
+        let generation = try await store.beginGeneration(scope: Self.scope)
+        try await store.upsert(assets: assets, generation: generation, scope: Self.scope)
+        _ = try await store.acceptGeneration(generation, watermark: nil, historicalCursor: nil, expectedAssetCount: assets.count, scope: Self.scope)
+        let endpoint = try #require(URL(string: "https://example.invalid/api"))
+        let file = fixture.directory.appending(path: "journal.json")
+        try seedThumbnailReceipts(assets, endpoint: endpoint, file: file)
+        let queue = LibraryTransferQueue(rootURL: fixture.directory)
+        let cache = LibraryThumbnailCache(store: store, rootURL: fixture.cacheURL, transfers: queue)
+        let first = try await cache.warmPages(
+            database: store, scope: Self.scope, generation: generation, total: assets.count,
+            endpoint: endpoint, accessToken: "synthetic", resumeAfter: nil, thumbnailsOnly: true,
+            automaticPacing: { _ in }, linkedPhotos: { Set($0.map(\.id)).subtracting(["item-6"]) },
+            priorityIDs: { ["item-0"] }, checkpoint: { _ in }, progress: { _ in }
+        )
+        #expect(first.deferredThumbnails == 5)
+        #expect(first.thumbnailCachedCount == 2)
+        #expect(first.processedCount == 1)
+        #expect(first.eligibleCount == 7)
+        let saved = try await store.derivativeRecords(scope: Self.scope)
+        #expect(Set(saved.map(\.assetID)) == ["item-0", "item-6"])
+        let remaining = try LibraryTransferJournal.load(from: file)
+        #expect(remaining.jobs.count == 5)
+        let inclusive = try await cache.warmPages(
+            database: store, scope: Self.scope, generation: generation, total: assets.count,
+            endpoint: endpoint, accessToken: "synthetic", resumeAfter: "item-2", thumbnailsOnly: true,
+            automaticPacing: { _ in }, checkpoint: { _ in }, progress: { _ in }
+        )
+        #expect(inclusive.deferredThumbnails == 0)
+        #expect(inclusive.processedCount == 5)
+        #expect(inclusive.thumbnailCachedCount == 7)
+        #expect(inclusive.failures.isEmpty)
+    }
+
     @Test(arguments: [false, true])
     func thumbnailBatchCommitsSuccessesBeforePauseAndRetainsFailedAndPendingReceipts(prioritize: Bool) async throws {
         let fixture = try IndexFixture()
@@ -898,20 +958,8 @@ struct LibraryIndexSynchronizationTests {
         try await store.upsert(assets: assets, generation: generation, scope: Self.scope)
         _ = try await store.acceptGeneration(generation, watermark: nil, historicalCursor: nil, expectedAssetCount: assets.count, scope: Self.scope)
         let endpoint = try #require(URL(string: "https://example.invalid/api"))
-        let owner = LibraryTransferOwner(scope: Self.scope, endpoint: endpoint, accessToken: "synthetic")
         let file = fixture.directory.appending(path: "journal.json")
-        var journal = LibraryTransferJournal()
-        _ = journal.activate(owner)
-        for asset in assets {
-            let url = try #require(LibraryThumbnailCache.displayThumbnailURL(assetID: asset.id, endpoint: endpoint))
-            var job = try journal.job(url: url, kind: .thumbnail, owner: owner, sourceRevision: asset.updatedAt.ISO8601Format(),
-                                      thumbnailVersion: LibraryThumbnailCache.displayThumbnailVersion(updatedAt: asset.updatedAt))
-            job.state = .completed
-            job.statusCode = asset.id == "item-5" ? 404 : 200
-            journal.update(job)
-            try Data([1]).write(to: fixture.directory.appending(path: job.responseFilename))
-        }
-        try journal.save(to: file)
+        try seedThumbnailReceipts(assets, endpoint: endpoint, file: file, failedID: "item-5")
         let queue = LibraryTransferQueue(rootURL: fixture.directory)
         let cache = LibraryThumbnailCache(store: store, rootURL: fixture.cacheURL, transfers: queue)
         let checkpoints = ThumbnailCheckpoints()

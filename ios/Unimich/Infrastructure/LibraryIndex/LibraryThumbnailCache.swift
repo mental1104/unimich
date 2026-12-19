@@ -37,6 +37,8 @@ actor LibraryThumbnailCache {
         let cachedBytes: Int64
         let eligibleCount: Int
         let failures: [ThumbnailFailure]
+        // 有照片关联只影响顺序，不抵扣任何待下载数或作为离线完成证明。
+        var deferredThumbnails = 0
 
         init(
             processedCount: Int,
@@ -144,6 +146,7 @@ actor LibraryThumbnailCache {
 
     typealias AutomaticPacing = @MainActor @Sendable (_ afterBatch: Bool) async throws -> Void
 
+    typealias LinkedPhotos = @MainActor @Sendable ([LibraryIndexAssetRecord]) -> Set<String>
     typealias ThumbnailPublication = @MainActor @Sendable ([AvailableThumbnail]) -> Void
 
     /// assets为当前索引资产，scope隔离账户，endpoint/accessToken为已验证下载通道，progress报告已完成图/元数据对。
@@ -157,6 +160,7 @@ actor LibraryThumbnailCache {
         page: TimelineIndexOpeningWindow? = nil,
         thumbnailsOnly: Bool = false,
         publish: ThumbnailPublication? = nil,
+        linkedPhotos: LinkedPhotos? = nil,
         batchCheckpoint: (@Sendable (String?) async -> Void)? = nil,
         progress: (@Sendable (WarmProgress) async -> Void)? = nil
     ) async throws -> WarmProgress {
@@ -185,9 +189,17 @@ actor LibraryThumbnailCache {
             try await store.cachedAssetDetailIDs(scope: scope)
         }
         try Task.checkCancellation()
-        let pending = Self.newestFirstForWarming(assets.filter {
+        let candidates = assets.filter {
             !thumbnailIDs.contains($0.id) || (!thumbnailsOnly && !metadataIDs.contains($0.id))
-        })
+        }
+        // 只查当前页确实缺图的 ID。查询只读内存中的系统照片目录，不触发 PhotoKit 或网络请求。
+        let linked = if thumbnailsOnly, !candidates.isEmpty, let linkedPhotos {
+            await linkedPhotos(candidates)
+        } else {
+            Set<String>()
+        }
+        try Task.checkCancellation()
+        let pending = Self.newestFirstForWarming(candidates.filter { !linked.contains($0.id) })
         let existingBytes = currentExisting.reduce(Int64(0)) { $0 + $1.byteCount }
         var processedCount = 0
         var successfulBytes: Int64 = 0
@@ -355,6 +367,7 @@ actor LibraryThumbnailCache {
             }
         }
         try Task.checkCancellation()
+        currentProgress.deferredThumbnails = candidates.count - pending.count
         return currentProgress
     }
 
@@ -363,13 +376,14 @@ actor LibraryThumbnailCache {
                    total: Int, endpoint: URL, accessToken: String, resumeAfter: String?,
                    thumbnailsOnly: Bool = false, automaticPacing: @escaping AutomaticPacing,
                    publish: ThumbnailPublication? = nil,
+                   linkedPhotos: LinkedPhotos? = nil,
                    priorityIDs: (@MainActor @Sendable () async -> [String])? = nil,
                    checkpoint: @escaping @Sendable (String?) async -> Void,
                    progress: @escaping @Sendable (WarmProgress) async -> Void) async throws -> WarmProgress
     {
         var cursor = resumeAfter
         var wrapped = false
-        var scanned = 0
+        var scanned = 0, deferred = 0
         var paired = 0, thumbnails = 0, details = 0, processed = 0
         var bytes: Int64 = 0
         var failures: [ThumbnailFailure] = []
@@ -398,7 +412,7 @@ actor LibraryThumbnailCache {
             let assets = Array(page.assets.prefix(total - scanned))
             let result = try await warm(assets: assets, scope: scope, endpoint: endpoint, accessToken: accessToken,
                                         automaticPacing: automaticPacing, page: page, thumbnailsOnly: thumbnailsOnly, publish: publish,
-                                        batchCheckpoint: checkpoint)
+                                        linkedPhotos: linkedPhotos, batchCheckpoint: checkpoint)
             { [processed, scanned, paired, thumbnails, details, bytes] partial in
                 guard partial.processedCount > 0, partial.processedCount < partial.pendingCount else { return }
                 await progress(.init(processedCount: processed + partial.processedCount,
@@ -409,6 +423,7 @@ actor LibraryThumbnailCache {
             }
             try Task.checkCancellation()
             scanned += assets.count
+            deferred += result.deferredThumbnails
             paired += result.cachedCount
             thumbnails += result.thumbnailCachedCount
             details += result.metadataCachedCount
@@ -434,8 +449,11 @@ actor LibraryThumbnailCache {
         }
         guard try await database.syncState(scope: scope).acceptedGeneration == generation else { throw CancellationError() }
         await checkpoint(nil)
-        return .init(processedCount: processed, pendingCount: processed, cachedCount: paired, thumbnailCachedCount: thumbnails,
-                     metadataCachedCount: details, cachedBytes: bytes, eligibleCount: total, failures: failures)
+        var result = WarmProgress(processedCount: processed, pendingCount: processed, cachedCount: paired,
+                                  thumbnailCachedCount: thumbnails, metadataCachedCount: details,
+                                  cachedBytes: bytes, eligibleCount: total, failures: failures)
+        result.deferredThumbnails = deferred
+        return result
     }
 
     private enum LibraryIndexWindowError: Error { case inconsistentPage }
