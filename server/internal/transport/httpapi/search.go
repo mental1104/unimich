@@ -88,7 +88,7 @@ func parseAlbumBrowse(raw json.RawMessage) (domain.AlbumBrowse, error) {
 	if !oneOf(input.Order, "", "latest", "oldest", "random") || (input.Order == "random") != (input.ShuffleSeed != nil) {
 		return domain.AlbumBrowse{}, invalidBody()
 	}
-	browse := domain.AlbumBrowse{Order: input.Order, ShuffleSeed: input.ShuffleSeed, Media: input.Media, Favorites: input.Favorites}
+	browse := domain.AlbumBrowse{Active: true, Order: input.Order, ShuffleSeed: input.ShuffleSeed, Media: input.Media, Favorites: input.Favorites}
 	if input.Ratings != nil {
 		ratings, err := parseRatings(*input.Ratings)
 		if err != nil {

@@ -106,21 +106,35 @@ func legacySearchConditions(userID string, elevated bool, query domain.MetadataS
 	if !query.WithDeleted {
 		b.conditions = append(b.conditions, `asset."deletedAt" IS NULL`)
 	}
+	base := len(b.conditions)
+	expand := query.Browse.Enabled() && len(query.AlbumIDs) == 0 && len(query.AlbumIDsAny) == 0 && (query.WithStacked == nil || *query.WithStacked)
 	if query.WithEXIF {
 		b.conditions = append(b.conditions, `asset_exif."assetId" IS NOT NULL`)
 	}
 	if query.WithStacked != nil && !*query.WithStacked {
 		b.conditions = append(b.conditions, `asset."stackId" IS NULL`)
 	}
+	var candidates []string
 	for _, term := range query.Terms {
+		if formatFilter(term.Field, "like", term.Text) {
+			expand = false
+		}
 		condition, e := b.legacyTerm(term, len(query.AlbumIDs) > 0)
 		if e != nil {
 			return searchSQL{}, e
 		}
 		if condition != "" {
+			if expand && term.Field == "id" {
+				candidates = append(candidates, condition)
+				continue
+			}
 			b.conditions = append(b.conditions, condition)
 		}
 	}
+	if expand {
+		b.includeVersions(base, "")
+	}
+	b.conditions = append(b.conditions, candidates...)
 	return b, nil
 }
 

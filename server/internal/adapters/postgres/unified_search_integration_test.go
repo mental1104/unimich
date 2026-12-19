@@ -183,7 +183,7 @@ func TestUnifiedDatabase(t *testing.T) {
 	if err != nil || len(ordinary.Items) != 2 {
 		t.Fatal("filter-only search unexpectedly required text", len(ordinary.Items), err)
 	}
-	// 同一叠放的两张照片命中筛选，第三张不命中。跨页仍需提供相同版本关系。
+	// 两张命中 ISO 区间，第三张仅因同组进入智能相簿。
 	stackID := domain.NewFutoUUID()
 	if _, e = pool.Exec(ctx, `INSERT INTO stack(id,"ownerId","primaryAssetId") VALUES($1,$2,$3)`, stackID, users[0], ids[0]); e != nil {
 		t.Fatal(e)
@@ -193,17 +193,72 @@ func TestUnifiedDatabase(t *testing.T) {
 	}
 	ordinaryQuery.Browse.Order = "latest"
 	ordinaryQuery.Size = 1
-	for i, expected := range ordinary.Items {
+	seen := map[string]bool{}
+	for i := 0; i < 3; i++ {
 		ordinaryQuery.Offset = int64(i)
 		page, err := store.SearchStructured(ctx, users[0], ordinaryQuery)
-		if err != nil || len(page.Items) != 1 || page.Items[0].ID != expected.ID || page.HasNext != (i == 0) {
+		if err != nil || len(page.Items) != 1 || seen[page.Items[0].ID] || page.HasNext != (i < 2) {
 			t.Fatal("smart album membership or pagination changed", i, err)
 		}
+		seen[page.Items[0].ID] = true
 		if stack := page.Items[0].Stack; stack == nil || stack.ID != stackID || stack.PrimaryID != ids[0] || stack.Count != 3 {
 			t.Fatal("missing smart album stack", i, stack)
 		}
 	}
 
+	if !seen[ids[0]] || !seen[ids[4]] || !seen[ids[6]] {
+		t.Fatal("wrong versions", seen)
+	}
+	if _, e = pool.Exec(ctx, `UPDATE asset SET "originalFileName"='test.DNG' WHERE id=$1`, ids[0]); e != nil {
+		t.Fatal(e)
+	}
+	ordinaryQuery.Size, ordinaryQuery.Offset = 100, 0
+	format := domain.SearchCondition{Field: "originalFileName", Operator: "endsWith", Value: domain.SearchValue{Kind: domain.SearchText, Text: ".dng"}}
+	ordinaryQuery.Or = []domain.SearchBranch{{Conditions: []domain.SearchCondition{format}}}
+	filtered, err := store.SearchStructured(ctx, users[0], ordinaryQuery)
+	if err != nil || len(filtered.Items) != 1 || filtered.Items[0].ID != ids[0] {
+		t.Fatal("format escaped", len(filtered.Items), err)
+	}
+	// 混合条件逐分支判断。只有格式分支命中时，不能由另一条空结果分支放开限制。
+	other := domain.SearchCondition{Field: "originalFileName", Operator: "startsWith", Value: domain.SearchValue{Kind: domain.SearchText, Text: "absent"}}
+	mixed := ordinaryQuery
+	mixed.Or = nil
+	group := domain.SearchCondition{Field: "forkGroups", Operator: "any", Value: domain.SearchValue{Kind: domain.SearchGroups, Groups: []domain.SearchBranch{ordinaryQuery.Or[0], {Conditions: []domain.SearchCondition{other}}}}}
+	mixed.Filter.Conditions = append(append([]domain.SearchCondition{}, mixed.Filter.Conditions...), group)
+	if n, err := store.SearchStructuredCount(ctx, users[0], mixed); err != nil || n != 1 {
+		t.Fatal("mixed format", n, err)
+	}
+	group.Value.Groups[1].Conditions[0].Value.Text = "sample"
+	if n, err := store.SearchStructuredCount(ctx, users[0], mixed); err != nil || n != 3 {
+		t.Fatal("mixed ordinary", n, err)
+	}
+	legacy := domain.MetadataSearch{Browse: domain.AlbumBrowse{Active: true}, Visibility: "timeline", Terms: []domain.SearchTerm{{Field: "originalFileName", Text: "test.DNG"}}}
+	if n, err := store.SearchLegacyCount(ctx, users[0], false, legacy); err != nil || n != 3 {
+		t.Fatal("legacy versions", n, err)
+	}
+	legacy.Terms[0].Text = ".DNG"
+	if n, err := store.SearchLegacyCount(ctx, users[0], false, legacy); err != nil || n != 1 {
+		t.Fatal("legacy extension", n, err)
+	}
+	ordinaryQuery.Or = nil
+	cover := ordinaryQuery
+	cover.Filter.Conditions = append(append([]domain.SearchCondition{}, cover.Filter.Conditions...), domain.SearchCondition{Field: "id", Operator: "eq", Value: domain.SearchValue{Kind: domain.SearchText, Text: ids[4]}})
+	if p, err := store.SearchStructured(ctx, users[0], cover); err != nil || len(p.Items) != 1 || p.Items[0].ID != ids[4] {
+		t.Fatal("cover", len(p.Items), err)
+	}
+	if _, err = pool.Exec(ctx, `UPDATE asset SET "stackId"=$1 WHERE id=ANY($2::uuid[])`, stackID, []string{ids[7], ids[8], ids[9]}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := store.SearchStructuredCount(ctx, users[0], ordinaryQuery); err != nil || n != 3 {
+		t.Fatal("locked, trashed or other owner", n, err)
+	}
+	if _, err = pool.Exec(ctx, `UPDATE asset SET "stackId"=NULL WHERE id=ANY($1::uuid[])`, []string{ids[7], ids[8], ids[9]}); err != nil {
+		t.Fatal(err)
+	}
+	ordinaryQuery.Browse = domain.AlbumBrowse{}
+	if n, err := store.SearchStructuredCount(ctx, users[0], ordinaryQuery); err != nil || n != 2 {
+		t.Fatal("ordinary search expanded", n, err)
+	}
 	// 当前授权必须在读取缓存ID时再次执行；不能靠会话创建时的权限续命。
 	if _, e = pool.Exec(ctx, `INSERT INTO partner("sharedById","sharedWithId","inTimeline")VALUES($1,$2,true)`, users[1], users[0]); e != nil {
 		t.Fatal(e)

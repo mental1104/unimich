@@ -47,7 +47,7 @@ func (s *MediaStore) SearchStructured(ctx context.Context, userID string, query 
 	if result.HasNext {
 		ids = ids[:query.Size]
 	}
-	result.Items, e = s.searchItems(ctx, userID, ids, searchResultOptions{EXIF: query.WithEXIF, People: query.WithPeople, Stack: query.Browse.Order != ""})
+	result.Items, e = s.searchItems(ctx, userID, ids, searchResultOptions{EXIF: query.WithEXIF, People: query.WithPeople, Stack: query.Browse.Enabled()})
 	return result, e
 }
 
@@ -66,6 +66,21 @@ func structuredSearchConditions(userID string, query domain.StructuredSearch) (s
 	if !topConfined && !anyConfined {
 		b.conditions = append(b.conditions, owner)
 	}
+	expand := query.Browse.Enabled() && !topConfined && !anyConfined && (query.WithStacked == nil || *query.WithStacked)
+	// 指定封面只验证该 ID 是否在展开后的相簿内，不能限制用于命中的版本。
+	var candidates domain.SearchBranch
+	if expand {
+		var saved domain.SearchBranch
+		for _, c := range query.Filter.Conditions {
+			if c.Field == "id" {
+				candidates.Conditions = append(candidates.Conditions, c)
+			} else {
+				saved.Conditions = append(saved.Conditions, c)
+			}
+		}
+		query.Filter = saved
+	}
+	base := len(b.conditions)
 	top, e := b.structuredBranch(query.Filter)
 	if e != nil {
 		return searchSQL{}, e
@@ -87,6 +102,18 @@ func structuredSearchConditions(userID string, query domain.StructuredSearch) (s
 	}
 	if query.WithStacked != nil && !*query.WithStacked {
 		b.conditions = append(b.conditions, `asset."stackId" IS NULL`)
+	}
+	if expand {
+		if err := b.structuredVersions(base, query); err != nil {
+			return searchSQL{}, err
+		}
+	}
+	if len(candidates.Conditions) > 0 {
+		expr, err := b.structuredBranch(candidates)
+		if err != nil {
+			return searchSQL{}, err
+		}
+		b.conditions = append(b.conditions, expr)
 	}
 	return b, nil
 }

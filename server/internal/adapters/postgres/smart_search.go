@@ -35,7 +35,7 @@ func (s *MediaStore) SmartSearchStructured(ctx context.Context, userID string, q
 	if e != nil {
 		return domain.SearchPage{}, e
 	}
-	return s.rankedSearch(ctx, userID, b, embedding, query.Size, query.Offset, searchResultOptions{EXIF: query.WithEXIF, Stack: query.Browse.Order != ""})
+	return s.rankedSearch(ctx, userID, b, embedding, query.Size, query.Offset, searchResultOptions{EXIF: query.WithEXIF, Stack: query.Browse.Enabled()})
 }
 
 // rankedSearch 在原只读查询事务设置 CLIP probes=1，再按数据库距离及 ID 稳定排名；多取一项判断下一页。

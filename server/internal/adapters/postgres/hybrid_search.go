@@ -36,7 +36,7 @@ func (s *HybridRanker) HybridSearchStructured(ctx context.Context, userID string
 	if e != nil {
 		return domain.SearchPage{}, e
 	}
-	return s.rank(ctx, userID, b, embedding, plan, q.Size, q.Offset, searchResultOptions{EXIF: q.WithEXIF, Stack: q.Browse.Order != ""})
+	return s.rank(ctx, userID, b, embedding, plan, q.Size, q.Offset, searchResultOptions{EXIF: q.WithEXIF, Stack: q.Browse.Enabled()})
 }
 
 // lexicalContains 仅对内部固定 column 构造字面包含，term 中的百分号/下划线/反斜杠不作为 LIKE 通配符。

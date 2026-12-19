@@ -20,12 +20,16 @@ type SearchTerm struct {
 
 // AlbumBrowse 在已保存规则之上取交集，不改变规则本身。
 type AlbumBrowse struct {
+	Active      bool `json:",omitempty"`
 	ShuffleSeed *uint32
 	Order       string
 	Ratings     []int32
 	Media       string
 	Favorites   bool
 }
+
+// Enabled 区分空的智能相簿浏览对象和未传浏览参数的普通搜索。
+func (b AlbumBrowse) Enabled() bool { return b.Active || b.Order != "" }
 
 // ShuffleCursor 仅指定已授权结果的顺序和上页终点，不携带访问范围。
 type ShuffleCursor struct {
