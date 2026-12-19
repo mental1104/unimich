@@ -1894,7 +1894,7 @@ final class LibraryIndexController {
         visibleDemand > 0 || idleSeconds < (thermal == .nominal ? 2 : 6)
     }
 
-    /// 每批最多四项。未知电源按电池处理，轻微升温时即使接电也降速。
+    /// 缩略图每批最多六项，详情仍为四项。未知电源按电池处理，轻微升温时按原速率限流。
     nonisolated static func automaticCacheDelay(externalPower: Bool, thermal: ProcessInfo.ThermalState,
                                                 visibleDemand: Int, idleSeconds: TimeInterval, afterBatch: Bool,
                                                 foregroundSeconds: TimeInterval = 0, thumbnailsOnly: Bool = false) -> Duration
@@ -1903,8 +1903,11 @@ final class LibraryIndexController {
             return .seconds(2)
         }
         guard afterBatch else { return .zero }
-        if thumbnailsOnly, thermal == .nominal {
-            return externalPower ? .milliseconds(50) : .milliseconds(250)
+        if thumbnailsOnly {
+            if thermal == .nominal {
+                return externalPower ? .zero : .milliseconds(40)
+            }
+            return !externalPower && min(foregroundSeconds, idleSeconds) >= 30 ? .milliseconds(7500) : .seconds(3)
         }
         // 首批预热与近期滑动沿用原节奏。前台长时间静置且未接电时降低远端补齐频率。
         if !externalPower, min(foregroundSeconds, idleSeconds) >= 30 {

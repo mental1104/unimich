@@ -73,7 +73,7 @@ struct LibraryTransferLifecycleTests {
         #expect(partial.revision == initial.revision)
         #expect(partial.importRevision > initial.importRevision)
         #expect(!partial.hasIndexWork && partial.hasReadyResponses)
-        await queue.finishCacheAsset("one", namespace: owner.namespace)
+        await queue.finishCacheAssets(["one"], namespace: owner.namespace)
         #expect(await queue.deliveryState()?.hasReadyResponses == false)
     }
 

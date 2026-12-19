@@ -212,7 +212,12 @@ actor LibraryThumbnailCache {
 
         try await withThrowingTaskGroup(of: AssetCacheResult.self) { group in
             // 自动缓存不滚动补队列。先提交本批回执，再检查浏览状态，避免等待时仍有新下载。
-            let windowSize = automaticPacing == nil ? LibraryTransferQueue.cacheLookAheadAssets : 4
+            let imageBatch = thumbnailsOnly && automaticPacing != nil
+            let batchSize = imageBatch ? LibraryTransferQueue.httpConnectionsPerHost : 4
+            let windowSize = automaticPacing == nil ? LibraryTransferQueue.cacheLookAheadAssets : batchSize
+            // 持久队列已并发下载，保留两个文件处理任务。直连时才由任务组负责填满连接。
+            let workers = imageBatch && transfers == nil ? batchSize : 2
+            var writes: [LibraryIndexDerivativeRecord] = []
             var iterator = pending.makeIterator()
             var remaining: [LibraryIndexAssetRecord] = []
             for _ in 0 ..< windowSize {
@@ -244,7 +249,7 @@ actor LibraryThumbnailCache {
                     readyIDs = readiness.ids
                     receiptRevision = readiness.revision
                 }
-                while inFlight < 2, let index = remaining.firstIndex(where: { readyIDs?.contains($0.id) ?? true }) {
+                while inFlight < workers, let index = remaining.firstIndex(where: { readyIDs?.contains($0.id) ?? true }) {
                     let asset = remaining.remove(at: index)
                     let needsThumbnail = !thumbnailIDs.contains(asset.id)
                     let needsMetadata = !thumbnailsOnly && !metadataIDs.contains(asset.id)
@@ -265,14 +270,23 @@ actor LibraryThumbnailCache {
                 if automaticPacing == nil, let asset = iterator.next() {
                     remaining.append(asset)
                 }
-                if let record = result.thumbnailRecord {
-                    try await store.upsert(derivatives: [record], scope: scope)
+                if let record = result.thumbnailRecord { writes.append(record) }
+                let batchFinished = inFlight == 0 && remaining.isEmpty
+                // 缩略图一批只提交一次。即使最后一项失败，也要落库成功项，再释放对应回执。
+                if !writes.isEmpty, !imageBatch || batchFinished {
+                    try await store.upsert(derivatives: writes, scope: scope)
                     try Task.checkCancellation()
-                    if thumbnailIDs.insert(record.assetID).inserted, metadataIDs.contains(record.assetID) {
-                        cachedCount += 1
+                    for record in writes {
+                        if thumbnailIDs.insert(record.assetID).inserted, metadataIDs.contains(record.assetID) {
+                            cachedCount += 1
+                        }
+                        if publish != nil { newlyStored.append(record) }
+                        successfulBytes += record.byteCount
                     }
-                    if publish != nil { newlyStored.append(record) }
-                    successfulBytes += record.byteCount
+                    if thumbnailsOnly {
+                        await transfers?.finishCacheAssets(writes.map(\.assetID), namespace: scope.cacheNamespace, thumbnailsOnly: true)
+                    }
+                    writes.removeAll(keepingCapacity: true)
                 }
                 if let detail = result.assetDetail {
                     try await store.upsert(assetDetail: detail, scope: scope)
@@ -286,14 +300,14 @@ actor LibraryThumbnailCache {
                         }
                     }
                 }
-                if let id = result.thumbnailRecord?.assetID ?? result.assetDetail?.id,
-                   thumbnailIDs.contains(id), thumbnailsOnly || detailSource == nil || metadataIDs.contains(id)
+                if !thumbnailsOnly, let id = result.thumbnailRecord?.assetID ?? result.assetDetail?.id,
+                   thumbnailIDs.contains(id), detailSource == nil || metadataIDs.contains(id)
                 {
-                    await transfers?.finishCacheAsset(id, namespace: scope.cacheNamespace, thumbnailsOnly: thumbnailsOnly)
+                    await transfers?.finishCacheAssets([id], namespace: scope.cacheNamespace)
                 }
                 failures.append(contentsOf: result.failures)
                 processedCount += 1
-                if let automaticPacing, inFlight == 0, remaining.isEmpty, processedCount < pending.count {
+                if let automaticPacing, batchFinished, processedCount < pending.count {
                     try await automaticPacing(true)
                     for _ in 0 ..< windowSize {
                         guard let asset = iterator.next() else { break }
@@ -379,7 +393,7 @@ actor LibraryThumbnailCache {
             }
             if scanned < total {
                 if result.processedCount == 0 {
-                    try await Task.sleep(for: .milliseconds(40))
+                    await Task.yield()
                 } else {
                     try await automaticPacing(true)
                 }

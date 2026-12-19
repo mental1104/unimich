@@ -825,7 +825,14 @@ struct LibraryIndexSynchronizationTests {
         }
         #expect(LibraryIndexController.automaticCacheDelay(externalPower: false, thermal: .nominal, visibleDemand: 0,
                                                           idleSeconds: 60, afterBatch: true, foregroundSeconds: 60,
-                                                          thumbnailsOnly: true) == .milliseconds(250))
+                                                          thumbnailsOnly: true) == .milliseconds(40))
+        #expect(LibraryIndexController.automaticCacheDelay(externalPower: true, thermal: .nominal, visibleDemand: 0,
+                                                          idleSeconds: 60, afterBatch: true, thumbnailsOnly: true) == .zero)
+        #expect(LibraryIndexController.automaticCacheDelay(externalPower: true, thermal: .fair, visibleDemand: 0,
+                                                          idleSeconds: 60, afterBatch: true, thumbnailsOnly: true) == .seconds(3))
+        #expect(LibraryIndexController.automaticCacheDelay(externalPower: false, thermal: .fair, visibleDemand: 0,
+                                                          idleSeconds: 60, afterBatch: true, foregroundSeconds: 60,
+                                                          thumbnailsOnly: true) == .milliseconds(7500))
         #expect(LibraryIndexController.automaticCacheDelay(externalPower: true, thermal: .nominal, visibleDemand: 1,
                                                           idleSeconds: 60, afterBatch: true, thumbnailsOnly: true) == .seconds(2))
         #expect(delay() == .seconds(1))
@@ -879,6 +886,50 @@ struct LibraryIndexSynchronizationTests {
         #expect(resumed.cachedCount == 9)
         #expect(await details.requestedIDs.count == 9)
         #expect(await Set(details.requestedIDs) == Set(assets.map(\.id)))
+    }
+
+    @Test func thumbnailBatchCommitsSuccessesBeforePauseAndRetainsFailedAndPendingReceipts() async throws {
+        let fixture = try IndexFixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let assets = (0 ..< 7).map { Self.record(id: "item-\($0)", bucket: "2026-10-01") }
+        let generation = try await store.beginGeneration(scope: Self.scope)
+        try await store.upsert(assets: assets, generation: generation, scope: Self.scope)
+        _ = try await store.acceptGeneration(generation, watermark: nil, historicalCursor: nil, expectedAssetCount: assets.count, scope: Self.scope)
+        let endpoint = try #require(URL(string: "https://example.invalid/api"))
+        let owner = LibraryTransferOwner(scope: Self.scope, endpoint: endpoint, accessToken: "synthetic")
+        let file = fixture.directory.appending(path: "journal.json")
+        var journal = LibraryTransferJournal()
+        _ = journal.activate(owner)
+        for asset in assets {
+            let url = try #require(LibraryThumbnailCache.displayThumbnailURL(assetID: asset.id, endpoint: endpoint))
+            var job = try journal.job(url: url, kind: .thumbnail, owner: owner, sourceRevision: asset.updatedAt.ISO8601Format(),
+                                      thumbnailVersion: LibraryThumbnailCache.displayThumbnailVersion(updatedAt: asset.updatedAt))
+            job.state = .completed
+            job.statusCode = asset.id == "item-5" ? 404 : 200
+            journal.update(job)
+            try Data([1]).write(to: fixture.directory.appending(path: job.responseFilename))
+        }
+        try journal.save(to: file)
+        let queue = LibraryTransferQueue(rootURL: fixture.directory)
+        let cache = LibraryThumbnailCache(store: store, rootURL: fixture.cacheURL, transfers: queue)
+        do {
+            _ = try await cache.warmPages(database: store, scope: Self.scope, generation: generation, total: assets.count,
+                                          endpoint: endpoint, accessToken: "synthetic", resumeAfter: nil, thumbnailsOnly: true,
+                                          automaticPacing: { if $0 { throw CancellationError() } },
+                                          checkpoint: { _ in }, progress: { _ in })
+            Issue.record("Expected a pause at the first batch boundary")
+        } catch is CancellationError {}
+        let saved = try await store.derivativeRecords(scope: Self.scope)
+        #expect(Set(saved.map(\.assetID)) == Set(assets.prefix(5).map(\.id)))
+        let remaining = try LibraryTransferJournal.load(from: file)
+        #expect(Set(remaining.jobs.compactMap(\.assetID)) == ["item-5", "item-6"])
+        let resumed = try await cache.warmPages(database: store, scope: Self.scope, generation: generation, total: assets.count,
+                                                endpoint: endpoint, accessToken: "synthetic", resumeAfter: nil, thumbnailsOnly: true,
+                                                automaticPacing: { _ in }, checkpoint: { _ in }, progress: { _ in })
+        #expect(resumed.processedCount == 2)
+        #expect(resumed.thumbnailCachedCount == 6)
+        #expect(resumed.failures.count == 1)
     }
 
     @Test func automaticCacheWrapsAtSavedCursorAndVerifiesFiles() async throws {

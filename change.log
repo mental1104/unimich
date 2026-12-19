@@ -1,3 +1,10 @@
+2026-12-19 | iOS 加快离线缩略图补齐
+- 基于 dev dcc8ed6bb，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。保留 Fork 的全库缩略图优先、智能相簿纯本机读取、独立断点和手动原图请求，未改服务端、SDK、API、数据库结构或账号权限。
+- LibraryIndexController、LibraryThumbnailCache、LibraryTransferQueue 在缩略图轮按现有每主机 6 连接分批，持久队列仍用两个文件处理任务，直连最多六个。每批成功项一次 SQLite 提交后再统一清理对应下载回执，失败项可恢复。已命中整页时主动让出执行权，取消每页固定 40 ms 等待。详情批次不变。
+- 正常温度、无可见请求且已静置时，接电从每 4 张等 50 ms 改为每 6 张无固定等待，电池从 250 ms 改为 40 ms。轻微升温按批量同比延长等待，保留滑动让行、低电量暂停和温控。
+- iOS 0.7.1 (5) 在 iPhone 17e 模拟器通过 LibraryIndexSynchronizationTests、LibraryIndexStoreTests、LibraryTransferLifecycleTests、LibraryTransferJournalTests 共 75 项，包括带失败的持久回执中断和恢复。Mac mini 内置盘 iOS 27.2 模拟器隔离调试入口，同一 105 张合成图、URLProtocol 每请求延迟 25 ms、直连冷缓存单轮对照。iPhone 17e 模拟接电从 2.898 秒降至 0.531 秒，iPad Pro 13 M5 模拟电池从 8.221 秒降至 1.248 秒，复扫均无新增请求，冷启动相簿 105 项，HTTP 0 次。不是持久传输队列真机吞吐测量。
+- 复用设备缓存，Release 构建和严格签名校验通过。交付目录 20261219-thumb-fast-3956，临时模拟器工作区与约 2.8 GiB 缓存已清理。iPhone 15 Pro 不可用，安装返回 CoreDevice 4016，实机速度、耗电、滑动和后台恢复未验证。如出现异常发热或显示回归，回退本提交并重新安装，保留现有索引和缩略图。
+
 2026-12-19 | iOS 全库缩略图先行同步与手动加载原图
 - 基于 dev 6dad3cc42，沿用官方 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。保留 Fork 智能相簿本机查询、封面优先和离线编辑，不改 API、SDK、数据库结构和原片。
 - LibraryIndexController、LibraryThumbnailCache 和 AccountCachePreferences 让普通自动及手动同步先按已接受索引逐页核对缩略图文件和版本，再补元数据。两轮断点按账号和资产 ID 分开，增量换代后继续定位，末尾绕回，锚点丢失时从头校验。单项失败不阻止推进，缺失项仍计失败并可重试。LibraryTransferJournal 和 LibraryTransferQueue 独立回收已提交的图片回执，保留详情回执。仍遵循暂停、低电量和热状态约束，显式重建沿用暂存后替换。

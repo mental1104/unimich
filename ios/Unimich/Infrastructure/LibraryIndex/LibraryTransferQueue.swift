@@ -13,7 +13,7 @@ actor LibraryTransferQueue {
             .appending(path: "RemmichExportTransfers", directoryHint: .isDirectory),
         sessionIdentifier: exportSessionIdentifier
     )
-    private static let httpConnectionsPerHost = 6
+    nonisolated static let httpConnectionsPerHost = 6
     nonisolated static let cacheLookAheadAssets = 128
     nonisolated static let placeLookAhead = 32
     private static let maximumNativeTasks = 256
@@ -565,9 +565,10 @@ actor LibraryTransferQueue {
         try? persist()
     }
 
-    func finishCacheAsset(_ assetID: String, namespace: String, thumbnailsOnly: Bool = false) {
-        guard journal.owner?.namespace == namespace else { return }
-        discard(journal.remove(lane: "cache", assetID: assetID, thumbnailsOnly: thumbnailsOnly), committed: true)
+    func finishCacheAssets(_ assetIDs: [String], namespace: String, thumbnailsOnly: Bool = false) {
+        guard journal.owner?.namespace == namespace, !assetIDs.isEmpty else { return }
+        let committed = assetIDs.flatMap { journal.remove(lane: "cache", assetID: $0, thumbnailsOnly: thumbnailsOnly) }
+        discard(committed, committed: true)
         try? persist()
     }
 
