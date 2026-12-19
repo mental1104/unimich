@@ -658,3 +658,42 @@ test('people graph keeps both legs of shared connections beyond the first ring a
   await node(b).click();
   await expect(page.locator('.workspace > aside')).toHaveCount(0);
 });
+
+test('people graph names the selected person inline without leaving the graph', async ({ page, api, data }) => {
+  const me = factory.person({ name: 'Self' });
+  const person = factory.person({ name: '' });
+  data.addPeople([me, person]);
+  api.on({
+    getForkLocalizedNames: () => ({ json: [] }),
+    updatePerson: ({ body }) => ({ json: { ...person, ...body } }),
+  });
+  await page.route('**/api/fork/browse-preferences/people-graph?*', (r) => r.fulfill({ json: { self: me.id } }));
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (r) => r.fulfill({ json: {} }));
+  await page.route('**/api/fork/people/graph', (r) =>
+    r.fulfill({
+      json: [{ from: me.id, to: person.id, count: 7, events: 5, kind: 'together', photo: me.id }],
+    }),
+  );
+  await page.route('**/api/search/metadata*', (r) => r.fulfill({ json: { assets: { items: [], total: 0 } } }));
+  await page.goto(Route.peopleGraph());
+  const node = page.locator('[data-node="' + person.id + '"]');
+  await node.click();
+  const profile = page.locator('aside .profile');
+  const input = profile.getByRole('textbox');
+  await profile.getByText('add_a_name').click();
+  await expect(input).toBeFocused();
+  await input.fill(' ');
+  await expect(profile.getByText('save')).toBeDisabled();
+  await input.fill('  小林  ');
+  await input.press('Enter');
+  await expect(profile.getByRole('link')).toContainText('小林');
+  await expect(node).toHaveAttribute('title', '小林');
+  await expect(page.locator('[data-picked]')).toContainText('小林');
+  expect(api.updatePerson).toHaveBeenCalledWith({ params: { id: person.id }, body: { name: '小林' } });
+  await profile.getByText('edit_name').click();
+  await expect(input).toHaveValue('小林');
+  await input.fill('取消');
+  await input.press('Escape');
+  await expect(profile.getByRole('link')).toContainText('小林');
+  expect(api.updatePerson.calls).toHaveLength(1);
+});

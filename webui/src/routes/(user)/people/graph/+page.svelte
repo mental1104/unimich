@@ -24,6 +24,7 @@
   import PeopleTabs, { inlinePeopleTabs } from '../PeopleTabs.svelte';
   import { showPersonMenu } from '../person-menu.ts';
   import Album from './Evidence.svelte';
+  import PersonName from './PersonName.svelte';
   import {
     commonNeighbors,
     directory,
@@ -862,11 +863,14 @@
                 onclick={(event) => menu(event, person.id)}><img src={getPeopleThumbnailUrl(person)} alt="" /></button
               >
               <div>
-                <a
-                  class="link"
-                  href={Route.viewPerson(person, { previousRoute: routePage.url.pathname + routePage.url.search })}
-                  >{selected === me ? $t('people_graph.me') : name(selected)} ↗</a
-                >
+                {#key person.id}
+                  <PersonName
+                    {person}
+                    {hideNames}
+                    label={selected === me ? $t('people_graph.me') : name(selected)}
+                    href={Route.viewPerson(person, { previousRoute: routePage.url.pathname + routePage.url.search })}
+                  />
+                {/key}
                 {#if key}<small
                     >{$t('people_graph.focus')} · {anchor === me ? $t('people_graph.me') : name(anchor)}</small
                   >{/if}

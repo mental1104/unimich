@@ -1,3 +1,8 @@
+2026-12-19 | 人物关系图谱侧栏直接起名
+- 基于 dev 3ac4b70d0，沿用官方 v3.4.2，未同步上游。Fork Web people/graph/+page.svelte 和 PersonName.svelte 在详情链接旁提供添加人名与编辑名称，按人物 ID 隔离草稿，沿用隐藏姓名偏好、handleUpdatePersonName 的更新策略和 PersonUpdate 通知。无 API、数据库、SDK 或原生客户端变更。
+- Web 3.4.2 隔离构建通过，复用 SDK 与依赖，检查时将 rootDirs 指向隔离副本及生成的路由类型。TypeScript、Svelte、ESLint 和格式检查通过。people-graph.spec.ts 增加未命名人物输入、保存目标、同步显示及取消断言，本地与 NAS 静态资源 Chromium 模拟接口各 10 项通过。未验证真实账号写入及原生端。
+- NAS 入口 f1bcaa38637a 与构建一致，服务健康、ping 和未认证人物请求 401 通过。清理约 218 MiB 隔离构建目录及 34 MiB 传输包，保留摘要和验证记录。若界面异常，恢复 NAS web-graph-name-20261219/previous.tar.gz 并重启原 API 容器；已保存姓名可再编辑。
+
 2026-12-19 | DAG 从视觉特征发现标签候选
 - 基于 dev 0cb25a3bb，沿用官方 v3.4.2，未同步上游。Fork 标签富化节点增加按需串行发现，POST /api/fork/tags/discover 校验账号、标签、素材与偏好权限，仅读本人时间线。tag_discovery 和 tag_visual 从最多 8192 张图片的有效语义结果中挖掘跨类别组合，以视觉向量、不同拍摄日筛选，按名称和对照样本双向重合去重。无法编译的相簿仅比名称并提示。
 - Web 标签管理增加 DAG 发现、样片和来源标识。候选仅随本次响应返回，不改 tag_asset、智能相簿、待整理或官方 SDK，无迁移。停用时回退本提交的 API 和 Web。
