@@ -2,6 +2,7 @@ import { getBaseUrl } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
 export interface TagUsage {
+  dagNode?: 'semantic';
   id: string;
   source: string;
   count: number;

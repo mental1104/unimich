@@ -22,6 +22,7 @@
     resolveAlbumFolder,
     searchFolderMoveMutation,
   } from '#lib/queries/search-preset.query.ts';
+  import { smartVisibility } from '#lib/queries/smart-visibility.query.ts';
   import { Route } from '#lib/route.ts';
   import { ensureAlbumGroup, manageAlbumGroup, showGroupMenu } from '#lib/services/album-group.service.ts';
   import { handleUpdateAlbumsCustomGroup, isAlbumEditor, isAlbumOwner } from '#lib/services/album.service.ts';
@@ -82,6 +83,7 @@
   let flat = $derived(preferences.read('flat') === 'true');
   let ratings = $derived(preferences.ratings());
   const directory = createQuery(getAlbumCategoriesQuery, () => queryClient);
+  const visibility = smartVisibility();
   const smartAlbums = $derived(smartEntries(smartCatalog.data));
   const shared = $derived(sharedDirectory(queries.sharedAlbums.data ?? [], smartAlbums));
   const sharedAlbums = $derived(shared.regular);
@@ -92,7 +94,9 @@
     ...new Map([...ownedAlbums, ...sharedAlbums].map((album) => [album.id, album])).values(),
   ]);
   // 首次加载时并行请求两份目录，避免只渲染规则并抢先为每张智能卡片请求封面。
-  const loadingDirectory = $derived(directory.isPending || queries.ownedAlbums.isPending || smartCatalog.isPending);
+  const loadingDirectory = $derived(
+    visibility.isPending || directory.isPending || queries.ownedAlbums.isPending || smartCatalog.isPending,
+  );
   const folders = $derived(smartCatalog.data?.folders ?? []);
   const groupNames = $derived(
     [
@@ -125,6 +129,7 @@
   // 左栏数量跟随所有权和大组，文字搜索不隐藏导航，方便在搜索中继续切换分组。
   const categoryAlbums = $derived(
     [...allAlbums, ...smartAlbums].filter((album) => {
+      if ('preset' in album && visibility.data?.[album.preset.id] === 'true') return false;
       const filter = findFilterOption($albumViewSettings.filter);
       if (filter === AlbumFilter.Owned && !('preset' in album) && !isAlbumOwner(album)) return false;
       if (filter === AlbumFilter.Shared && !sharedIds.has(album.id)) return false;

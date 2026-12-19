@@ -9,6 +9,7 @@ type TagPatch struct {
 
 // TagUsage 仅统计本人时间线直接关联，模型概念单独列出，不冒充正式标签。
 type TagUsage struct {
+	DAGNode string `json:"dagNode,omitempty"`
 	ID      string `json:"id"`
 	Source  string `json:"source"`
 	Count   int64  `json:"count"`

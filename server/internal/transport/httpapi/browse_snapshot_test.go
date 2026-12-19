@@ -76,6 +76,21 @@ func TestBrowseSnapshot(t *testing.T) {
 			t.Fatal(tc)
 		}
 	}
+	store.key = ""
+	const hidden = "smart-hidden"
+	batch := `{"` + id + `":"true","ac113731-2978-467e-b450-ba71986f1012":"false"}`
+	if code, err := call("PATCH", hidden, id, batch); err != nil || code != 204 || store.key != id+hidden {
+		t.Fatal(code, err, store.key)
+	}
+	if _, err := call("GET", hidden, id, ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, invalid := range [][2]string{{"other", batch}, {id, `{"sort":"latest"}`}, {id, `{"` + id + `":"1"}`}} {
+		if _, err := call("PATCH", hidden, invalid[0], invalid[1]); err == nil {
+			t.Fatal(invalid)
+		}
+	}
+	store.key = ""
 	actor.Key = &domain.APIKey{Permissions: []string{"userPreference.read"}}
 	if _, err := call("GET", scope, id, ""); err != nil {
 		t.Fatal(err)

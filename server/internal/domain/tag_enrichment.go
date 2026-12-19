@@ -13,6 +13,7 @@ type TagRuleDraft struct {
 	Preview    string          `json:"preview,omitempty"`
 }
 type TagRule struct {
+	DAGNode string `json:"dagNode,omitempty"`
 	TagRuleDraft
 	ID       string     `json:"id"`
 	Enabled  bool       `json:"enabled"`

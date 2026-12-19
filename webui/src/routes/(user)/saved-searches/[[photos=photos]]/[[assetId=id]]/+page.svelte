@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SmartVisibilityToggle from '#lib/components/SmartVisibilityToggle.svelte';
   import AlbumBrowseToolbar from '#lib/components/album-page/AlbumBrowseToolbar.svelte';
   import { albumBrowse } from '#lib/components/album-page/album-browse.svelte.ts';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
@@ -115,8 +116,11 @@
           onclick={() => goto(withAlbumScope(Route.albums(), page.url))}>{$t('albums')}</Button
         >{/if}
       {#if preset}
-        {#if selectingCover}<Button size="small" variant="ghost" disabled={savingCover} onclick={finishCoverSelection}
-            >{$t('cancel')}</Button
+        {#key preset.id}<SmartVisibilityToggle {preset} />{/key}{#if selectingCover}<Button
+            size="small"
+            variant="ghost"
+            disabled={savingCover}
+            onclick={finishCoverSelection}>{$t('cancel')}</Button
           >
         {:else}<Button size="small" variant="ghost" onclick={() => (selectingCover = true)}
             >{$t('saved_searches_select_cover')}</Button

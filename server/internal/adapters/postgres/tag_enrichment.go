@@ -78,6 +78,10 @@ func (s *MediaStore) ListTagRules(ctx context.Context, owner string) ([]domain.T
 		if e = rows.Scan(&v.ID, &v.Name, &v.TagID, &v.Conditions, &v.History, &v.Enabled, &v.Checked, &v.Failures, &v.Matches); e != nil {
 			return nil, e
 		}
+		// 注册与预览不代表已孵化，实际匹配独立于 tag_asset。
+		if v.Matches > 0 {
+			v.DAGNode = "enrichment"
+		}
 		out = append(out, v)
 	}
 	return out, rows.Err()

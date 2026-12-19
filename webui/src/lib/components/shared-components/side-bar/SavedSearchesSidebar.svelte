@@ -13,6 +13,7 @@
     searchPresetMoveMutation,
     type SearchPreset,
   } from '#lib/queries/search-preset.query.ts';
+  import { smartVisibility } from '#lib/queries/smart-visibility.query.ts';
   import { Route } from '#lib/route.ts';
   import { manageAlbumGroup, moveAlbumAction, showGroupMenu } from '#lib/services/album-group.service.ts';
   import { isAlbumEditor, isAlbumOwner } from '#lib/services/album.service.ts';
@@ -53,6 +54,7 @@
 
   const isSavedSearch = $derived(page.url.pathname.startsWith(Route.savedSearches()));
   const catalog = createQuery(getSearchCatalogQuery, () => queryClient);
+  const visibility = smartVisibility();
   const folders = $derived(catalog.data?.folders ?? []);
   const regular = createQuery(getAllAlbumsQuery, () => queryClient);
 
@@ -92,7 +94,7 @@
       : undefined;
     const entries = mixedEntries(
       ordered.filter((album) => match(album)),
-      rules.filter((album) => match(album)),
+      rules.filter((album) => !visibility.isPending && visibility.data?.[album.preset.id] !== 'true' && match(album)),
       settings,
       $locale,
       saved,

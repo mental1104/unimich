@@ -71,6 +71,8 @@ func (s *MediaStore) TagUsage(ctx context.Context, owner string) ([]domain.TagUs
 		if err = rows.Scan(&v.ID, &v.Source, &v.Count); err != nil {
 			return nil, err
 		}
+		// 仅当前语义节点的有效正式命中可生成独立的 DAG 标签。
+		v.DAGNode = "semantic"
 		v.Concept = names[v.ID]
 		if v.Concept != "" {
 			usage = append(usage, v)

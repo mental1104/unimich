@@ -1,6 +1,7 @@
 <script lang="ts">
   import { queryClient } from '#lib/queries/client.ts';
   import { getSearchCatalogQuery } from '#lib/queries/search-preset.query.ts';
+  import { getRulesQuery } from '#lib/queries/tag-rules.query.ts';
   import { getTagUsageQuery } from '#lib/queries/tag-usage.query.ts';
   import { Route } from '#lib/route.ts';
   import { tagCatalog } from '#lib/utils/tag-catalog.ts';
@@ -9,11 +10,18 @@
   import { mdiAutoFix, mdiChevronDown, mdiMagnify, mdiPencilOutline, mdiTagOutline } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import TagDuplicates from './TagDuplicates.svelte';
+  import TagOrigin from './TagOrigin.svelte';
   import TagRules from './TagRules.svelte';
 
   let { tags, edit }: { tags: TagResponseDto[]; edit: (path: string) => void } = $props();
   const catalog = createQuery(getSearchCatalogQuery, () => queryClient);
   const usage = createQuery(getTagUsageQuery, () => queryClient);
+  const rules = createQuery(
+    () => ({ ...getRulesQuery(), refetchInterval: false }),
+    () => queryClient,
+  );
+  const incubated = $derived((rules.data ?? []).filter((r) => r.dagNode === 'enrichment' && r.matches > 0));
+  const targets = $derived(new Set(incubated.map((r) => r.tagId)));
   const labels: Record<string, string> = {
     manual: '手动添加',
     api: 'API',
@@ -21,6 +29,8 @@
     unknown: '来源未知',
     model: '模型',
     import: '外部导入',
+    enrichment: '富化规则',
+    dag: 'DAG 孵化',
     clip: 'CLIP',
     filename: '文件名规则',
   };
@@ -49,7 +59,7 @@
           r.search.includes(needle) &&
           (!category || r.tag.value === category || r.tag.value.startsWith(category + '/')) &&
           (!group || r.groups.includes(group)) &&
-          (!source || r.sources.some((s) => s.source === source)) &&
+          (source === 'dag' ? targets.has(r.tag.id) : !source || r.sources.some((s) => s.source === source)) &&
           (tab === 'all' || (catalog.isSuccess && (tab === 'linked' ? r.refs.length > 0 : r.refs.length === 0))),
       )
       .sort(
@@ -63,6 +73,13 @@
           a.tag.value.localeCompare(b.tag.value, 'zh'),
       ),
   );
+  const enrichedMatches = $derived(
+    incubated.filter(
+      (r) =>
+        (!source || source === 'enrichment') &&
+        [r.name, tags.find((t) => t.id === r.tagId)?.value].join(' ').toLowerCase().includes(needle),
+    ),
+  );
   const matches = $derived(
     concepts
       .filter((s) => s.concept?.toLowerCase().includes(needle) && (!source || s.source === source))
@@ -72,7 +89,7 @@
     ['all', '全部标签', tags.length],
     ['linked', '智能相簿引用', catalog.isSuccess ? linked : '—'],
     ['free', '未被引用', catalog.isSuccess ? tags.length - linked : '—'],
-    ['auto', '自动识别', usage.isSuccess ? concepts.length : '—'],
+    ['auto', '自动识别 · DAG', usage.isSuccess ? concepts.length + incubated.length : '—'],
     ['duplicates', '重复与冗余', ''],
     ['rules', '富化规则', ''],
   ] as const);
@@ -123,7 +140,7 @@
       {/if}
       <select aria-label="标签来源" bind:value={source}
         ><option value="">全部来源</option
-        >{#each automatic ? ['clip', 'filename'] : ['manual', 'unknown', 'api', 'rule', 'model', 'import'] as key (key)}<option
+        >{#each automatic ? ['clip', 'filename', 'enrichment'] : ['dag', 'manual', 'unknown', 'api', 'rule', 'model', 'import'] as key (key)}<option
             value={key}>{labels[key]}</option
           >{/each}</select
       >
@@ -143,11 +160,9 @@
         }}>部分统计不可用，点击重试</button
       >
     {/if}
-    {#if automatic}<p class="mb-3 text-xs opacity-70">
-        仅统计本人时间线中未经人工干预的正式命中。点击查看综合搜索结果。
-      </p>{/if}
+    {#if automatic}<p class="mb-3 text-xs opacity-70">语义识别只展示本人时间线中未经人工干预的正式命中。</p>{/if}
     {#if query || group || source || category}<div class="my-3 flex items-center gap-4">
-        <span>匹配 {automatic ? matches.length : filtered.length} 项</span><button
+        <span>匹配 {automatic ? matches.length + enrichedMatches.length : filtered.length} 项</span><button
           class="text-primary"
           type="button"
           onclick={() => {
@@ -160,16 +175,38 @@
         >
       </div>{/if}
     {#if automatic}
+      <p class="mb-3 opacity-75">DAG 孵化的标签按来源分别显示，素材可能重叠，和手动标注分开统计。</p>
+      {#if rules.isError}<button type="button" onclick={() => rules.refetch()}>富化结果读取失败，点击重试</button>{/if}
       <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {#each enrichedMatches as rule (rule.id)}
+          <button
+            type="button"
+            class="flex flex-wrap items-center gap-3 rounded-xl border border-current/10 p-4 text-left hover:bg-primary/5"
+            onclick={() => {
+              tab = 'rules';
+              source = '';
+              query = '';
+            }}
+            ><TagOrigin />{tags.find((t) => t.id === rule.tagId)?.name}<span class="ml-auto text-xs"
+              >富化 · {rule.name}</span
+            ><strong>{rule.matches}</strong></button
+          >
+        {/each}
         {#each matches as item (item.source + item.id)}
           <a
-            class="flex items-center gap-3 rounded-xl border border-current/10 p-4 hover:bg-primary/5"
+            class="flex flex-wrap items-center gap-3 rounded-xl border border-current/10 p-4 hover:bg-primary/5"
             href={Route.search({ query: item.concept })}
-            ><Icon icon={mdiAutoFix} size="18" class="text-primary" />{item.concept}<span
-              class="ml-auto text-xs opacity-70">{labels[item.source] ?? item.source}</span
-            ><strong>{item.count}</strong></a
+            >{#if item.dagNode === 'semantic'}<TagOrigin />{/if}<Icon
+              icon={mdiAutoFix}
+              size="18"
+              class="text-primary"
+            />{item.concept}<span class="ml-auto text-xs opacity-70">{labels[item.source] ?? item.source}</span><strong
+              >{item.count}</strong
+            ></a
           >
-        {:else}<p>{usage.isPending ? '正在加载…' : usage.isError ? '无法读取识别结果' : '没有匹配的识别词'}</p>{/each}
+        {:else}{#if enrichedMatches.length === 0}<p>
+              {usage.isPending ? '正在加载…' : usage.isError ? '无法读取识别结果' : '没有匹配的识别词'}
+            </p>{/if}{/each}
       </div>
     {:else}
       <div class="tag-row text-xs opacity-70">
@@ -190,7 +227,13 @@
                 ><Icon icon={mdiTagOutline} size="18" /></span
               >
               <span class="min-w-0 wrap-break-word"
-                >{row.name}{#if row.duplicate && row.parent}<span class="block text-xs font-normal opacity-65"
+                ><span>{row.name}</span>
+                {#if targets.has(row.tag.id) || row.sources.some((s) => s.source === 'manual')}<span
+                    class="mt-1 flex flex-wrap gap-1"
+                  >
+                    {#if targets.has(row.tag.id)}<TagOrigin />{/if}
+                    {#if row.sources.some((s) => s.source === 'manual')}<TagOrigin manual />{/if}
+                  </span>{/if}{#if row.duplicate && row.parent}<span class="block text-xs font-normal opacity-65"
                     >{row.parent}</span
                   >{/if}</span
               ></a
@@ -231,6 +274,9 @@
               </div>
               <div class="flex flex-wrap gap-x-4 gap-y-1">
                 <span class="opacity-70">时间线直接关联</span>
+                {#each incubated.filter((r) => r.tagId === row.tag.id) as rule (rule.id)}<span
+                    >DAG 孵化 · {rule.name} {rule.matches}（另计）</span
+                  >{/each}
                 {#each row.sources as item (item.source)}<span
                     >{labels[item.source] ?? item.source} {item.count.toLocaleString()}</span
                   >{:else}{usage.isSuccess ? '无' : '—'}{/each}

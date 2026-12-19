@@ -3,7 +3,14 @@ import { getBaseUrl } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
 export type Draft = { name: string; tagId: string; conditions: SearchPresetConditions; history: boolean };
-export type Rule = Draft & { id: string; enabled: boolean; checked: string | null; failures: number; matches: number };
+export type Rule = Draft & {
+  dagNode?: 'enrichment';
+  id: string;
+  enabled: boolean;
+  checked: string | null;
+  failures: number;
+  matches: number;
+};
 export type Preview = { count: number; existing: number; samples: string[]; revision: string };
 export type RuleProgress = { total: number; enabled: number; failed: number; due: number; last: string | null };
 

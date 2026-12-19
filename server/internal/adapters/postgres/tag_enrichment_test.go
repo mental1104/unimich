@@ -71,7 +71,7 @@ func TestTagEnrichment(t *testing.T) {
 	run()
 	list := func() domain.TagRule { r, e := s.ListTagRules(ctx, owner); check(e); return r[0] }
 	r := list()
-	if r.Matches != 1 {
+	if r.Matches != 1 || r.DAGNode != "enrichment" {
 		t.Fatal(r)
 	}
 	other := "c81e728d-9d4c-2f63-af06-7f89cc14862c"
@@ -90,7 +90,7 @@ func TestTagEnrichment(t *testing.T) {
 	exec(`UPDATE asset SET "isFavorite"=false,"updatedAt"=now() WHERE id=md5('1')::uuid`)
 	change("resume")
 	run()
-	if list().Matches != 0 {
+	if empty := list(); empty.Matches != 0 || empty.DAGNode != "" {
 		t.Fatal("withdraw")
 	}
 	change("delete")

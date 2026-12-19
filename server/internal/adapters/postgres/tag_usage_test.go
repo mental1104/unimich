@@ -37,7 +37,7 @@ func TestTagUsage(t *testing.T) {
  INSERT INTO fork_semantic_match SELECT id,'clip','portrait',true,1 FROM asset;
  INSERT INTO fork_semantic_state SELECT id,checksum,'` + domain.SemanticModel + `' FROM asset;
  INSERT INTO fork_semantic_feedback VALUES(md5('1')::uuid,md5('owner')::uuid,'portrait');`)
-	sql, err := os.ReadFile("tag-source.sql")
+	sql, err := os.ReadFile("../../../db/maintenance/tag-source.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,6 +63,9 @@ func TestTagUsage(t *testing.T) {
 	}
 	want := map[string]int64{"manual": 1, "unknown": 1, "clip": 1}
 	for _, v := range got {
+		if (v.Source == "clip" && v.DAGNode != "semantic") || (v.Source != "clip" && v.DAGNode != "") {
+			t.Fatal(v)
+		}
 		if want[v.Source] != v.Count {
 			t.Fatal(got)
 		}

@@ -50,7 +50,7 @@ test('flat view keeps selected group while opening and closing a photo', async (
   await expect(page).toHaveURL(Route.albums() + '/photos/' + photo.id);
   await app.viewer.waitForAsset(photo);
   await page.keyboard.press('Escape');
-  await expect(page).toHaveURL(Route.albums());
+  await expect(page).toHaveURL(Route.albums() + '?category=default&group=North');
   await expect(thumb).toBeVisible();
   await page.getByRole('button', { name: /^South / }).click();
   await page.getByRole('button', { name: 'album_flat_view' }).click();
@@ -104,6 +104,10 @@ test('pending combines ordinary filters and every text and semantic page', async
   const video = factory.asset({ ownerId: data.user.id, type: AssetTypeEnum.Video });
   data.addAssets([photo, video]);
   const ids = [crypto.randomUUID(), crypto.randomUUID()];
+  // 展示偏好不改变待整理排除条件。
+  await context.route('**/api/fork/browse-preferences/smart-hidden**', (r) =>
+    r.fulfill({ json: { a: 'true', b: 'true' } }),
+  );
   await context.route('**/api/fork/search-presets', (r) =>
     r.fulfill({
       json: [

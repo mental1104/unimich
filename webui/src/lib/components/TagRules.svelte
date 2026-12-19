@@ -17,6 +17,7 @@
   import { AssetMediaSize, type TagResponseDto } from '@immich/sdk';
   import { modalManager } from '@immich/ui';
   import { createQuery } from '@tanstack/svelte-query';
+  import TagOrigin from './TagOrigin.svelte';
 
   let { tags }: { tags: TagResponseDto[] } = $props();
   const rules = createQuery(getRulesQuery, () => queryClient);
@@ -179,7 +180,9 @@
     {#each rules.data ?? [] as rule (rule.id)}
       <section class="flex flex-col gap-3 rounded-xl border border-current/10 p-4">
         <div class="flex flex-wrap items-center gap-2">
-          <strong>{rule.name}</strong> → {tags.find((t) => t.id === rule.tagId)?.value ?? '标签已移除'}
+          {#if rule.dagNode === 'enrichment' && rule.matches > 0}<TagOrigin />{/if}<strong>{rule.name}</strong> → {tags.find(
+            (t) => t.id === rule.tagId,
+          )?.value ?? '标签已移除'}
         </div>
         <p class="opacity-75">
           {rule.enabled
