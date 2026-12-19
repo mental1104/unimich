@@ -1,3 +1,8 @@
+2026-12-19 | 右键在照片时间线定位原图或指定版本
+- 来源 dev 591224ac1，沿用官方 v3.4.2，未同步上游。Web asset.service、asset-context-menu、AssetViewer、用户布局和时间线组件复用 ViewInTimeline 与 at 路由。缩略图、多选命中项、大图、版本条及无专用菜单的同源资产图片可定位。通过 locate 临时按拍摄时间降序、展开叠放、取消收藏和星级筛选，居中并高亮命中的 ID，归档照片允许查询归档。保留普通 at 返回位置和用户偏好、人物排除与访问权限。未改 API、SDK、数据库、原片及原生客户端。
+- Mac 隔离构建 Web 3.4.2，ESLint 通过。Chromium 使用模拟接口，本地及 NAS 静态资源各通过 8 项 locate 和 photo-order 测试，包括相簿、原页、大图、随机、多选与非主版本。扩展右键用例有 8 项失败，旧线上资源亦复现这 8 项，包括缺少修图建议模拟接口、选择与最近添加超时。全量 svelte-check 有未改动测试的 4 个类型错误和 157 个警告。未验证真实账号全库、全部独立页面及原生客户端。
+- NAS Web 5064a323fbe5 已核对资源清单、入口、服务健康、匿名鉴权及回退包。定位异常时恢复 web-locate-1219/previous.tar.gz 至 Web 目录并重启 API，无数据回退。清理本轮隔离构建与本地传输包，保留测试记录、来源和摘要。
+
 2026-12-19 | 智能相簿合并展示命中的照片版本
 - 基于 dev 535d99b07，沿用官方 v3.4.2，未同步上游。Go postgres 的 search_structured、smart_search 和 hybrid_search 对带 forkAlbumBrowse 排序的结构化请求复用 search.go 的 stack 装配。仍按文件筛选、排序和分页，Web SearchResults 仅折叠已加载的命中成员，优先显示命中的主版本。保留普通结构化搜索行为，不变更鉴权、接口结构、SDK、数据库或原片。
 - unified_search_integration_test 在独立 PostgreSQL 17 复现跨页缺少 stack，修复后通过，第三个不匹配版本未进入结果。Mac 原生 postgres 包因 Linux inotify 无法编译，Mac 交叉构建 linux/amd64 后在隔离容器通过 postgres、application 和 httpapi 搜索相关测试。Web 3.4.2 线上资源 Chromium 模拟接口 smart-stack 和 smart-trash 共 3 项通过，覆盖合并、仅 DNG 和回收站。测试 ESLint 通过。只读核对生产叠放关系，未验证真实登录页面、原生客户端及全库翻页。

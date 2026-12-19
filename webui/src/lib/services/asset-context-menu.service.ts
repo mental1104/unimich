@@ -8,7 +8,7 @@ import { downloadArchive } from '#lib/utils/asset-utils.ts';
 import { navigate } from '#lib/utils/navigation.ts';
 import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
 import { AssetTypeEnum, AssetVisibility, type AlbumResponseDto, type AssetResponseDto } from '@immich/sdk';
-import type { ActionItem } from '@immich/ui';
+import { menuManager, type ActionItem } from '@immich/ui';
 import {
   mdiAccountBoxOutline,
   mdiDeleteOutline,
@@ -75,6 +75,7 @@ export function getAssetContextMenuActions(
       icon: mdiImageOutline,
       onAction: () => navigate({ targetRoute: 'current', assetId: asset.id }),
     },
+    actions.ViewInTimeline,
   ];
   if (onSetPortrait && asset.type === AssetTypeEnum.Image && !asset.isOffline) {
     items.push({
@@ -177,4 +178,20 @@ export function getAssetBulkContextMenuActions(
         },
       };
     });
+}
+
+export async function showPhotoMenu(event: MouseEvent, items: ActionItem[], label: string) {
+  if (event.type === 'contextmenu' && event instanceof PointerEvent && event.pointerType === 'touch') return;
+  event.preventDefault();
+  event.stopPropagation();
+  const anchor = document.createElement('span');
+  anchor.className = 'pointer-events-none fixed size-0';
+  anchor.style.left = event.clientX + 'px';
+  anchor.style.top = event.clientY + 'px';
+  document.body.append(anchor);
+  try {
+    await menuManager.show({ target: anchor, items, 'aria-label': label });
+  } finally {
+    anchor.remove();
+  }
 }

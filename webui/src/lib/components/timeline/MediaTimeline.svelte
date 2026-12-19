@@ -42,20 +42,23 @@
   let { assetType: initialType, title }: Props = $props();
   const main = $derived(initialType === AssetTypeEnum.Image);
   const preferences = $derived(browsePreferences(main ? 'photos' : 'videos'));
-  let sort = $derived(main ? preferences.read('sort') : null);
+  // 独立于普通 at 滚动恢复，定位时临时展开叠放并忽略浏览偏好。
+  const locate = $derived(main ? page.url.searchParams.get('locate') : null);
+  let sort = $derived(locate ? 'latest' : main ? preferences.read('sort') : null);
   const random = $derived(sort === 'random');
   let gallery = $state<RandomGallery>();
   function changeSort(value: string) {
     sort = value;
     preferences.save('sort', value);
     const url = new URL(page.url.href);
-    if (url.searchParams.has('at')) {
+    if (url.searchParams.has('at') || locate) {
+      url.searchParams.delete('locate');
       url.searchParams.delete('at');
       void goto(url, { replace: true, reset: false });
     }
   }
-  let savedMedia = $derived(preferences.read('media'));
-  let savedFavorites = $derived(preferences.read('favorites'));
+  let savedMedia = $derived(locate ? (locate === 'video' ? 'video' : null) : preferences.read('media'));
+  let savedFavorites = $derived(locate ? null : preferences.read('favorites'));
   const media = $derived(main ? (page.url.searchParams.get('media') ?? savedMedia) : 'video');
   const assetType = $derived(
     media === 'video' ? AssetTypeEnum.Video : media === 'all' ? undefined : AssetTypeEnum.Image,
@@ -69,24 +72,25 @@
     if (value) url.searchParams.set(key, value);
     else url.searchParams.delete(key);
     url.searchParams.delete('at');
+    url.searchParams.delete('locate');
     return goto(url, { replace: true, reset: false });
   }
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
-  let sceneStacks = $derived(preferences.read('sceneStacks') !== 'false');
+  let sceneStacks = $derived(!locate && preferences.read('sceneStacks') !== 'false');
   function changeSceneStacks(event: Event) {
     sceneStacks = (event.currentTarget as HTMLInputElement).checked;
     preferences.save('sceneStacks', String(sceneStacks));
   }
   // 在查询层限制媒体类型，使计数、分页、全选与查看器导航使用相同范围。
-  let ratings = $derived(preferences.ratings());
+  let ratings = $derived(preferences.ratings(locate ? 'all' : null));
   const options = $derived({
     orderBy: sort === 'recent' ? AssetOrderBy.CreatedAt : undefined,
     order: sort === 'oldest' ? AssetOrder.Asc : undefined,
     ratings: encodeRatings(ratings),
-    visibility: onlyFavorites ? undefined : AssetVisibility.Timeline,
+    visibility: onlyFavorites || locate === 'archive' ? undefined : AssetVisibility.Timeline,
     isFavorite: onlyFavorites || undefined,
-    withStacked: true,
+    withStacked: !locate,
     withPartners: !onlyFavorites || undefined,
     assetType,
     sceneStacks: sceneStacks && assetType === AssetTypeEnum.Image,
@@ -192,7 +196,7 @@
   {#if random}
     <RandomGallery bind:this={gallery} {ratings} {assetType} {onlyFavorites} />
   {:else}
-    {#key sort}
+    {#key locate ?? sort}
       <Timeline
         enableRouting={true}
         enableAssetContextMenu={main}
@@ -201,7 +205,8 @@
         assetInteraction={assetMultiSelectManager}
         removeAction={AssetAction.ARCHIVE}
         onEscape={handleEscape}
-        withStacked
+        withStacked={!locate}
+        locateId={locate ? page.url.searchParams.get('at') : null}
       >
         {#snippet empty()}
           <EmptyPlaceholder

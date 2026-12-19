@@ -47,6 +47,7 @@
     readonly?: boolean;
     showArchiveIcon?: boolean;
     showStackedIcon?: boolean;
+    located?: boolean;
     imageClass?: ClassValue;
     brokenAssetClass?: ClassValue;
     albumUsers?: UserResponseDto[];
@@ -83,6 +84,7 @@
     onMouseEvent = undefined,
     onContextMenu,
     onSceneToggle = undefined,
+    located = false,
     imageClass = '',
     brokenAssetClass = '',
   }: Props = $props();
@@ -550,6 +552,12 @@
       </button>
     {/if}
 
+    {#if located}
+      <div
+        data-timeline-target
+        class="pointer-events-none absolute inset-0 z-2 border-4 border-immich-primary ring-2 ring-white ring-inset dark:border-immich-dark-primary"
+      ></div>
+    {/if}
     <!-- Outline on focus -->
     <div
       class={[

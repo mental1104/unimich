@@ -29,8 +29,10 @@
   import { leavesPhotoFilter, onPhotoChanges, ratingRemovals } from '#lib/utils/photo-refresh.svelte.ts';
   import { getTimes, type ScrubberListener } from '#lib/utils/timeline-util.ts';
   import { type AlbumResponseDto, type PersonResponseDto, type UserResponseDto } from '@immich/sdk';
+  import { toastManager } from '@immich/ui';
   import { DateTime } from 'luxon';
   import { onDestroy, onMount, tick, type Snippet } from 'svelte';
+  import { t } from 'svelte-i18n';
   import { on } from 'svelte/events';
   import type { UpdatePayload } from 'vite';
   import { afterNavigate, beforeNavigate } from '$app/navigation';
@@ -41,6 +43,7 @@
     /** 仅在明确启用的普通浏览页替换单张右键菜单，专用选择器和分享链接不启用。 */
     enableAssetContextMenu?: boolean;
     singleSelect?: boolean;
+    locateId?: string | null;
     /** `true` if this asset grid is responds to navigation events; if `true`, then look at the
     `AssetViewingStore.gridScrollTarget` and load and scroll to the asset specified, and
     additionally, update the page location/url with the asset as the timeline is scrolled */
@@ -76,6 +79,7 @@
 
   let {
     isSelectionMode = false,
+    locateId,
     enableAssetContextMenu = false,
     singleSelect = false,
     enableRouting,
@@ -173,6 +177,10 @@
     // gone from invisible to visible.
     timelineManager.updateSlidingWindow();
 
+    if (locateId === assetId) {
+      timelineManager.scrollTo(Math.max(0, position.top + (position.height - timelineManager.viewportHeight) / 2));
+      return;
+    }
     const assetTop = position.top;
     const assetBottom = position.top + position.height;
     const visibleTop = timelineManager.visibleWindow.top;
@@ -253,6 +261,7 @@
       await tick();
       focusAsset(scrollTarget);
     } else if (scrollTarget) {
+      if (locateId === scrollTarget) toastManager.info($t('timeline_asset_unavailable'));
       timelineManager.scrollTo(lastVisibleScrollTop);
     } else {
       timelineManager.scrollTo(0);
@@ -744,6 +753,7 @@
               {const isAssetDisabled = $derived(timelineManager.albumAssets.has(asset.id))}
               <Thumbnail
                 enableModifierSelection={enableAssetContextMenu && !isSelectionMode}
+                located={locateId === asset.id}
                 showStackedIcon={withStacked}
                 {showArchiveIcon}
                 {asset}

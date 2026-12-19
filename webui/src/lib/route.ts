@@ -110,7 +110,7 @@ export const Route = {
   randomPhotos: () => '/random',
   /** 无参数；返回只展示视频的时间轴入口。 */
   videos: () => '/videos',
-  photos: (params?: { at?: string }) => '/photos' + asQueryString(params),
+  photos: (params?: { at?: string; locate?: 'photo' | 'archive' | 'video' }) => '/photos' + asQueryString(params),
   viewAsset: ({ id }: { id: string }, params?: { review?: 'ask' }) => `/photos/${id}` + asQueryString(params),
   /** @param assetId 可选原片 UUID。@returns 工作台索引或该照片的后期历史。 */
   photoEditAdvice: (assetId?: string) => '/photo-edit-advice' + asQueryString({ assetId }),

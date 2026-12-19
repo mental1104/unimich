@@ -10,6 +10,7 @@
     getAssetContextMenuActions,
     type AssetMenuItem,
   } from '#lib/services/asset-context-menu.service.ts';
+  import { timelineAction } from '#lib/services/asset.service.ts';
   import { deleteAssets, type OnDelete, type OnUndoDelete } from '#lib/utils/actions.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import type { AlbumResponseDto } from '@immich/sdk';
@@ -137,6 +138,10 @@
             onSetPortrait,
             onSetCover,
           );
+      if (bulk) {
+        const locate = timelineAction($t, asset);
+        if (locate.$if()) items.unshift(locate);
+      }
       if (request.signal.aborted || !anchor.isConnected) return;
       request.abort();
       if (items.length === 0) return;

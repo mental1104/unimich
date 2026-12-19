@@ -177,6 +177,26 @@ export const getAssetBulkActions = (
   };
 };
 
+export function timelineAction($t: MessageFormatter, asset: AssetResponseDto | TimelineAsset) {
+  const image = 'isImage' in asset ? asset.isImage : asset.type === AssetTypeEnum.Image;
+  return {
+    title: $t('view_in_timeline'),
+    icon: mdiImageSearch,
+    $if: () =>
+      authManager.authenticated &&
+      !authManager.isSharedLink &&
+      !asset.isTrashed &&
+      (asset.visibility === AssetVisibility.Timeline || asset.visibility === AssetVisibility.Archive),
+    onAction: () =>
+      goto(
+        Route.photos({
+          at: asset.id,
+          locate: image ? (asset.visibility === AssetVisibility.Archive ? 'archive' : 'photo') : 'video',
+        }),
+      ),
+  };
+}
+
 export const getAssetActions = (
   $t: MessageFormatter,
   asset: AssetResponseDto & { stackPrimaryAssetId?: string },
@@ -356,12 +376,7 @@ export const getAssetActions = (
     onAction: () => modalManager.show(ProfileImageCropperModal, { asset }),
   };
 
-  const ViewInTimeline: ActionItem = {
-    title: $t('view_in_timeline'),
-    icon: mdiImageSearch,
-    $if: () => isOwner && asset.visibility !== AssetVisibility.Locked && !asset.isArchived && !asset.isTrashed,
-    onAction: () => goto(Route.photos({ at: asset.stackPrimaryAssetId ?? asset.id })),
-  };
+  const ViewInTimeline = timelineAction($t, asset);
 
   const ViewSimilar: ActionItem = {
     title: $t('view_similar_photos'),

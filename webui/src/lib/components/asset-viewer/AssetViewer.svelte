@@ -18,7 +18,8 @@
   import { getStackPhotoDetails } from '#lib/queries/asset.query.ts';
   import { versionLabel } from '#lib/queries/photo-versions.svelte.ts';
   import { versionFocusQuery } from '#lib/queries/version-focus.query.ts';
-  import { getAssetActions } from '#lib/services/asset.service.ts';
+  import { showPhotoMenu } from '#lib/services/asset-context-menu.service.ts';
+  import { getAssetActions, timelineAction } from '#lib/services/asset.service.ts';
   import { getPersonAssetActions } from '#lib/services/person.service.ts';
   import { faceManager } from '#lib/stores/face.svelte.ts';
   import { ocrManager } from '#lib/stores/ocr.svelte.ts';
@@ -44,7 +45,7 @@
     type PersonResponseDto,
     type StackResponseDto,
   } from '@immich/sdk';
-  import { CommandPaletteDefaultProvider, Icon, IconButton, menuManager, toastManager } from '@immich/ui';
+  import { CommandPaletteDefaultProvider, Icon, IconButton, toastManager } from '@immich/ui';
   import { mdiChevronLeft, mdiSourceBranch } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy, onMount, untrack } from 'svelte';
@@ -777,37 +778,27 @@
     lastCursor = cursor;
   });
 
-  /** 根据当前资源与查看状态选择组件；JPG 回退仅影响已核实的 X5 导出规格。 */
-  function portraitContext(node: HTMLElement) {
+  /** 大图右键定位当前显示的版本，保留人物页头像操作。 */
+  function photoContext(node: HTMLElement) {
     const handler = (event: MouseEvent) => {
       if (
-        !person ||
+        (event instanceof PointerEvent && event.pointerType === 'touch') ||
         !authManager.authenticated ||
         sharedLink ||
-        previewStackedAsset ||
         assetViewerManager.isShowEditor ||
         assetViewerManager.isFaceEditMode ||
-        viewerKind !== 'PhotoViewer' ||
         asset.type !== AssetTypeEnum.Image ||
-        asset.isOffline ||
         asset.isTrashed ||
         asset.visibility === 'locked'
       )
         return;
-      event.preventDefault();
-      event.stopPropagation();
-      const anchor = document.createElement('span');
-      anchor.className = 'pointer-events-none fixed size-0';
-      anchor.style.left = event.clientX + 'px';
-      anchor.style.top = event.clientY + 'px';
-      document.body.append(anchor);
-      void menuManager
-        .show({
-          target: anchor,
-          items: [getPersonAssetActions($t, person, asset).SetFeaturedPhoto],
-          'aria-label': $t('actions'),
-        })
-        .finally(() => anchor.remove());
+      const items =
+        person && !previewStackedAsset && !asset.isOffline
+          ? [getPersonAssetActions($t, person, asset).SetFeaturedPhoto]
+          : [];
+      const locate = timelineAction($t, asset);
+      if (locate.$if()) items.push(locate);
+      if (items.length > 0) void showPhotoMenu(event, items, $t('actions'));
     };
     node.addEventListener('contextmenu', handler, { capture: true });
     return {
@@ -1064,7 +1055,7 @@
 
   <!-- Asset Viewer -->
   <div
-    use:portraitContext
+    use:photoContext
     data-testid="viewer-content"
     class="relative z-[-1] col-span-4 col-start-1 row-span-full row-start-1"
   >
@@ -1210,6 +1201,10 @@
               imageClass={stackedAsset.id === asset.id ? 'border-2 border-white' : 'brightness-70'}
               brokenAssetClass="text-xs"
               asset={toTimelineAsset(stackedAsset)}
+              onContextMenu={(event, version) => {
+                const locate = timelineAction($t, version);
+                if (locate.$if()) void showPhotoMenu(event, [locate], $t('actions'));
+              }}
               onClick={() => selectVersion(stackedAsset)}
               onMouseEvent={({ isMouseOver }) => handleStackedAssetMouseEvent(isMouseOver, stackedAsset)}
               readonly
