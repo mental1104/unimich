@@ -22,7 +22,18 @@
   import { decodeNef } from './decode.ts';
   import { isRecipe, recipes, type Recipe } from './recipe.ts';
   import { createRenderer } from './render.ts';
-  import { commit, defaults, filename, jpeg, loadSettings, original, restore, saveSettings, upload } from './studio.ts';
+  import {
+    SourceCheckError,
+    commit,
+    defaults,
+    filename,
+    jpeg,
+    loadSettings,
+    original,
+    restore,
+    saveSettings,
+    upload,
+  } from './studio.ts';
   import { cameraSample, toneCurve } from './tone.ts';
 
   let { asset, onclose, onsaved }: { asset: AssetResponseDto; onclose: () => void; onsaved: (id: string) => void } =
@@ -354,8 +365,12 @@
       pending = '';
       message = $t('nef.stacked');
       onsaved(asset.id);
-    } catch {
-      message = pending ? $t('nef.pending') : uploading ? $t('nef.unknown') : $t('nef.error');
+    } catch (error) {
+      if (error instanceof SourceCheckError && !pending) {
+        message = $t('nef.source_check_failed');
+      } else {
+        message = pending ? $t('nef.pending') : uploading ? $t('nef.unknown') : $t('nef.error');
+      }
     } finally {
       busy = false;
     }

@@ -41,6 +41,7 @@
     "busy": "Processing…",
     "large": "JPEG exceeds the 32 MiB version limit. Use Download JPEG.",
     "error": "Operation failed. Check available memory, access and whether the original changed.",
+    "source_check_failed": "Could not verify the original. Nothing was saved. Check your connection and reopen the NEF if it changed.",
     "unknown": "Upload not confirmed. Check the editing workspace before retrying.",
     "before_label": "Before edits",
     "back": "Back",

@@ -2,7 +2,7 @@ import { factory } from '#test/common/factories.ts';
 import { AssetTypeEnum, AssetVisibility } from '@immich/sdk';
 import { canDevelop } from './access.ts';
 import { recipes } from './recipe.ts';
-import { defaults, filename, jpeg, restore } from './studio.ts';
+import { defaults, filename, jpeg, restore, sameSource } from './studio.ts';
 
 const asset = factory.asset({
   originalFileName: 'DSC_001.NeF',
@@ -14,6 +14,28 @@ const asset = factory.asset({
 const saved = { version: 1, digest: 'known', recipe: recipes[2], adjustments: defaults };
 
 describe('NEF studio', () => {
+  it('accepts equivalent stack and detail timestamps but rejects changed or invalid sources', () => {
+    const stack = { ...asset, fileModifiedAt: '2025-04-15T09:00:00+08:00' };
+    const detail = { ...asset, fileModifiedAt: '2025-04-15T01:00:00.000Z' };
+    expect(sameSource(stack, detail)).toBe(true);
+    expect(sameSource({ ...stack, fileModifiedAt: '2025-04-15T01:00:00Z' }, detail)).toBe(true);
+    expect(
+      sameSource(
+        { ...stack, fileModifiedAt: '2025-04-15T09:00:00.456789+08:00' },
+        { ...detail, fileModifiedAt: '2025-04-15T01:00:00.456Z' },
+      ),
+    ).toBe(true);
+    for (const patch of [
+      { id: 'other' },
+      { checksum: 'changed' },
+      { fileModifiedAt: '2025-04-15T01:00:00.001Z' },
+      { fileModifiedAt: 'invalid' },
+    ]) {
+      expect(sameSource(stack, { ...detail, ...patch })).toBe(false);
+    }
+    const invalid = { ...stack, fileModifiedAt: '' };
+    expect(sameSource(invalid, invalid)).toBe(false);
+  });
   it('only offers available, visible NEF images and keeps the source filename intact', () => {
     expect(canDevelop(asset)).toBe(true);
     expect(canDevelop({ ...asset, visibility: AssetVisibility.Archive })).toBe(true);

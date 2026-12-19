@@ -83,12 +83,26 @@ export async function original(asset: AssetResponseDto, signal: AbortSignal) {
   return { bytes, digest: bytesToHex(sha256(new Uint8Array(bytes))) };
 }
 
+// 堆叠成员使用带时区的数据库时间，详情接口返回 UTC 毫秒。无效时间不能通过校验。
+export function sameSource(source: AssetResponseDto, fresh: AssetResponseDto) {
+  return (
+    source.id === fresh.id &&
+    source.checksum === fresh.checksum &&
+    Date.parse(source.fileModifiedAt) === Date.parse(fresh.fileModifiedAt)
+  );
+}
+
+export class SourceCheckError extends Error {}
+
 export async function checkSource(source: AssetResponseDto, signal: AbortSignal) {
-  checkOwner(source);
-  const fresh = await getAssetInfo({ id: source.id }, { signal, cache: 'no-store' });
-  checkOwner(fresh);
-  if (source.id !== fresh.id || source.checksum !== fresh.checksum || source.fileModifiedAt !== fresh.fileModifiedAt) {
-    throw new Error('NEF changed');
+  try {
+    checkOwner(source);
+    const fresh = await getAssetInfo({ id: source.id }, { signal, cache: 'no-store' });
+    checkOwner(fresh);
+    if (!sameSource(source, fresh)) throw new Error('NEF changed');
+  } catch (error) {
+    signal.throwIfAborted();
+    throw new SourceCheckError('NEF source check failed', { cause: error });
   }
 }
 
