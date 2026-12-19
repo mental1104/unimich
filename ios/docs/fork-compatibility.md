@@ -1,3 +1,10 @@
+## 2026-12-19 | 智能相簿在本机执行规则并离线读取封面与分页
+- 基于 dev 2ede2f0df，保留官方 Immich v3.4.2 和 Remmich 86410ce84 基线，未同步上游。仅修改原生 Swift 客户端和相关测试。无服务端、SDK、鉴权、接口或数据库结构变化，保留现有完整快照兼容。
+- LocalSmartAlbumFilter、LocalSearchIndex、SmartAlbumView 按账号在本机执行分组、标签、媒体类型、设备、时间、地理、路径、文件名、尺寸及 Apple 截屏规则，按拍摄时间和 ID 分页，每页 100 条并校验索引代际。无法完整表达的规则只读同步阶段发布的结果，不降级为无条件查询。旧索引缺失标签由 AlbumIndexController 与 LocalSearchController 在自动同步时补齐，副本写完后再原子替换，未改变照片详情同步时间。
+- AlbumsView、ImmichThumbnail、MediaLibraryController 和 LocalPhotoMediaReader 的离线缩略图路径读取受管文件、磁盘缓存或已验证的本机照片，禁止 iCloud 下载。缺图显示本地预览或离线提示。单项查看器保留既有按需加载。相簿、备份、搜索等独立后台同步仍按原策略运行。
+- Mac mini 内置 SSD，Xcode 27.2。iPhone 17e iOS 27.2 模拟器 5 组 77 项测试通过，含本地组合查询、标签补齐、翻页、源版本失效与网络加载器零调用检查。Unimich 0.7.1 (5) Release arm64 已验签并原位安装至 iPhone 15 Pro，已确认新安装路径的进程启动。只读副本验证本地查询可编译和外部结果快照覆盖，未逐本比对全部结果。未验证真机飞行模式、长期同步、官方客户端与 iPad 真机。若出现越权、错图或成员偏差，回退本次提交并原位重装，必要时在图库同步刷新本机索引，不删除原片。
+- iPhone 17e 和 iPad Pro 13 英寸 M5 模拟器，iOS 27.2 Debug 临时测试入口写入一次合成索引，未保存成员快照。禁用测试账号端点并注册 URLProtocol 拦截 HTTP(S)，各终止后再冷启动两次，实际 SmartAlbumView 展示一致。调用本地分页读取 100 + 5 条，105 个唯一 ID，重复打开首批一致，103 份本地缩略图、2 个缺图占位，六次报告均为零次 HTTP 尝试。未对整机断网或抓包。临时入口未进入产品。旧规则快照和过期搜索索引可能与在线图库有差异，获取新变化仍需同步。
+
 ## 2026-12-18 | iOS 弱网恢复后继续升至高清
 - 来源 dev 39751bb5f，合入时保留并行 dev 变更。沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。仅修改 iOS OriginalVideoNetworkPolicy、VideoPlaybackSessionTests 和播放文档。保留单播放器、自适应移动 HEVC、480p 保底、直连 Wi-Fi 原画接力和本地媒体路径。服务端、API、SDK、数据库不变。
 - 以至少 160 KB 的传输样本计算近期吞吐。连续两次高速恢复后可提前尝试 720p，25 秒内按当前播放位置预热后续高清档，结合画面、缓冲和传输情况放开 1080p。跳转或降档重置恢复状态，紧急降档保持有效。具体条件见 server/docs/fork-hls-mobile.md。

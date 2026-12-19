@@ -618,6 +618,36 @@ final class MediaLibraryController {
         return request
     }
 
+    /// 只读已验证的本地缩略图。受管文件本身就是磁盘缓存，不能让 Nuke 跳过其读取闭包。
+    func offlineThumbnailRequest(for descriptor: MediaRequestDescriptor, priority: ImageRequest.Priority = .normal) -> ImageRequest? {
+        guard descriptor.derivative == .thumbnail, let scope else { return nil }
+        let matches = localMediaMatches
+        if let association = matches.association(assetID: descriptor.assetID, revision: descriptor.updatedAt), let pipeline {
+            let generation = management.generation
+            let id = "offline|\(generation)|\(matches.displayReadGeneration)|" + Self.displayCacheKey(for: descriptor, scope: scope)
+            return ImageRequest(id: id, image: { [weak self] in
+                guard let self else { throw CancellationError() }
+                return try await self.readLocalPhotoImage(association, descriptor: descriptor.bucketedThumbnail, scope: scope,
+                                                          accountGeneration: generation, fallback: nil, pipeline: pipeline, offline: true)
+            }, priority: priority, options: [.disableDiskCache, .disableMemoryCache])
+        }
+        let serverCacheAllowed = matches.browsesWithoutPhotoLibrary
+            || matches.permitsImmichFallback(assetID: descriptor.assetID, revision: descriptor.updatedAt)
+            || (!matches.requiresConfirmedPhotoSource && !matches.hasLocalPhotoIdentity(assetID: descriptor.assetID, revision: descriptor.updatedAt))
+        guard serverCacheAllowed else { return nil }
+        _ = thumbnailInventoryRevision
+        if let url = managedThumbnailURL(for: descriptor), url.isFileURL {
+            return managedThumbnailRequest(for: descriptor, scope: scope, fileURL: url, priority: priority)
+        }
+        var request = ImageRequest(id: Self.displayCacheKey(for: descriptor, scope: scope),
+                                   data: { throw URLError(.resourceUnavailable) }, priority: priority,
+                                   options: [.returnCacheDataDontLoad])
+        if let pixels = descriptor.targetPixels {
+            request.thumbnail = .init(size: .init(width: pixels.width, height: pixels.height), unit: .pixels, contentMode: .aspectFill)
+        }
+        return request
+    }
+
     /// Only the guarded preferred-source reader may create an explicit Immich fallback.
     private func makeImageRequest(for descriptor: MediaRequestDescriptor, priority: ImageRequest.Priority,
                                   useSavedPhotos: Bool, useLocalPhotos: Bool,
@@ -1001,7 +1031,7 @@ final class MediaLibraryController {
     /// 返回已解码图像，不把当前Photos展示图伪装成可导出的原片字节或备份回执。
     private func readLocalPhotoImage(_ association: LocalMediaAssociation, descriptor: MediaRequestDescriptor,
                                      scope: MediaAccountScope, accountGeneration: UUID,
-                                     fallback: ImageRequest?, pipeline: ImagePipeline) async throws -> ImageContainer
+                                     fallback: ImageRequest?, pipeline: ImagePipeline, offline: Bool = false) async throws -> ImageContainer
     {
         let lease = try localMediaMatches.beginDisplayRead(association: association, using: management)
         let validate: @MainActor () throws -> Void = {
@@ -1070,6 +1100,14 @@ final class MediaLibraryController {
                 }
             }
             recordThumbnailRoute(sourceVersion == nil ? "photoKit.invalidSource" : "photoKit.request", descriptor: descriptor)
+            if offline {
+                guard let image = try await localPhotoReader.offlineThumbnail(for: association.localIdentity, targetPixels: pixels, validateContext: validate)
+                else { throw URLError(.resourceUnavailable) }
+                let prepared = await Self.preparedDisplayContainer(ImageContainer(image: image))
+                try await localMediaMatches.verifyDisplayRead(lease)
+                try validate()
+                return prepared
+            }
             let image: UIImage?
             #if DEBUG
                 image = try await LocalPhotoRequestDiagnostics.$imageRequestStarted.withValue({ [weak self] isOriginal in

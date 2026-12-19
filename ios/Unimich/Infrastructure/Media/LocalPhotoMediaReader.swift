@@ -28,11 +28,16 @@ import UIKit
                validateContext: @MainActor () throws -> Void) async throws -> UIImage?
     func thumbnail(for expected: LocalPhotoIdentity, targetPixels: MediaPixelSize,
                    validateContext: @MainActor () throws -> Void) async throws -> UIImage?
+    func offlineThumbnail(for expected: LocalPhotoIdentity, targetPixels: MediaPixelSize,
+                          validateContext: @MainActor () throws -> Void) async throws -> UIImage?
     /// 仅普通video身份可返回current播放项；LivePhoto motion不能伪装成独立video或原片备份证明。
     func playerItem(for expected: LocalPhotoIdentity, validateContext: @MainActor () throws -> Void) async throws -> AVPlayerItem?
 }
 
 extension LocalPhotoMediaReading {
+    func offlineThumbnail(for _: LocalPhotoIdentity, targetPixels _: MediaPixelSize,
+                          validateContext _: @MainActor () throws -> Void) async throws -> UIImage? { nil }
+
     func currentIdentity(for expected: LocalPhotoIdentity, validateContext: @MainActor () throws -> Void) throws -> LocalPhotoIdentity? {
         try Task.checkCancellation(); try validateContext(); return expected
     }
@@ -169,6 +174,12 @@ extension LocalPhotoMediaRequesting {
         try await readImage(for: expected, targetPixels: targetPixels, acceptsDegraded: true, validateContext: validateContext)
     }
 
+    func offlineThumbnail(for expected: LocalPhotoIdentity, targetPixels: MediaPixelSize,
+                          validateContext: @MainActor () throws -> Void) async throws -> UIImage?
+    {
+        try await readImage(for: expected, targetPixels: targetPixels, acceptsDegraded: true, network: false, validateContext: validateContext)
+    }
+
     func original(for expected: LocalPhotoIdentity, validateContext: @MainActor () throws -> Void) async throws -> UIImage? {
         try await readImage(for: expected, targetPixels: .init(width: 4096, height: 4096), acceptsDegraded: false,
                             original: true, validateContext: validateContext)
@@ -215,7 +226,7 @@ extension LocalPhotoMediaRequesting {
         return "\(value.identity.localIdentifier)|\(modified.timeIntervalSinceReferenceDate)|\(value.adjustmentTime?.timeIntervalSinceReferenceDate ?? -1)|\(value.hasAdjustments)|\(value.pixelWidth)x\(value.pixelHeight)|\(value.duration)|\(value.mediaSubtypes)|\(value.access)"
     }
 
-    private func readImage(for expected: LocalPhotoIdentity, targetPixels: MediaPixelSize, acceptsDegraded: Bool, original: Bool = false,
+    private func readImage(for expected: LocalPhotoIdentity, targetPixels: MediaPixelSize, acceptsDegraded: Bool, original: Bool = false, network: Bool = true,
                            validateContext: @MainActor () throws -> Void) async throws -> UIImage?
     {
         try checkContext(validateContext)
@@ -236,7 +247,7 @@ extension LocalPhotoMediaRequesting {
                 options.version = original ? .original : .current
                 options.deliveryMode = acceptsDegraded ? .opportunistic : .highQualityFormat
                 options.resizeMode = .fast
-                options.isNetworkAccessAllowed = true
+                options.isNetworkAccessAllowed = network
                 let receive: @Sendable (LocalPhotoImageDelivery) -> Void = { delivery in
                     if delivery.failed {
                         read.finish(nil)

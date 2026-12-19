@@ -26,6 +26,7 @@ final class AlbumIndexController {
     private let preferences: UserDefaults
     private var scope: MediaAccountScope?
     private var task: Task<Void, Never>?
+    weak var localSearch: LocalSearchController?
     var sharedMonthsChanged: ((MediaAccountScope, Set<String>) -> Void)?
     private(set) var publication = 0
     private(set) var pendingRules = 0
@@ -157,6 +158,7 @@ final class AlbumIndexController {
                 try await store.saveAlbumList(albums, scope: scope)
                 publication &+= 1
                 var rules: [SmartAlbumRule] = []
+                var requiredTags = Set<String>()
                 if let local = store as? SQLiteLibraryIndexStore, let repository = source as? ImmichTimelineRepository {
                     do {
                         let directory = try await source.forkAlbumDirectory(partitionsOnly: false)
@@ -173,8 +175,16 @@ final class AlbumIndexController {
                         try await repository.requireCollectionAccount(scope)
                         try Task.checkCancellation()
                         let missing = try await local.saveSmartDirectory(catalog, scope: scope)
-                        pendingRules = automatic ? missing.count : catalog.rules.count
-                        rules = automatic && !missing.isEmpty ? missing : catalog.rules
+                        // 本机可执行的规则不再逐本下载成员。模型和编辑版本等外部结果仍在同步阶段原子发布。
+                        let external = catalog.rules.filter { rule in
+                            guard let filter = try? LocalSmartAlbumFilter(rule) else { return true }
+                            requiredTags.formUnion(filter.tags)
+                            return false
+                        }
+                        let missingIDs = Set(missing.map(\.id))
+                        let pending = external.filter { missingIDs.contains($0.id) }
+                        pendingRules = automatic ? pending.count : external.count
+                        rules = automatic && !pending.isEmpty ? pending : external
                         if automatic, !rules.isEmpty {
                             let key = "smart-album-cursor-" + scope.cacheNamespace
                             let offset = preferences.integer(forKey: key) % rules.count
@@ -297,6 +307,11 @@ final class AlbumIndexController {
                         }
                     }
                     publication &+= 1
+                }
+                if automatic, !requiredTags.isEmpty {
+                    try await localSearch?.fillMissingTags(requiredTags, account: scope)
+                    try Task.checkCancellation()
+                    guard generation == request else { return }
                 }
                 let statistics = try? await store.albumStorageStatistics(scope: scope, refresh: true)
                 guard generation == request else { return }

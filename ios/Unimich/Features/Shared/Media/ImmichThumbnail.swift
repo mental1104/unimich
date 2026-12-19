@@ -56,12 +56,10 @@ struct ImmichThumbnail: View {
     }
 
     @ViewBuilder private var lazyBody: some View {
-        let request: ImageRequest? = {
-            var value = media.imageRequest(for: descriptor, priority: priority)
-            if cacheOnly { value?.options.insert(.returnCacheDataDontLoad) }
-            return value
-        }()
-        let isCacheOnly = request?.options.contains(.returnCacheDataDontLoad) == true
+        let request = cacheOnly
+            ? media.offlineThumbnailRequest(for: descriptor, priority: priority)
+            : media.imageRequest(for: descriptor, priority: priority)
+        let isCacheOnly = cacheOnly || request?.options.contains(.returnCacheDataDontLoad) == true
         LazyImage(
             request: request,
             transaction: .init(animation: animatesPresentation ? .easeOut(duration: 0.18) : nil)

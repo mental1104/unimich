@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// 智能相簿分页只读同步器已发布的完整规则结果。
+/// 优先在本机执行规则，依赖外部结果的规则只读同步器完整发布的快照。
 struct SmartAlbumView: View {
+    @Environment(\.displayScale) private var displayScale
     let rule: SmartAlbumRule
     let scope: MediaAccountScope
     let media: MediaLibraryController
@@ -22,7 +23,7 @@ struct SmartAlbumView: View {
     @State private var failed = false
     @State private var selection: Selection?
     @State private var requestID: UUID?
-    @State private var loadedGeneration: UUID?
+    @State private var usesSnapshot = false
     @Namespace private var viewerNamespace
 
     var body: some View {
@@ -32,7 +33,13 @@ struct SmartAlbumView: View {
                     ForEach(items) { asset in
                         Button { open(asset) } label: {
                             Rectangle().fill(.clear).aspectRatio(1, contentMode: .fit)
-                                .overlay { LibraryAssetCover(assetID: asset.id, revision: asset.thumbnailRevision, media: media) }
+                                .overlay {
+                                    let descriptor = LibraryCollectionCardMetrics.coverDescriptor(.init(asset), scale: displayScale)
+                                    ImmichThumbnail(descriptor: descriptor, media: media, cacheOnly: true,
+                                                    placeholderImage: TimelineThumbhashPreview.image(asset.thumbhash).map { UIImage(cgImage: $0) })
+                                        .allowsHitTesting(false)
+                                        .accessibilityHidden(true)
+                                }
                                 .clipped()
                                 .contentShape(Rectangle())
                         }
@@ -44,9 +51,9 @@ struct SmartAlbumView: View {
                     ProgressView("Searching").padding()
                 } else if failed {
                     ContentUnavailableView {
-                        Label("Smart album unavailable", systemImage: "exclamationmark.icloud")
+                        Label(studio("本机索引尚未就绪", "Local index not ready"), systemImage: "rectangle.stack")
                     } description: {
-                        Text(studio("请在图库同步中更新智能相簿。", "Update smart albums in Library sync."))
+                        Text(studio("缺少完整的本地数据，请在图库同步中更新照片详情和相簿。", "Sync photo details and albums in Library sync."))
                     } actions: {
                         Button("Retry") { Task { await read(restart: true) } }
                     }
@@ -64,6 +71,10 @@ struct SmartAlbumView: View {
             selection = nil
             await read(restart: true)
         }
+        .onChange(of: media.localSearch.status?.generation) {
+            guard selection == nil else { return }
+            Task { await read(restart: true) }
+        }
         .onDisappear { requestID = nil; loading = false }
         .refreshable { await read(restart: true) }
         .fullScreenCover(item: $selection) { selected in
@@ -80,7 +91,7 @@ struct SmartAlbumView: View {
         let id = UUID()
         requestID = id
         if restart {
-            loadedGeneration = nil; items = []; next = nil
+            usesSnapshot = false; items = []; next = nil
         }
         failed = false
         loading = true
@@ -94,13 +105,28 @@ struct SmartAlbumView: View {
             return
         }
         do {
-            let page = try await local.smartPage(rule, offset: next.flatMap(Int.init) ?? 0, scope: scope)
+            let page: (assets: [TimelineAssetSummary], cursor: String?)
+            let snapshot: Bool
+            if usesSnapshot {
+                guard let next, let offset = Int(next) else { throw LocalSearchFailure.changedSnapshot }
+                page = try await local.smartPage(rule, offset: offset, scope: scope)
+                snapshot = true
+            } else {
+                do {
+                    page = try await media.localSearch.smartPage(rule, cursor: next, account: scope)
+                    snapshot = false
+                } catch {
+                    guard restart, !(error is CancellationError) else { throw error }
+                    page = try await local.smartPage(rule, offset: 0, scope: scope)
+                    snapshot = true
+                }
+            }
             guard !Task.isCancelled, generation == manager.generation, requestID == id,
                   media.scope == scope else { return }
             var ids = Set(items.map(\.id))
             items.append(contentsOf: page.assets.filter { ids.insert($0.id).inserted })
             next = page.cursor
-            loadedGeneration = generation
+            usesSnapshot = snapshot
         } catch {
             guard !Task.isCancelled, generation == manager.generation, requestID == id, media.scope == scope else { return }
             failed = true

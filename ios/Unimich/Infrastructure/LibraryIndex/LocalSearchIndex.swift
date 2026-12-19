@@ -319,3 +319,86 @@ extension LocalSearchIndex {
         return rows.map { .init(id: $0[0], value: $0[1]) }
     }
 }
+
+extension LocalSearchIndex {
+    /// 在独立副本补齐关系，保留照片详情同步时间。整批成功且原账号仍有效时才替换。
+    func addMissingTags(_ tags: [NativeSearchTag], members: [String: Set<String>], generation: UUID,
+                        scope: MediaAccountScope, permit: LocalMediaSavePermit) throws -> LocalSearchIndexStatus {
+        try current(permit)
+        let accepted = file(scope)
+        let copy = accepted.deletingLastPathComponent().appending(path: "search-staging-\(UUID().uuidString).sqlite")
+        defer { try? FileManager.default.removeItem(at: copy) }
+        guard stage == nil else { throw LocalSearchFailure.changedSnapshot }
+        try FileManager.default.copyItem(at: accepted, to: copy)
+        let updated: LocalSearchIndexStatus
+        do {
+            let db = try LocalSearchDatabase(copy, create: true)
+            guard try status(db).generation == generation else { throw LocalSearchFailure.changedSnapshot }
+            try db.execute("BEGIN IMMEDIATE")
+            for tag in tags {
+                try Task.checkCancellation()
+                guard let ids = members[tag.id] else { throw LocalSearchFailure.invalidSnapshot }
+                try db.execute("INSERT INTO tags(id,value) VALUES(?,?)", [tag.id, tag.value])
+                for id in ids {
+                    try db.execute("INSERT INTO relations(kind,id,asset,text) VALUES('tag',?,?,?)", ["tag:" + tag.id + ":" + id, id, tag.id])
+                }
+            }
+            try db.execute("UPDATE status SET generation=?", [UUID().uuidString])
+            try db.execute("COMMIT")
+            updated = try status(db)
+        }
+        try Task.checkCancellation()
+        guard try permit.writeIfCurrent({ guard rename(copy.path, accepted.path) == 0 else { throw LocalSearchFailure.database } })
+        else { throw CancellationError() }
+        return updated
+    }
+
+    func smartPage(_ rule: SmartAlbumRule, cursor: String?, scope: MediaAccountScope,
+                   permit: LocalMediaSavePermit) throws -> (assets: [TimelineAssetSummary], cursor: String?) {
+        try current(permit)
+        try Task.checkCancellation()
+        let filter = try LocalSmartAlbumFilter(rule)
+        guard FileManager.default.fileExists(atPath: file(scope).path) else { throw LocalSearchFailure.unavailable }
+        let db = try LocalSearchDatabase(file(scope), create: false)
+        let generation = try status(db).generation.uuidString
+        var offset = 0
+        if let cursor {
+            let parts = cursor.split(separator: ":")
+            guard parts.count == 2, parts[0] == generation, let value = Int(parts[1]), value > 0 else { throw LocalSearchFailure.changedSnapshot }
+            offset = value
+        }
+        if !filter.tags.isEmpty {
+            let available = try Set(db.rows("SELECT id FROM tags").map { $0[0] })
+            guard filter.tags.isSubset(of: available) else { throw LocalSearchFailure.unavailable }
+        }
+        try db.registerCircle()
+        // 智能相簿只读本人的索引，不合入共享时间线，也不按页面请求网络。
+        let rows = try db.rows("""
+        SELECT summary FROM assets WHERE (\(filter.predicate)) AND lower(json_extract(doc,'$.ownerId'))=?
+        ORDER BY capture DESC,id LIMIT 101 OFFSET ?
+        """, filter.arguments + [scope.userID.lowercased(), String(offset)])
+        let assets = try rows.prefix(100).map { try JSONDecoder().decode(TimelineAssetSummary.self, from: Data($0[0].utf8)) }
+        try current(permit)
+        try Task.checkCancellation()
+        return (assets, rows.count > 100 ? "\(generation):\(offset + 100)" : nil)
+    }
+}
+
+extension LocalSearchDatabase {
+    nonisolated func registerCircle() throws {
+        let code = sqlite3_create_function_v2(handle, "within_circle", 5, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nil, { context, _, values in
+            guard let values, sqlite3_value_type(values[0]) != SQLITE_NULL, sqlite3_value_type(values[1]) != SQLITE_NULL else {
+                sqlite3_result_int(context, 0)
+                return
+            }
+            let lat = sqlite3_value_double(values[0]), lon = sqlite3_value_double(values[1])
+            let center = sqlite3_value_double(values[2]), longitude = sqlite3_value_double(values[3])
+            let radians = Double.pi / 180
+            let a = sin((lat - center) * radians / 2), b = sin((lon - longitude) * radians / 2)
+            let h = a * a + cos(lat * radians) * cos(center * radians) * b * b
+            let distance = 12742017.6 * asin(sqrt(min(1, h)))
+            sqlite3_result_int(context, abs(lat) <= 90 && abs(lon) <= 180 && distance <= sqlite3_value_double(values[4]) ? 1 : 0)
+        }, nil, nil, nil)
+        guard code == SQLITE_OK else { throw LocalSearchFailure.database }
+    }
+}

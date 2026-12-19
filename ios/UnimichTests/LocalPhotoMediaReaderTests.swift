@@ -173,6 +173,17 @@ import UIKit
         #expect(value == nil && driver.imageRequests == 0)
     }
 
+    @Test func offlineAlbumThumbnailForbidsICloud() async throws {
+        let expected = localReadIdentity()
+        let observation = localReadObservation(expected)
+        let driver = LocalReadDriver(observations: [observation, observation])
+        let image = syntheticLocalImage()
+        driver.imageReplies = [.init(image: image, degraded: false, failed: false)]
+        let result = try await PhotoKitLocalPhotoMediaReader(driver: driver).offlineThumbnail(
+            for: expected, targetPixels: .init(width: 128, height: 128), validateContext: {})
+        #expect(result === image && driver.imageNetwork == false)
+    }
+
     /// 关联建立后的Photos编辑以当前版本展示，不因旧修改时间回退到Immich。
     @Test func newerPhotosVersionRemainsAuthoritative() async throws {
         let expected = localReadIdentity()

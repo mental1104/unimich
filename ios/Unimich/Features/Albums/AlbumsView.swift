@@ -1448,7 +1448,7 @@ private struct AlbumCover: View {
             }
             Group {
                 if let descriptor {
-                    ImmichThumbnail(descriptor: descriptor, media: media, animatesImageLoading: false)
+                    ImmichThumbnail(descriptor: descriptor, media: media, cacheOnly: album.id.hasPrefix("smart:"), animatesImageLoading: false)
                 } else {
                     Rectangle().fill(.quaternary)
                         .overlay { Image(systemName: "rectangle.stack").foregroundStyle(.secondary) }
@@ -1460,7 +1460,7 @@ private struct AlbumCover: View {
         .accessibilityHidden(true)
         .task(id: "\(album.thumbnailAssetID ?? "none")|\(album.catalogRevision)|\(String(describing: cachedRevision))") {
             guard cachedRevision == nil, let assetID = album.thumbnailAssetID else { return }
-            let canonical: Date? = if !album.id.hasPrefix("smart:"), let persistence, let scope {
+            let canonical: Date? = if let persistence, let scope {
                 try? await persistence.albumCoverRevision(scope: scope, albumID: album.id, assetID: assetID)
             } else {
                 nil

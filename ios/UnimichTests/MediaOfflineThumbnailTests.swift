@@ -9,6 +9,35 @@ import UIKit
 @Suite("Offline thumbnail cache", .serialized)
 @MainActor
 struct MediaOfflineThumbnailTests {
+    @Test func onlineAlbumGridNeverDownloadsOnCacheMissAndReadsLocalFiles() async throws {
+        let session = makeSession()
+        let loader = OfflineThumbnailLoader(data: jpeg())
+        let media = serverCacheClient(loader: loader)
+        media.configure(session: session, activeEndpoint: session.apiURL)
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { media.clearAll(); try? FileManager.default.removeItem(at: folder) }
+        let pipeline = try #require(media.pipeline)
+        let descriptor = thumbnail()
+        let miss = try #require(media.offlineThumbnailRequest(for: descriptor))
+        #expect(miss.options.contains(.returnCacheDataDontLoad))
+        #expect(miss.url == nil)
+        let result = try? await pipeline.imageTask(with: miss).response
+        #expect(result == nil)
+        #expect(loader.loadCount == 0)
+        let normal = try #require(media.imageRequest(for: descriptor))
+        pipeline.cache.storeCachedData(jpeg(), for: normal)
+        _ = try await pipeline.imageTask(with: miss).response
+        pipeline.cache.removeAll()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appending(path: LibraryThumbnailCache.displayThumbnailFilename(assetID: descriptor.assetID, updatedAt: descriptor.updatedAt))
+        try jpeg().write(to: file)
+        media.registerWarmedThumbnails([.init(assetID: descriptor.assetID, sourceRevision: descriptor.updatedAt.ISO8601Format(), fileURL: file)])
+        let local = try #require(media.offlineThumbnailRequest(for: descriptor))
+        #expect(local.options.contains(.disableDiskCache))
+        _ = try await pipeline.imageTask(with: local).response
+        #expect(loader.loadCount == 0)
+    }
+
     @Test func devicePhotoCacheSurvivesRestartButRejectsEditedAndRevokedSources() async throws {
         let session = makeSession()
         let scope = MediaAccountScope(session: session)

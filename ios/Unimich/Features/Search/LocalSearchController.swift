@@ -27,6 +27,57 @@ import Observation
         self.scope = scope; self.client = client; self.owner = owner; syncing = false; rowsSynced = 0; error = nil
     }
 
+    // 旧索引可能早于智能相簿标签。仅在相簿同步时补缺，不重新下载整个图库和 OCR。
+    func fillMissingTags(_ required: Set<String>, account: MediaAccountScope) async throws {
+        guard scope == account, let client, task == nil else { return }
+        let owner = owner, permit = permit
+        guard let baseline = try await index.status(scope: account, permit: permit) else { return }
+        let known = try await index.tags(scope: account, permit: permit)
+        let missing = required.subtracting(known.map { $0.id.lowercased() })
+        guard !missing.isEmpty else { return }
+        try requireCurrent(owner, client: client)
+        let tags = try await client.managedTags().filter { missing.contains($0.id.lowercased()) }
+        var additions: [String: Set<String>] = [:]
+        for tag in tags {
+            let id = tag.id.lowercased()
+            guard UUID(uuidString: id) != nil else { throw LocalSearchFailure.invalidSnapshot }
+            var members = Set<String>()
+            for archived in [false, true] {
+                var cursor: String?, seen = Set<String>()
+                repeat {
+                    try requireCurrent(owner, client: client)
+                    guard task == nil else { return }
+                    let page = try await client.localSearchMetadataPage(archived: archived, cursor: cursor, tagID: id)
+                    try requireCurrent(owner, client: client)
+                    guard let root = try JSONSerialization.jsonObject(with: page.data) as? [String: Any],
+                          let assets = root["assets"] as? [String: Any], let items = assets["items"] as? [[String: Any]] else {
+                        throw LocalSearchFailure.invalidSnapshot
+                    }
+                    for item in items {
+                        guard let asset = item["id"] as? String, UUID(uuidString: asset) != nil else { throw LocalSearchFailure.invalidSnapshot }
+                        members.insert(asset.lowercased())
+                    }
+                    cursor = page.next
+                    if let cursor {
+                        guard seen.insert(cursor).inserted, seen.count < 2000 else { throw LocalSearchFailure.invalidSnapshot }
+                    }
+                } while cursor != nil
+            }
+            additions[id] = members
+        }
+        guard !additions.isEmpty, task == nil else { return }
+        try requireCurrent(owner, client: client)
+        let values = tags.map { NativeSearchTag(id: $0.id.lowercased(), value: $0.value) }
+        let accepted = try await index.addMissingTags(values, members: additions, generation: baseline.generation, scope: account, permit: permit)
+        try requireCurrent(owner, client: client)
+        status = accepted
+    }
+
+    func smartPage(_ rule: SmartAlbumRule, cursor: String?, account: MediaAccountScope) async throws -> (assets: [TimelineAssetSummary], cursor: String?) {
+        guard scope == account else { throw CancellationError() }
+        return try await index.smartPage(rule, cursor: cursor, scope: account, permit: permit)
+    }
+
     func choices(_ query: NativeSearchQuery) async throws -> [NativeSearchSuggestionKind: [String]] {
         guard let scope else { throw LocalSearchFailure.unavailable }
         return try await index.choices(scope: scope, permit: permit, query: query)

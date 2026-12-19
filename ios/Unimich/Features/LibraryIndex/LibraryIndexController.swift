@@ -229,6 +229,7 @@ final class LibraryIndexController {
             assetsChanged(ids: [], months: months)
         }
         collections.localSearch = media?.localSearch
+        albumIndex.localSearch = media?.localSearch
         locations?.preferencesDidChange = { [weak self] in self?.refreshPlaces() }
     }
 

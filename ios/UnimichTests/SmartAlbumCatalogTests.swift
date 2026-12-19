@@ -4,6 +4,58 @@ import Testing
 
 @Suite("Read-only smart album catalog")
 struct SmartAlbumCatalogTests {
+    @Test func smartAlbumMatchesLocalRulesWithoutMemberSnapshot() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let user = UUID().uuidString, tag = UUID().uuidString.lowercased()
+        let session = AccountSession(apiURL: AccountSession.fixture.apiURL, accessToken: "fixture", userID: user,
+                                     userEmail: "test@example.invalid", name: "Test", isAdmin: false, serverVersion: AccountSession.fixture.serverVersion)
+        let scope = MediaAccountScope(session: session), index = LocalSearchIndex(directory: dir)
+        let permit = LocalMediaSavePermit(), run = UUID(), date = "2026-12-17T00:00:00Z"
+        let first = UUID().uuidString.lowercased()
+        func row(_ id: String, path: String, owner: String) -> [String: Any] {
+            ["id": id, "ownerId": owner, "type": "IMAGE", "isFavorite": false, "visibility": "timeline",
+             "isTrashed": false, "originalFileName": "1_%.jpg", "originalPath": path, "width": 1179, "height": 2556,
+             "createdAt": date, "fileCreatedAt": date, "localDateTime": date, "exifInfo": ["latitude": 0.0, "longitude": 179.999], "people": []]
+        }
+        let items = [row(first, path: "/root/Test_/1_%.jpg", owner: user),
+                     row(UUID().uuidString, path: "/root/Test_/sub/1_%.jpg", owner: user),
+                     row(UUID().uuidString, path: "/root/Test_/1_%.jpg", owner: UUID().uuidString)]
+        try await index.begin(scope: scope, run: run, permit: permit)
+        _ = try await index.appendMetadata(JSONSerialization.data(withJSONObject: ["assets": ["items": items]]), run: run)
+        _ = try await index.appendTags(JSONSerialization.data(withJSONObject: [["id": tag, "value": "Example"]]), run: run)
+        try await index.appendRelations([.init(kind: "tag", key: "fixture", assetID: first, text: tag, deleted: false)], run: run)
+        for source in LocalSearchIndexSource.allCases { try await index.acceptSource(source, run: run) }
+        let original = try await index.publish(run: run)
+        func rule(_ values: [String: Any]) throws -> SmartAlbumRule {
+            try .init(id: "smart:test", name: "Test", group: "", coverID: nil, sharedAlbumID: nil, createdAt: .now, updatedAt: .now,
+                      conditions: JSONSerialization.data(withJSONObject: values))
+        }
+        let branch: [String: Any] = ["directory": ["path": "/**/Test_", "recursive": false],
+                                      "fileName": ["operator": "startsWith", "values": ["1_%"]],
+                                      "geo": [0, -179.999, 300], "takenBefore": date, "pixelSizes": ["2556x1179:rotate"]]
+        let grouped = try rule(["mediaType": "image", "anyOf": [branch, ["model": "missing"]]])
+        let tagged = try rule(["tagIds": [tag], "mediaCategory": "iphone-screenshot"])
+        for filter in [grouped, tagged] {
+            let page = try await index.smartPage(filter, cursor: nil, scope: scope, permit: permit)
+            #expect(page.assets.map(\.id) == [first] && page.cursor == nil)
+        }
+        let newID = UUID().uuidString.lowercased()
+        let added = try rule(["tagIds": [newID]])
+        await #expect(throws: LocalSearchFailure.self) {
+            _ = try await index.smartPage(added, cursor: nil, scope: scope, permit: permit)
+        }
+        let refreshed = try await index.addMissingTags([.init(id: newID, value: "Added")], members: [newID: [first]],
+                                                        generation: original.generation, scope: scope, permit: permit)
+        #expect(refreshed.generation != original.generation && refreshed.updatedAt == original.updatedAt)
+        let after = try await index.smartPage(added, cursor: nil, scope: scope, permit: permit)
+        #expect(after.assets.map(\.id) == [first])
+        #expect(throws: NativeSearchError.self) { try LocalSmartAlbumFilter(rule(["unknown": true])) }
+        await #expect(throws: LocalSearchFailure.self) {
+            _ = try await index.smartPage(grouped, cursor: "stale:100", scope: scope, permit: permit)
+        }
+    }
+
     private let fixture = """
     {"folders":[{"id":"folder","name":"Group (2)"}],"presets":[
       {"id":"11111111-1111-4111-8111-111111111111","name":"One","folderId":"folder","sharedAlbumId":"mirror",
@@ -13,6 +65,31 @@ struct SmartAlbumCatalogTests {
        "conditions":{"query":{"type":"smart","value":"synthetic"},"anyOf":[{"model":"A"},{"make":"B"}]}}
     ]}
     """
+
+    @Test @MainActor func offlineMembersPageFromReopenedIndexInSyncOrder() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "catalog.sqlite")
+        let scope = MediaAccountScope(session: .fixture)
+        let store = SQLiteLibraryIndexStore(databaseURL: url)
+        try await store.prepare(scope: scope)
+        let catalog = try SmartAlbumCatalog(data: Data(fixture.utf8))
+        let rule = try #require(catalog.rules.first)
+        _ = try await store.saveSmartDirectory(catalog, scope: scope)
+        let assets = (0 ... 100).map { i in
+            TimelineAssetSummary(id: String(i), ownerID: scope.userID, capturedAt: .now, uploadedAt: .now,
+                                 localOffsetHours: 0, mediaKind: .image, durationMilliseconds: nil, aspectRatio: 1,
+                                 isFavorite: false, visibility: .timeline, livePhotoVideoID: nil, stack: nil,
+                                 projectionType: nil, thumbhash: nil, thumbnailRevision: .now)
+        }
+        try await store.saveSmartMembers(assets, rule: rule, scope: scope)
+        let reopened = SQLiteLibraryIndexStore(databaseURL: url)
+        let first = try await reopened.smartPage(rule, offset: 0, scope: scope)
+        #expect(first.cursor == "100")
+        let second = try await reopened.smartPage(rule, offset: 100, scope: scope)
+        #expect(second.cursor == nil)
+        #expect((first.assets + second.assets).map(\.id) == assets.map(\.id))
+    }
 
     @Test @MainActor func offlineSmartAlbumDistinguishesEmptyFromUnsyncedAndRetiresDeletedRules() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

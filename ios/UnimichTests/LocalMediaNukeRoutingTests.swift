@@ -249,6 +249,23 @@ import UIKit
         try routingAssertRemote(fixture.loader.requests, fixture: fixture, original: true)
     }
 
+    @Test func offlineAlbumReusesValidatedDeviceCacheWithoutRemoteFallback() async throws {
+        let fixture = try await routingFixture()
+        defer { fixture.close() }
+        fixture.reader.thumbnailVersion = "current-v1"
+        let pipeline = try #require(fixture.media.pipeline)
+        let descriptor = fixture.descriptor(.thumbnail)
+        let request = try #require(fixture.media.imageRequest(for: descriptor))
+        _ = try await pipeline.imageTask(with: request).response
+        pipeline.cache.removeAll(caches: [.memory])
+        let offline = try #require(fixture.media.offlineThumbnailRequest(for: descriptor))
+        _ = try await pipeline.imageTask(with: offline).response
+        #expect(fixture.reader.imageReads == 1 && fixture.loader.requests.isEmpty)
+        fixture.reader.thumbnailVersion = "current-v2"
+        let stale = try? await pipeline.imageTask(with: offline).response
+        #expect(stale == nil && fixture.loader.requests.isEmpty)
+    }
+
     /// 丢弃内存后仍从展示磁盘缓存读；Photos源版本变化后必须重新读取。
     @Test func localThumbnailSurvivesMemoryEvictionAndInvalidatesWithSource() async throws {
         let fixture = try await routingFixture()
