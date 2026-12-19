@@ -913,19 +913,22 @@ struct LibraryIndexSynchronizationTests {
         try journal.save(to: file)
         let queue = LibraryTransferQueue(rootURL: fixture.directory)
         let cache = LibraryThumbnailCache(store: store, rootURL: fixture.cacheURL, transfers: queue)
+        let checkpoints = ThumbnailCheckpoints()
         do {
             _ = try await cache.warmPages(database: store, scope: Self.scope, generation: generation, total: assets.count,
                                           endpoint: endpoint, accessToken: "synthetic", resumeAfter: nil, thumbnailsOnly: true,
                                           automaticPacing: { if $0 { throw CancellationError() } },
-                                          checkpoint: { _ in }, progress: { _ in })
+                                          checkpoint: { await checkpoints.append($0) }, progress: { _ in })
             Issue.record("Expected a pause at the first batch boundary")
         } catch is CancellationError {}
         let saved = try await store.derivativeRecords(scope: Self.scope)
         #expect(Set(saved.map(\.assetID)) == Set(assets.prefix(5).map(\.id)))
         let remaining = try LibraryTransferJournal.load(from: file)
         #expect(Set(remaining.jobs.compactMap(\.assetID)) == ["item-5", "item-6"])
+        let anchor = try #require(await checkpoints.ids.compactMap { $0 }.first)
+        #expect(anchor == "item-5")
         let resumed = try await cache.warmPages(database: store, scope: Self.scope, generation: generation, total: assets.count,
-                                                endpoint: endpoint, accessToken: "synthetic", resumeAfter: nil, thumbnailsOnly: true,
+                                                endpoint: endpoint, accessToken: "synthetic", resumeAfter: anchor, thumbnailsOnly: true,
                                                 automaticPacing: { _ in }, checkpoint: { _ in }, progress: { _ in })
         #expect(resumed.processedCount == 2)
         #expect(resumed.thumbnailCachedCount == 6)

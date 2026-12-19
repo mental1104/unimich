@@ -3,6 +3,18 @@ import Testing
 @testable import Unimich
 
 struct LibraryTransferLifecycleTests {
+    @Test func onlyHealthyBackgroundTransfersCanExtendThumbnailLookahead() {
+        let window = LibraryTransferQueue.thumbnailWindowSize
+        #expect(window(.background, true, false, .nominal) == 48)
+        #expect(window(.foreground, true, false, .nominal) == 0)
+        #expect(window(.background, false, false, .nominal) == 0)
+        #expect(window(.background, true, true, .nominal) == 0)
+        for thermal in [ProcessInfo.ThermalState.fair, .serious, .critical] {
+            #expect(window(.background, true, false, thermal) == 0)
+        }
+        #expect(LibraryTransferQueue.httpConnectionsPerHost == 6)
+    }
+
     @Test func deliveryCursorRequiresNewDataOrCommittedProgress() {
         var cursor = LibraryTransferDeliveryCursor()
         let first = delivery(revision: 1)

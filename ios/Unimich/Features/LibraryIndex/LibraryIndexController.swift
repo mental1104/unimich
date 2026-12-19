@@ -1922,6 +1922,19 @@ final class LibraryIndexController {
         return externalPower ? .milliseconds(250) : .seconds(1)
     }
 
+    #if DEBUG
+        @ObservationIgnored private var lastCacheDiagnostic = ""
+        /// 仅供主动启动的真机诊断。固定状态和计数，不收集账号、媒体标识、路径或错误正文。
+        private func traceCache(_ stage: String) {
+            guard ProcessInfo.processInfo.arguments.contains("-thumbnail-sync-diagnostics"),
+                  lastCacheDiagnostic != stage else { return }
+            lastCacheDiagnostic = stage
+            preferences.set(["stage": stage, "at": Date(), "images": thumbnailWarmingThumbnailCount,
+                             "metadata": thumbnailWarmingMetadataCount, "total": indexedAssetCount] as [String: Any],
+                            forKey: "thumbnail-sync-debug")
+        }
+    #endif
+
     private func waitForAutomaticCache(run: UInt64, afterBatch: Bool, thumbnailsOnly: Bool = false) async throws {
         var needsInterval = afterBatch
         while true {
@@ -1942,6 +1955,11 @@ final class LibraryIndexController {
                                                  thermal: conditions.thermalState, visibleDemand: media?.thumbnailEngine.visibleDemand ?? 0,
                                                  idleSeconds: CACurrentMediaTime() - (media?.lastTimelineMovement ?? -.infinity),
                                                  afterBatch: needsInterval, foregroundSeconds: foregroundSeconds, thumbnailsOnly: thumbnailsOnly)
+            #if DEBUG
+                if delay > .zero, !needsInterval {
+                    traceCache((media?.thumbnailEngine.visibleDemand ?? 0) > 0 ? "visible" : "scroll")
+                }
+            #endif
             guard delay > .zero else { return }
             try await Task.sleep(for: delay)
             needsInterval = false
@@ -1964,6 +1982,9 @@ final class LibraryIndexController {
             thumbnailWarmingWaitingReason = reason
             thumbnailWarmingThermalState = reason == .lowPowerMode ? nil : conditions.thermalState
             thumbnailWarmingStatus = .waiting
+            #if DEBUG
+                traceCache(reason.rawValue)
+            #endif
             Self.logger.info("Thumbnail warming deferred reason=\(reason.rawValue, privacy: .public)")
             return
         }
@@ -1980,6 +2001,9 @@ final class LibraryIndexController {
         warmingRunID &+= 1
         let currentWarmingRunID = warmingRunID
         thumbnailWarmingStatus = .warming
+        #if DEBUG
+            traceCache("start")
+        #endif
         // Keep the last committed inventory visible while the next window
         // restores its snapshot. Continuation is still the same cache operation.
         warmingProcessedOffset = continuesRun ? thumbnailWarmingProcessedCount : 0
@@ -2016,10 +2040,13 @@ final class LibraryIndexController {
                 guard let self else { throw CancellationError() }
                 try await waitForAutomaticCache(run: currentWarmingRunID, afterBatch: afterBatch)
             }
+            var readingGeneration: Int64?
             do {
                 if automatic {
+                    // 增量换代后沿用上一轮的启动时间。继续遵守滑动、可见请求、低电量和温控让行。
                     if timelineWindows[.photos] != nil {
-                        try await Task.sleep(for: .seconds(3))
+                        let remaining = 3 - max(0, Date().timeIntervalSince(runStartedAt))
+                        if remaining > 0 { try await Task.sleep(for: .seconds(remaining)) }
                     }
                     try await pacing(false)
                 }
@@ -2037,6 +2064,10 @@ final class LibraryIndexController {
                 let state = try await store.syncState(scope: scope)
                 let paged = !rebuild && state.acceptedGeneration != nil && state.indexedAssetCount > 0
                 if paged, let generation = state.acceptedGeneration {
+                    #if DEBUG
+                        traceCache("images")
+                    #endif
+                    readingGeneration = generation
                     // 两轮各自保存资产 ID。增量换代后按当前排序定位，锚点消失时从头核对。
                     let imageKey = "library-thumbnail-cursor-\(scope.cacheNamespace)"
                     let publish: LibraryThumbnailCache.ThumbnailPublication = { [weak self] files in
@@ -2169,6 +2200,20 @@ final class LibraryIndexController {
                     if currentWarmingRunID == warmingRunID, !Task.isCancelled {
                         thumbnailWarmingStatus = .waiting
                         thumbnailWarmingWaitingReason = .index
+                        // 另一轮索引可能在旧缓存任务退出之前已经尝试过启动缓存。
+                        // 只有确认已切换到新的有效快照时才接续，禁止对一般取消反复重试。
+                        if automatic, let readingGeneration,
+                           let latest = try? await store.syncState(scope: scope),
+                           let next = latest.acceptedGeneration, next != readingGeneration, !latest.isPaused,
+                           latest.indexedAssetCount > 0, currentWarmingRunID == warmingRunID,
+                           self.scope == scope, !Task.isCancelled, !indexPaused, !backgroundRefreshOnly,
+                           thumbnailWarmingEnabled, !thumbnailWarmingPaused, self.endpoint == endpoint,
+                           self.accessToken == accessToken {
+                            pendingThumbnailRequest = activeThumbnailRequest
+                            warmingTask = nil
+                            warmThumbnails()
+                            return
+                        }
                     }
                     Self.logger.info(
                         "Thumbnail warming cancelled elapsedMs=\(Self.elapsedMilliseconds(since: startedAt))"
@@ -2230,9 +2275,12 @@ final class LibraryIndexController {
         thumbnailWarmingCompletedElapsed = thumbnailWarmingStartedAt.map {
             Date().timeIntervalSince($0)
         }
-        if reason == "suspended" {
+        if reason == "suspended" || reason == "index-changed" {
             pendingThumbnailRequest = activeThumbnailRequest
         }
+        #if DEBUG
+            traceCache(reason)
+        #endif
         warmingTask.cancel()
         self.warmingTask = nil
         thumbnailWarmingStatus = thumbnailWarmingEnabled ? (thumbnailWarmingPaused ? .paused : .waiting) : .off
@@ -2255,6 +2303,9 @@ final class LibraryIndexController {
         warmingRunID: UInt64
     ) async {
         guard warmingRunID == self.warmingRunID else { return }
+        #if DEBUG
+            if progress.processedCount > 0 { traceCache("committing") }
+        #endif
         let metadataChanged = progress.metadataCachedCount != thumbnailWarmingMetadataCount
         applyThumbnailWarmingProgress(progress, updateWorkSample: true)
         if metadataChanged {

@@ -157,6 +157,7 @@ actor LibraryThumbnailCache {
         page: TimelineIndexOpeningWindow? = nil,
         thumbnailsOnly: Bool = false,
         publish: ThumbnailPublication? = nil,
+        batchCheckpoint: (@Sendable (String?) async -> Void)? = nil,
         progress: (@Sendable (WarmProgress) async -> Void)? = nil
     ) async throws -> WarmProgress {
         try Task.checkCancellation()
@@ -192,6 +193,7 @@ actor LibraryThumbnailCache {
         var successfulBytes: Int64 = 0
         var failures: [ThumbnailFailure] = []
         var newlyStored: [LibraryIndexDerivativeRecord] = []
+        var lastCheckpoint = ContinuousClock.now
         var lastProgressAt = Date.distantPast
         // 每秒上报进度只需累计新入库的 ID，避免反复扫描整个图库。
         var cachedCount = thumbnailIDs.intersection(metadataIDs).count
@@ -230,6 +232,7 @@ actor LibraryThumbnailCache {
             }
             let refillInterval = min(16, windowSize / 2)
             var lastPrefetchedCount = -refillInterval
+            var nextBackgroundWindow = 0
             var inFlight = 0
             let owner = LibraryTransferOwner(scope: scope, endpoint: endpoint, accessToken: accessToken)
             while !remaining.isEmpty || inFlight > 0 {
@@ -240,8 +243,14 @@ actor LibraryThumbnailCache {
                     let window = remaining
                     let readyMetadata = thumbnailsOnly ? eligibleIDs : metadataIDs
                     if processedCount - lastPrefetchedCount >= refillInterval || inFlight == 0 {
+                        var backgroundImages: ArraySlice<LibraryIndexAssetRecord> = []
+                        if imageBatch, inFlight == 0, processedCount == nextBackgroundWindow {
+                            backgroundImages = pending.dropFirst(processedCount).prefix(LibraryTransferQueue.backgroundThumbnailWindow)
+                            nextBackgroundWindow += LibraryTransferQueue.backgroundThumbnailWindow
+                        }
                         await transfers.prefetchCache(window, scope: scope, endpoint: endpoint,
-                                                      thumbnailIDs: thumbnailIDs, metadataIDs: readyMetadata)
+                                                      thumbnailIDs: thumbnailIDs, metadataIDs: readyMetadata,
+                                                      backgroundImages: backgroundImages)
                         lastPrefetchedCount = processedCount
                     }
                     let readiness = try await transfers.readyCacheAssets(window, owner: owner,
@@ -308,6 +317,13 @@ actor LibraryThumbnailCache {
                 failures.append(contentsOf: result.failures)
                 processedCount += 1
                 if let automaticPacing, batchFinished, processedCount < pending.count {
+                    // 仅在事务及回执处理结束后保存。首批即记，此后限频。断点只是下一轮起点，
+                    // 新上传优先级可能与索引顺序不同，仍由整轮回绕核对遗漏项和失败项。
+                    if imageBatch, let batchCheckpoint,
+                       processedCount == batchSize || lastCheckpoint.duration(to: .now) >= .seconds(5) {
+                        await batchCheckpoint(pending[processedCount - 1].id)
+                        lastCheckpoint = .now
+                    }
                     try await automaticPacing(true)
                     for _ in 0 ..< windowSize {
                         guard let asset = iterator.next() else { break }
@@ -343,7 +359,7 @@ actor LibraryThumbnailCache {
                    total: Int, endpoint: URL, accessToken: String, resumeAfter: String?,
                    thumbnailsOnly: Bool = false, automaticPacing: @escaping AutomaticPacing,
                    publish: ThumbnailPublication? = nil,
-                   checkpoint: @Sendable (String?) async -> Void,
+                   checkpoint: @escaping @Sendable (String?) async -> Void,
                    progress: @escaping @Sendable (WarmProgress) async -> Void) async throws -> WarmProgress
     {
         var cursor = resumeAfter
@@ -365,7 +381,8 @@ actor LibraryThumbnailCache {
             }
             let assets = Array(page.assets.prefix(total - scanned))
             let result = try await warm(assets: assets, scope: scope, endpoint: endpoint, accessToken: accessToken,
-                                        automaticPacing: automaticPacing, page: page, thumbnailsOnly: thumbnailsOnly, publish: publish)
+                                        automaticPacing: automaticPacing, page: page, thumbnailsOnly: thumbnailsOnly, publish: publish,
+                                        batchCheckpoint: checkpoint)
             { [processed, scanned, paired, thumbnails, details, bytes] partial in
                 guard partial.processedCount > 0, partial.processedCount < partial.pendingCount else { return }
                 await progress(.init(processedCount: processed + partial.processedCount,

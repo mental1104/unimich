@@ -578,15 +578,34 @@ actor LibraryTransferQueue {
         try? persist()
     }
 
+    // 后台执行期可能在回执入库前结束。预交给系统最多八批，仍由同一 URLSession 限制连接数。
+    nonisolated static let backgroundThumbnailWindow = httpConnectionsPerHost * 8
+
+    nonisolated static func thumbnailWindowSize(transport: LibraryTransferTransport, allowed: Bool,
+                                                lowPower: Bool, thermal: ProcessInfo.ThermalState) -> Int {
+        guard allowed, !lowPower, thermal == .nominal, transport == .background else { return 0 }
+        return min(cacheLookAheadAssets, backgroundThumbnailWindow)
+    }
+
     /// assets只取有界窗口，scope/endpoint为验证通道，两个ID集合避免重复预取已完成的图/元数据。
     /// 持久化明确edited展示请求，必要时取消旧语义cache对；不改原片导出或账号/队列生命周期。
     func prefetchCache(
         _ assets: [LibraryIndexAssetRecord], scope: MediaAccountScope, endpoint: URL,
-        thumbnailIDs: Set<String>, metadataIDs: Set<String>
+        thumbnailIDs: Set<String>, metadataIDs: Set<String>,
+        backgroundImages: ArraySlice<LibraryIndexAssetRecord> = []
     ) {
         guard let owner = journal.owner, owner.namespace == scope.cacheNamespace, owner.endpoint == endpoint,
               !journal.disabledLanes.contains("cache"), authorization != nil else { return }
-        for asset in assets.prefix(Self.cacheLookAheadAssets) {
+        var window = assets.prefix(Self.cacheLookAheadAssets)
+        if !backgroundImages.isEmpty {
+            let state = ProcessInfo.processInfo
+            let limit = Self.thumbnailWindowSize(transport: transport, allowed: cacheResourcesAllowed,
+                                                 lowPower: state.isLowPowerModeEnabled, thermal: state.thermalState)
+            if limit > window.count {
+                window = backgroundImages.prefix(limit)
+            }
+        }
+        for asset in window {
             let revision = asset.updatedAt.ISO8601Format()
             let thumbnailVersion = LibraryThumbnailCache.displayThumbnailVersion(updatedAt: asset.updatedAt)
             discard(journal.discardStaleCacheAsset(asset.id, revision: revision))
@@ -600,7 +619,7 @@ actor LibraryTransferQueue {
             if !thumbnailIDs.contains(asset.id), let url = thumbnailURL {
                 _ = try? journal.job(url: url, kind: .thumbnail, owner: owner, sourceRevision: revision, thumbnailVersion: thumbnailVersion)
             }
-            if !metadataIDs.contains(asset.id) {
+            if backgroundImages.isEmpty, !metadataIDs.contains(asset.id) {
                 _ = try? journal.job(url: endpoint.appending(path: "assets/\(asset.id)"), kind: .metadata, owner: owner, sourceRevision: revision)
             }
         }
