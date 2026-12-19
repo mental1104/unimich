@@ -44,6 +44,31 @@ private actor RecordingAlbumIndexSource: AlbumReading, TimelineReading {
 @Suite("Album metadata persistence", .serialized)
 @MainActor
 struct AlbumCatalogPersistenceTests {
+    @Test func priorityPageIsLocalBoundedAndScopedToSyncRun() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let scope = MediaAccountScope(session: .fixture)
+        let db = SQLiteLibraryIndexStore(databaseURL: directory.appending(path: "index.sqlite3"))
+        let suite = "album-priority-tests-\(UUID().uuidString)"
+        let preferences = try #require(UserDefaults(suiteName: suite))
+        defer { preferences.removePersistentDomain(forName: suite) }
+        let controller = AlbumIndexController(source: nil, store: db, transfers: nil, preferences: preferences)
+        controller.configure(scope: scope)
+        let ids = (0..<300).map { "id-\($0)" }
+        controller.notePage(ids, account: scope)
+        #expect(!controller.isRunning)
+        #expect(await controller.priorityIDs(account: scope, run: 1) == Array(ids.prefix(240)))
+        controller.notePage(ids, account: scope)
+        #expect(await controller.priorityIDs(account: scope, run: 1).isEmpty)
+        controller.notePage(["next"], account: scope)
+        #expect(await controller.priorityIDs(account: scope, run: 1) == ["next"])
+        #expect(await controller.priorityIDs(account: scope, run: 2) == ["next"])
+        controller.pause()
+        #expect(await controller.priorityIDs(account: scope, run: 3).isEmpty)
+        controller.clear()
+        #expect(await controller.priorityIDs(account: scope, run: 4).isEmpty)
+    }
+
     @Test func indexReusesOldUnchangedCatalogsAndRefreshesChangedAlbumsOrRebuild() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

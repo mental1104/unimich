@@ -628,24 +628,44 @@ final class MediaLibraryController {
     func offlineThumbnailRequest(for descriptor: MediaRequestDescriptor, priority: ImageRequest.Priority = .normal) -> ImageRequest? {
         guard descriptor.derivative == .thumbnail, let scope else { return nil }
         let matches = localMediaMatches
-        if let association = matches.association(assetID: descriptor.assetID, revision: descriptor.updatedAt), let pipeline {
+        let association = matches.association(assetID: descriptor.assetID, revision: descriptor.updatedAt)
+        if let pipeline, association != nil || matches.hasLocalPhotoIdentity(assetID: descriptor.assetID, revision: descriptor.updatedAt) {
             let generation = management.generation
             let id = "offline|\(generation)|\(matches.displayReadGeneration)|" + Self.displayCacheKey(for: descriptor, scope: scope)
             return ImageRequest(id: id, image: { [weak self] in
                 guard let self else { throw CancellationError() }
-                return try await self.readLocalPhotoImage(association, descriptor: descriptor.bucketedThumbnail, scope: scope,
+                let resolved = try await self.offlinePhotoAssociation(association, descriptor: descriptor, scope: scope, generation: generation)
+                return try await self.readLocalPhotoImage(resolved, descriptor: descriptor.bucketedThumbnail, scope: scope,
                                                           accountGeneration: generation, fallback: nil, pipeline: pipeline, offline: true)
             }, priority: priority, options: [.disableDiskCache, .disableMemoryCache])
         }
         let serverCacheAllowed = matches.browsesWithoutPhotoLibrary
             || matches.permitsImmichFallback(assetID: descriptor.assetID, revision: descriptor.updatedAt)
             || (!matches.requiresConfirmedPhotoSource && !matches.hasLocalPhotoIdentity(assetID: descriptor.assetID, revision: descriptor.updatedAt))
-        guard serverCacheAllowed else { return nil }
+        guard serverCacheAllowed || matches.permitsManagedThumbnail(assetID: descriptor.assetID) else { return nil }
         _ = thumbnailInventoryRevision
         if let url = managedThumbnailURL(for: descriptor), url.isFileURL {
             return managedThumbnailRequest(for: descriptor, scope: scope, fileURL: url, priority: priority)
         }
+        guard serverCacheAllowed else { return nil }
         return cacheOnlyDisplayRequest(for: descriptor, scope: scope, priority: priority)
+    }
+
+    private func offlinePhotoAssociation(_ association: LocalMediaAssociation?, descriptor: MediaRequestDescriptor,
+                                         scope: MediaAccountScope, generation: UUID) async throws -> LocalMediaAssociation {
+        try self.validateLocalMediaContext(scope: scope, accountGeneration: generation)
+        let resolved: LocalMediaAssociation?
+        if let association {
+            resolved = association
+        } else {
+            // 冷启动只恢复了关联 ID。按需从 SQLite 读取被热缓存淘汰的映射，禁止远程核验。
+            resolved = try await self.localMediaMatches.resolveDisplayAssociation(
+                assetID: descriptor.assetID, revision: descriptor.updatedAt, using: self.management, localOnly: true
+            )
+        }
+        try self.validateLocalMediaContext(scope: scope, accountGeneration: generation)
+        guard let resolved else { throw LocalPhotoDisplayEvidencePending.photoSourceNotConfirmed }
+        return resolved
     }
 
     // 只提供缓存身份，缺失时没有可请求的 URL，也没有远端加载闭包。
@@ -729,6 +749,14 @@ final class MediaLibraryController {
            localMediaMatches.requiresConfirmedPhotoSource || localMediaMatches.hasLocalPhotoIdentity(assetID: descriptor.assetID, revision: descriptor.updatedAt),
            !localMediaMatches.permitsImmichFallback(assetID: descriptor.assetID, revision: descriptor.updatedAt) {
             return nil
+        }
+        if preferPhotos, !syncThumbnail, !isSpeculative, descriptor.derivative == .thumbnail,
+           localMediaMatches.requiresConfirmedPhotoSource, let scope,
+           localMediaMatches.permitsManagedThumbnail(assetID: descriptor.assetID) {
+            _ = thumbnailInventoryRevision
+            if let file = managedThumbnailURL(for: descriptor), file.isFileURL {
+                return managedThumbnailRequest(for: descriptor, scope: scope, fileURL: file, priority: priority)
+            }
         }
         if preferPhotos, let local = localPhotoImageRequest(for: descriptor, priority: priority, useSavedPhotos: useSavedPhotos, isSpeculative: isSpeculative, syncThumbnail: syncThumbnail) {
             return local

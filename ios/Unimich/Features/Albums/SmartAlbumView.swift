@@ -162,6 +162,11 @@ struct SmartAlbumView: View {
                 records = try? await local.albumCoverThumbnails(scope: scope, assetIDs: matches.map(\.id))
             }
             guard !Task.isCancelled, generation == manager.generation, requestID == id, media.scope == scope else { return }
+            let versions = Dictionary((window?.assets ?? []).map { ($0.id, $0.updatedAt) }, uniquingKeysWith: { first, _ in first })
+            let descriptors = matches.map { Self.descriptor($0, width: 128, scale: 1, revision: versions[$0.id]) }
+            try? await media.localMediaMatches.warmDisplaySources(descriptors, using: manager)
+            guard !Task.isCancelled, generation == manager.generation, requestID == id, media.scope == scope else { return }
+            index?.albumIndex.notePage(matches.map(\.id), account: scope)
             if let records, !records.isEmpty {
                 media.registerWarmedThumbnails(LibraryThumbnailCache.projectIndexedThumbnails(records: records, scope: scope), replacing: false)
             }

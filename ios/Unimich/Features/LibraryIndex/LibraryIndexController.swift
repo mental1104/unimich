@@ -252,7 +252,10 @@ final class LibraryIndexController {
                     guard self.scope == account, self.sessionRevision == revision, !self.thumbnailWarmingPaused,
                           self.resourceConditions().waitReason == nil, self.endpoint == endpoint, self.accessToken == token else { throw CancellationError() }
                 }
-            }, page: window)
+            }, page: window, publish: { [weak self] files in
+                guard let self, self.scope == account, self.sessionRevision == revision, !Task.isCancelled else { return }
+                self.media?.registerWarmedThumbnails(files, replacing: false)
+            })
         }
         locations?.preferencesDidChange = { [weak self] in self?.refreshPlaces() }
     }
@@ -2082,7 +2085,10 @@ final class LibraryIndexController {
                             if automatic {
                                 try await waitForAutomaticCache(run: currentWarmingRunID, afterBatch: afterBatch, thumbnailsOnly: true)
                             }
-                        }, publish: publish, checkpoint: { [weak self] id in
+                        }, publish: publish, priorityIDs: { [weak self] in
+                            guard let self, self.warmingRunID == currentWarmingRunID else { return [] }
+                            return await self.albumIndex.priorityIDs(account: scope, run: currentWarmingRunID)
+                        }, checkpoint: { [weak self] id in
                             await self?.checkpointCache(id, key: imageKey, run: currentWarmingRunID)
                         }, progress: progress
                     )

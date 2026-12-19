@@ -1608,6 +1608,10 @@ private struct AlbumDetailView: View {
             .task(id: "\(index?.albumIndex.publication ?? 0)|\(metadataReload)") {
                 await store.load()
                 guard !Task.isCancelled else { return }
+                if let scope = media.scope {
+                    let ids = store.sections.lazy.flatMap(\.assets).prefix(240).map(\.id)
+                    index?.albumIndex.notePage(Array(ids), account: scope)
+                }
                 do {
                     guard let loaded = try await reader.localSummary() else {
                         if await reader.usesLocalCatalog, !Task.isCancelled { dismiss() }

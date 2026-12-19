@@ -73,6 +73,8 @@ final class AlbumIndexController {
         guard self.scope != scope else { return }
         suspend()
         self.scope = scope
+        viewedIDs = []
+        servicedRun = nil
         pendingRules = 0
         sharedCount = 0
         albumCount = 0
@@ -127,7 +129,37 @@ final class AlbumIndexController {
         }
     }
 
-    // 浏览只记下本机相簿 ID，不发请求。下次图库同步先补最近浏览的智能相簿。
+    // 浏览仅更新本地提示。只有已启动的离线同步可以消费，每轮相同页只处理一次。
+    @ObservationIgnored private var viewedIDs: [String] = []
+    @ObservationIgnored private var servicedRun: UInt64?
+
+    func notePage(_ ids: [String], account: MediaAccountScope) {
+        guard scope == account, !ids.isEmpty else { return }
+        let page = Array(ids.prefix(240))
+        guard page != viewedIDs else { return }
+        viewedIDs = page
+        servicedRun = nil
+    }
+
+    func priorityIDs(account: MediaAccountScope, run: UInt64) async -> [String] {
+        guard scope == account, !isPaused, servicedRun != run else { return [] }
+        servicedRun = run
+        if !viewedIDs.isEmpty { return viewedIDs }
+        // 重启后从本机目录恢复上次浏览的首屏，不等待下一次目录同步。
+        guard let id = preferences.string(forKey: "album-thumbnail-priority-" + account.cacheNamespace),
+              let local = store as? SQLiteLibraryIndexStore,
+              let directory = try? await local.collectionPayload(SmartAlbumCatalog.self, key: "smart-directory", scope: account),
+              let rule = directory.rules.first(where: { $0.id == id }) else { return [] }
+        let assets: [TimelineAssetSummary]
+        if let page = try? await localSearch?.smartPage(rule, cursor: nil, account: account) {
+            assets = page.assets
+        } else {
+            assets = (try? await local.smartPage(rule, offset: 0, scope: account))?.assets ?? []
+        }
+        guard scope == account, !isPaused, servicedRun == run, !Task.isCancelled else { return [] }
+        return assets.map(\.id)
+    }
+
     func noteViewed(_ rule: SmartAlbumRule, account: MediaAccountScope) {
         guard scope == account else { return }
         preferences.set(rule.id, forKey: "album-thumbnail-priority-" + account.cacheNamespace)
@@ -458,6 +490,8 @@ final class AlbumIndexController {
     func clear() {
         suspend()
         scope = nil
+        viewedIDs = []
+        servicedRun = nil
         sharedCount = 0
         albumCount = 0
         indexedAlbumCount = 0

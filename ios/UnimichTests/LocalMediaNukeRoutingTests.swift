@@ -87,6 +87,27 @@ import UIKit
         #expect(changes.count == 2)
     }
 
+    @Test func verifiedAlbumFileWithoutCloudEvidenceNeverEnablesNetwork() async throws {
+        let fixture = try await routingFixture(strictPhotoSourcePolicy: true, hasAssociation: false)
+        defer { fixture.close() }
+        let descriptor = fixture.descriptor(.thumbnail)
+        let media = fixture.media
+        let pipeline = try #require(media.pipeline)
+        #expect(media.offlineThumbnailRequest(for: descriptor) == nil)
+        let file = fixture.root.appending(path: LibraryThumbnailCache.displayThumbnailFilename(assetID: fixture.assetID, updatedAt: routingRevision))
+        try #require(fixture.reader.remoteSizedImage.pngData()).write(to: file)
+        media.registerWarmedThumbnails([.init(assetID: fixture.assetID, sourceRevision: routingRevision.ISO8601Format(), fileURL: file)])
+        for request in [media.offlineThumbnailRequest(for: descriptor), media.imageRequest(for: descriptor)] {
+            let local = try #require(request)
+            #expect(local.url == nil)
+            let response = try await pipeline.imageTask(with: local).response
+            #expect(response.image.size == CGSize(width: 11, height: 7))
+        }
+        #expect(!fixture.matches.permitsImmichFallback(assetID: fixture.assetID, revision: routingRevision))
+        #expect(fixture.evidenceServer?.requests.isEmpty == true)
+        #expect(fixture.loader.requests.isEmpty)
+    }
+
     @Test func visibleThumbnailWithoutSourceEvidenceStaysLocal() async throws {
         let fixture = try await routingFixture(strictPhotoSourcePolicy: true, hasAssociation: false)
         defer { fixture.close() }

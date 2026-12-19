@@ -888,7 +888,8 @@ struct LibraryIndexSynchronizationTests {
         #expect(await Set(details.requestedIDs) == Set(assets.map(\.id)))
     }
 
-    @Test func thumbnailBatchCommitsSuccessesBeforePauseAndRetainsFailedAndPendingReceipts() async throws {
+    @Test(arguments: [false, true])
+    func thumbnailBatchCommitsSuccessesBeforePauseAndRetainsFailedAndPendingReceipts(prioritize: Bool) async throws {
         let fixture = try IndexFixture()
         defer { fixture.cleanup() }
         let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
@@ -929,8 +930,9 @@ struct LibraryIndexSynchronizationTests {
         #expect(anchor == "item-5")
         let resumed = try await cache.warmPages(database: store, scope: Self.scope, generation: generation, total: assets.count,
                                                 endpoint: endpoint, accessToken: "synthetic", resumeAfter: anchor, thumbnailsOnly: true,
-                                                automaticPacing: { _ in }, checkpoint: { _ in }, progress: { _ in })
-        #expect(resumed.processedCount == 2)
+                                                automaticPacing: { _ in }, priorityIDs: { prioritize ? ["item-6"] : [] },
+                                                checkpoint: { _ in }, progress: { _ in })
+        #expect(resumed.processedCount == (prioritize ? 1 : 2))
         #expect(resumed.thumbnailCachedCount == 6)
         #expect(resumed.failures.count == 1)
     }

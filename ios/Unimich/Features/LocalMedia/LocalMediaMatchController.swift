@@ -210,6 +210,16 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
         return true
     }
 
+    /// 仅允许读取已验证的本机展示文件，不作为云端来源、导出或联网依据。
+    func permitsManagedThumbnail(assetID: String) -> Bool {
+        guard let id = UUID(uuidString: assetID), sourcePolicyReady, fullLibraryPublicationValid, enabled,
+              let manager, managerGeneration == manager.generation, scope != nil,
+              inventory.authorization == .full, displayAssociationsAccess == .full,
+              !hasPositivePhotoIdentity(id), !declaredPhotoIdentityIDs.contains(id),
+              !rejectedDisplayAssociationIDs.contains(id), downloadedAssociation(id) == nil else { return false }
+        return true
+    }
+
     private func hasPositivePhotoIdentity(_ id: UUID) -> Bool {
         if access == inventory.authorization, associations[id] != nil {
             return true

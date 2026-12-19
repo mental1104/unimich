@@ -316,6 +316,10 @@ actor LibraryThumbnailCache {
                 }
                 failures.append(contentsOf: result.failures)
                 processedCount += 1
+                if let publish, batchFinished, !newlyStored.isEmpty {
+                    await publish(Self.projectIndexedThumbnails(records: newlyStored, scope: scope, rootURL: rootURL))
+                    newlyStored.removeAll(keepingCapacity: true)
+                }
                 if let automaticPacing, batchFinished, processedCount < pending.count {
                     // 仅在事务及回执处理结束后保存。首批即记，此后限频。断点只是下一轮起点，
                     // 新上传优先级可能与索引顺序不同，仍由整轮回绕核对遗漏项和失败项。
@@ -359,6 +363,7 @@ actor LibraryThumbnailCache {
                    total: Int, endpoint: URL, accessToken: String, resumeAfter: String?,
                    thumbnailsOnly: Bool = false, automaticPacing: @escaping AutomaticPacing,
                    publish: ThumbnailPublication? = nil,
+                   priorityIDs: (@MainActor @Sendable () async -> [String])? = nil,
                    checkpoint: @escaping @Sendable (String?) async -> Void,
                    progress: @escaping @Sendable (WarmProgress) async -> Void) async throws -> WarmProgress
     {
@@ -372,6 +377,17 @@ actor LibraryThumbnailCache {
         while scanned < total {
             try await automaticPacing(false)
             try Task.checkCancellation()
+            // 在全库分页之间插入最近浏览页。使用同一传输队列和版本检查，不推进全库游标或重复计数。
+            if thumbnailsOnly, let priorityIDs {
+                let ids = await priorityIDs()
+                try Task.checkCancellation()
+                if !ids.isEmpty, let window = try await database.albumCoverWindow(scope: scope, assetIDs: ids),
+                   window.generation == generation, !window.assets.isEmpty {
+                    _ = try await warm(assets: window.assets, scope: scope, endpoint: endpoint, accessToken: accessToken,
+                                       automaticPacing: automaticPacing, page: window, thumbnailsOnly: true, publish: publish)
+                    try Task.checkCancellation()
+                }
+            }
             let page = try await database.cachePage(scope: scope, generation: generation, afterID: cursor)
             guard !page.assets.isEmpty else {
                 guard !wrapped, resumeAfter != nil else { throw LibraryIndexWindowError.inconsistentPage }

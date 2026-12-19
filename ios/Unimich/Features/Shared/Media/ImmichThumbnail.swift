@@ -136,7 +136,8 @@ struct ImmichThumbnail: View {
             }
         }
         .onDisappear(.cancel)
-        .id("\(descriptor.assetID)-\(descriptor.updatedAt.timeIntervalSinceReferenceDate)-\(retryID)")
+        // 受管文件到达前后共用缓存键。只重建来源改变的格子，避免全屏跟随每批入库重载。
+        .id("\(descriptor.assetID)-\(descriptor.updatedAt.timeIntervalSinceReferenceDate)-\(retryID)-\(request?.options.contains(.returnCacheDataDontLoad) == true)")
     }
 
     /// Only transient identity restoration may retry here. HTTP, Photos resource errors and
