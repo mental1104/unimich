@@ -41,3 +41,37 @@ class AnnualHistory(unittest.TestCase):
         for key in ('source','version','edit'):
             with self.assertRaises(ValueError):
                 history(self.meta, dict(self.receipt, **{key:self.meta['source'] if key=='version' else str(uuid.uuid4())}), [self.step])
+
+
+class VerifiedPair(unittest.TestCase):
+    def setUp(self):
+        from annual_history import verified_pair
+        self.check = verified_pair
+        self.a = (dict(committedAt='now', same_stack=True, source_deleted=None, editor='lightroom', stackId='stack',
+                       digest='one', id='a', assetId='raw', note='LR e1 natural'),
+                  dict(source='raw', edit='e1', version='a', digest='one', style='自然',
+                       steps=[dict(action='export', edit='e1')]))
+        self.b = (dict(self.a[0], id='b', digest='two', note='LR e2 film'),
+                  dict(self.a[1], edit='e2', version='b', digest='two', style='胶片',
+                       steps=[*self.a[1]['steps'], dict(action='export', edit='e2')]))
+
+    def test_pair(self):
+        self.assertEqual(self.check(self.a, self.b, 'e1')['art'], 'b')
+        self.assertEqual(self.check(self.a, self.b, 'e2')['natural'], 'a')
+
+    def test_invalid(self):
+        for key, value in [('stackId', 'other'), ('assetId', 'other'), ('same_stack', False),
+                           ('source_deleted', '2026-03-01'), ('editor', 'other'), ('note', 'LR other test'), ('committedAt', None)]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.check(self.a, (dict(self.b[0], **{key: value}), self.b[1]), 'e1')
+        with self.assertRaises(ValueError):
+            self.check(self.a, self.b, 'unknown')
+        with self.assertRaises(ValueError):
+            self.check(self.a, (dict(self.b[0], digest='one'), dict(self.b[1], digest='one')), 'e1')
+        with self.assertRaises(ValueError):
+            self.check(self.a, (self.b[0], dict(self.b[1], steps=self.b[1]['steps'][1:])), 'e1')
+
+    def test_tone_labels(self):
+        from annual_history import settings_text
+        self.assertEqual(settings_text(dict(Temperature=6200, GrainAmount=21, ColorGradeMidtoneSat=12)),
+                         '色温 6200，颗粒数量 21，中间调饱和度 12')

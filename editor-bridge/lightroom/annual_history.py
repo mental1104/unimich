@@ -3,7 +3,9 @@ import math
 import re
 import uuid
 
-LABELS = dict(Exposure2012='曝光', Contrast2012='对比度', Highlights2012='高光',
+LABELS = dict(ColorGradeMidtoneHue='中间调色相', ColorGradeMidtoneSat='中间调饱和度',
+              GrainAmount='颗粒数量', GrainSize='颗粒大小', GrainFrequency='颗粒粗糙度', SplitToningBalance='色彩平衡',
+              Exposure2012='曝光', Contrast2012='对比度', Highlights2012='高光',
               Shadows2012='阴影', Whites2012='白色色阶', Blacks2012='黑色色阶',
               Texture='纹理', Clarity2012='清晰度', Dehaze='去朦胧', Vibrance='自然饱和度',
               Saturation='饱和度', LuminanceSmoothing='明亮度降噪', Sharpness='锐化数量',
@@ -79,3 +81,26 @@ def history(meta, receipt, passes):
     caption += '\n'.join(f"{i}. {step['text']}。" for i, step in enumerate(steps, 1))
     return dict(schema=1, source=meta['source'], version=receipt['version'], edit=meta['edit'],
                 style=meta['style'], rationale=notes, steps=steps, description=caption)
+
+
+def verified_pair(natural, styled, recommended):
+    """Validate two verified (version, history) tuples without imposing a limit on sibling versions."""
+    for version, record in (natural, styled):
+        if (not version.get('committedAt') or not version.get('same_stack') or version.get('source_deleted', 'missing') is not None or version.get('editor') != 'lightroom'
+                or not version.get('stackId') or not version.get('digest') or version['digest'] != record['digest']
+                or version['assetId'] != record['source'] or version['id'] != record['version']
+                or not version['note'].startswith('LR ' + record['edit'] + ' ')
+                or not record['steps'] or record['steps'][-1]['action'] != 'export'
+                or record['steps'][-1]['edit'] != record['edit']):
+            raise ValueError('Unverified Lightroom export')
+    a, base = natural
+    b, art = styled
+    if (a['assetId'] != b['assetId'] or a['stackId'] != b['stackId']
+            or len({a['id'], b['id'], a['assetId']}) != 3 or a['digest'] == b['digest']
+            or base['edit'] == art['edit'] or recommended not in (base['edit'], art['edit'])):
+        raise ValueError('Inconsistent pair')
+    prefix = base['steps']
+    if len(art['steps']) <= len(prefix) or art['steps'][:len(prefix)] != prefix:
+        raise ValueError('The styled pass must continue the natural edit history')
+    return dict(source=a['assetId'], stack=a['stackId'], natural=a['id'], art=b['id'],
+                photos=[base['style'], art['style']], recommended=recommended)
