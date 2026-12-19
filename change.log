@@ -1,3 +1,7 @@
+2026-12-19 | 外部图库年度审片核对 UUID 挂载原片
+- 基于 dev df0336f85，沿用 Immich v3.4.2，未同步上游。editor-bridge/selection 保留资产 API 身份与格式核对，读取 Lightroom 所用只读挂载计算 SHA-1，兼容路径型外部图库 checksum。本地 Picker 返回核验失败的具体阶段，未改服务端 API、数据库或其他客户端。
+- Mac 上 go test ./...、go vet ./...、go build 和签名核验通过。模拟路径型 checksum、挂载缺失和原片不符，实读一份 DNG 与审片值吻合。真实提交仍待验收。回退上个本机桥接服务即可，工程目录保留。
+
 2026-12-19 | Mac 选片器自动叠放已审片的 Lightroom 年度成片
 - 基于 dev fb0f16907，沿用 Immich v3.4.2，未同步上游。editor-bridge 的签名 Picker 与 Go 本机服务分开执行草稿核对和授权提交，绑定 approved、原片校验和、实际调整和成片，回读固定版本并保留 receipt.json。保留既有导出和手动提交，服务器 API、数据库、Web 和移动端不变。
 - Mac 上 ./unimich editor-bridge build、codesign -v 和 ./unimich editor-bridge check 通过，覆盖错误原片、审片摘要、重复准备、未提交版本和断线恢复。原有钥匙串 API 编译仍有弃用警告。尚未验证真实授权提交和年度规模扫描耗时。回退时停用自动叠放并同步还原 Picker 和本机服务，保留工程文件。

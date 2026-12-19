@@ -322,7 +322,7 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 			}
 			receipt, err := client.PickerLightroom(r.Context(), filepath.Join(home, "Unimich Media", "Lightroom", "annual"), r.PathValue("edit"), input.Approval, input.Confirm)
 			if err != nil {
-				http.Error(w, "请核对审片记录、原片与工作台版本", 502)
+				http.Error(w, "年度回传 · "+err.Error(), 502)
 				return
 			}
 			json.NewEncoder(w).Encode(receipt)

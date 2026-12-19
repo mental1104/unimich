@@ -72,7 +72,7 @@ func TestLightroomPublishRecovery(t *testing.T) {
 		case "GET " + row:
 			json.NewEncoder(w).Encode(versions[0])
 		case "GET /api/assets/" + source:
-			json.NewEncoder(w).Encode(assetInfo{ID: source, OriginalFileName: "photo.NEF", Checksum: base64.StdEncoding.EncodeToString(sum[:])})
+			json.NewEncoder(w).Encode(assetInfo{ID: source, OriginalFileName: "photo.NEF", Checksum: "path-based"})
 		case "GET /api/assets/" + version:
 			json.NewEncoder(w).Encode(assetInfo{ID: version, OriginalFileName: "result.jpg", Checksum: base64.StdEncoding.EncodeToString(sum[:])})
 		default:
@@ -121,6 +121,17 @@ func TestLightroomPublishRecovery(t *testing.T) {
 		}
 	}
 	write("started", []byte(edit))
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	mount := filepath.Join(home, "NAS", "UnimichUUID", "Originals")
+	if e := os.MkdirAll(mount, 0700); e != nil {
+		t.Fatal(e)
+	}
+	picker(approve(fmt.Sprintf("%x", sum)), "", false)
+	if e := os.WriteFile(filepath.Join(mount, source+".nef"), img.Bytes(), 0400); e != nil {
+		t.Fatal(e)
+	}
 	wrong := approve("0000000000000000000000000000000000000000")
 	picker(wrong, "", false)
 	marker := approve(fmt.Sprintf("%x", sum))

@@ -189,4 +189,4 @@ Affinity 3.3.3 实机已核对菜单复制和剪贴板确认框。脚本开关�
 
 将同一构建中的签名 Picker 与 editor-bridge 配对使用，在素材中心启用「自动叠放新版本」并授权。已通过 Lightroom 选片器完成拍摄原片导入和渲染的目录可在审片通过后原子写入 `~/Unimich Media/Lightroom/annual/<编辑 UUID>/approved`。内容为 JSON 对象，字段为原片 UUID `source`、编辑 UUID `edit`、原片十六进制 SHA-1 `sourceSHA1` 以及分别来自 result.jpg、develop.json、manifest.json 的小写十六进制 SHA-256 `jpegSHA256`、`developSHA256`、`manifestSHA256`。仅将能使用本人上传权限的受信任工作流放在此目录，勿开放给其他用户写入。未通过审片或仅用于恢复测试的版本不创建 approved。
 
-素材中心后台每轮最多处理一张，校验插件请求、started 与 done、站点、线上原片校验和与扩展名、三份文件摘要、远端草稿内容。签名应用用现有入库授权提交，再由选片器读回提交状态和成片资产校验和，成功后保留 receipt.json，跳过后续扫描。草稿不明时遵循前文恢复规则。授权或网络恢复后更新原 approved 修改时间重试。不要同时用命令行和界面提交同一编辑。
+素材中心后台每轮最多处理一张，校验插件请求、started 与 done、站点、线上原片 UUID 与扩展名、只读 UUID 挂载中原片的实际 SHA-1、三份文件摘要、远端草稿内容。签名应用用现有入库授权提交，再由选片器读回提交状态和成片资产校验和，成功后保留 receipt.json，跳过后续扫描。草稿不明时遵循前文恢复规则。授权或网络恢复后更新原 approved 修改时间重试。不要同时用命令行和界面提交同一编辑。

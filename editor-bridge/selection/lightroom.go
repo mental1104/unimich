@@ -134,11 +134,37 @@ func (s Client) checkApproval(dir string, p LightroomReceipt, approval, extensio
 	}
 	asset, e := s.asset(p.Source)
 	if e != nil {
-		return e
+		return fmt.Errorf("source API: %w", e)
+	}
+	// 外部图库的 checksum 可能由路径生成，审片摘要必须对照 Lightroom 使用的 UUID 只读原片。
+	if asset.ID != p.Source || !strings.EqualFold(filepath.Ext(asset.OriginalFileName), "."+extension) || !photo.MatchString("."+extension) || strings.ContainsAny(extension, "./\\") {
+		return errors.New("source API identity or format mismatch")
 	}
 	sha, e := hex.DecodeString(a.SourceSHA1)
-	if e != nil || len(sha) != sha1.Size || base64.StdEncoding.EncodeToString(sha) != asset.Checksum || !strings.EqualFold(filepath.Ext(asset.OriginalFileName), "."+extension) {
-		return errors.New("source checksum or format mismatch")
+	if e != nil || len(sha) != sha1.Size {
+		return errors.New("invalid approved source digest")
+	}
+	home, e := os.UserHomeDir()
+	if e != nil {
+		return e
+	}
+	path := filepath.Join(home, "NAS", "UnimichUUID", "Originals", p.Source+"."+extension)
+	info, e := os.Lstat(path)
+	if e != nil || !info.Mode().IsRegular() {
+		return errors.New("UUID original is not mounted")
+	}
+	f, e := os.Open(path)
+	if e != nil {
+		return errors.New("cannot open UUID original")
+	}
+	defer f.Close()
+	h := sha1.New()
+	n, e := io.Copy(h, f)
+	if e != nil || n == 0 || n != info.Size() || asset.ExifInfo.FileSizeInByte > 0 && asset.ExifInfo.FileSizeInByte != n {
+		return errors.New("UUID original read or size mismatch")
+	}
+	if !bytes.Equal(sha, h.Sum(nil)) {
+		return errors.New("UUID original SHA-1 does not match approval")
 	}
 	return nil
 }
