@@ -44,6 +44,7 @@
     folderId?: string | null;
     groupName?: string | null;
     groupNames?: string[];
+    onRuleDraft?: (name: string, conditions: SearchPresetConditions) => void;
     onClose: (id?: string | null) => void;
   };
   const {
@@ -55,6 +56,7 @@
     groupNames = [],
     groupName = null,
     folderId = null,
+    onRuleDraft,
     onClose,
   }: Props = $props();
   const directory = createQuery(getAlbumCategoriesQuery, () => queryClient);
@@ -266,6 +268,11 @@
       error = true;
       return;
     }
+    if (onRuleDraft) {
+      onRuleDraft(name.trim(), conditions);
+      onClose();
+      return;
+    }
     busy = true;
     try {
       const target = folder.startsWith('group:') ? await resolveAlbumFolder(folder.slice(6)) : folder;
@@ -291,7 +298,7 @@
 </script>
 
 <Modal
-  title={$t(preset ? 'saved_searches_edit' : 'saved_searches_new')}
+  title={onRuleDraft ? '富化规则条件' : $t(preset ? 'saved_searches_edit' : 'saved_searches_new')}
   size="large"
   onClose={() => {
     if (!busy) onClose();
@@ -310,26 +317,31 @@
             placeholder={$t('saved_searches_rule_placeholder')}
           /></Field
         >
-        <label class="flex flex-col gap-2 text-sm"
-          >{$t('saved_searches_folder')}
-          <select
-            class="rounded-lg border bg-gray-100 p-3 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
-            bind:value={folder}
-            disabled={busy}
-          >
-            <option value="">{$t('saved_searches_ungrouped')}</option>
-            {#each folders as item (item.id)}<option value={item.id}
-                >{groupPath(directory.data, item.name, $t('album_category_default'))}</option
-              >{/each}
-            {#each otherGroups as group (group)}<option value={'group:' + group}
-                >{groupPath(directory.data, group, $t('album_category_default'))}</option
-              >{/each}
-          </select>
-        </label>
+        {#if !onRuleDraft}
+          <label class="flex flex-col gap-2 text-sm"
+            >{$t('saved_searches_folder')}
+            <select
+              class="rounded-lg border bg-gray-100 p-3 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
+              bind:value={folder}
+              disabled={busy}
+            >
+              <option value="">{$t('saved_searches_ungrouped')}</option>
+              {#each folders as item (item.id)}<option value={item.id}
+                  >{groupPath(directory.data, item.name, $t('album_category_default'))}</option
+                >{/each}
+              {#each otherGroups as group (group)}<option value={'group:' + group}
+                  >{groupPath(directory.data, group, $t('album_category_default'))}</option
+                >{/each}
+            </select>
+          </label>{/if}
       </div>
-      <Field label={$t('saved_searches_organized')} description={$t('saved_searches_organized_hint')} disabled={busy}>
-        <Switch bind:checked={organized} />
-      </Field>
+      {#if !onRuleDraft}<Field
+          label={$t('saved_searches_organized')}
+          description={$t('saved_searches_organized_hint')}
+          disabled={busy}
+        >
+          <Switch bind:checked={organized} />
+        </Field>{/if}
       <section class="rounded-xl border p-4" aria-label={$t('saved_searches_match_all')}>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="text-sm font-semibold">{$t(sections.length > 1 ? 'rule_groups' : 'saved_searches_match_all')}</p>
@@ -422,8 +434,8 @@
               error = false;
             }}
           >
-            {#each fields.filter(([id]) => !active || !commonOnly.has(id)) as [id, label] (id)}<option value={id}
-                >{$t(label)}</option
+            {#each fields.filter(([id]) => (!active || !commonOnly.has(id)) && (!onRuleDraft || (id !== 'query' && id !== 'isArchive'))) as [id, label] (id)}<option
+                value={id}>{$t(label)}</option
               >{/each}
           </select>
           {#if numeric}
@@ -542,7 +554,7 @@
           <div class="grow"></div>{/if}
         <Button variant="ghost" disabled={busy} onclick={() => onClose()}>{$t('cancel')}</Button>
         <Button disabled={busy || !name.trim() || (sections.every((s) => s.length === 0) && !pending)} onclick={save}
-          >{$t('save')}</Button
+          >{onRuleDraft ? '使用条件' : $t('save')}</Button
         >
       </div>
     </fieldset>

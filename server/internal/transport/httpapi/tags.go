@@ -14,6 +14,7 @@ var tagColorPattern = regexp.MustCompile(`^#?([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9
 
 // tagRoutes 注册原十个契约入口，API Key scope 与资源所有权分别检查。
 func (s *Server) tagRoutes(r chi.Router) {
+	s.enrichmentRoutes(r)
 	s.route(r, "GET", "/api/fork/tags/usage", "tag.read", false, s.tagUsage)
 	s.route(r, "POST", "/api/tags", "tag.create", false, s.createTag)
 	s.route(r, "GET", "/api/tags", "tag.read", false, s.listTags)

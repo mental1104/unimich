@@ -1,0 +1,113 @@
+package postgres
+
+import (
+	"context"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/mental1104/immich/server/internal/transport/httpapi"
+	"os"
+	"testing"
+)
+
+// 仅在临时容器的空库中显式运行。
+func TestTagEnrichment(t *testing.T) {
+	if os.Getenv("UNIMICH_ENRICH_TEST") != "isolated" {
+		t.Skip("requires isolated enrich_test")
+	}
+	ctx := context.Background()
+	check := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	p, e := pgxpool.New(ctx, "host=/var/run/postgresql user=postgres dbname=enrich_test")
+	check(e)
+	defer p.Close()
+	exec := func(q string) { t.Helper(); _, e := p.Exec(ctx, q); check(e) }
+	exec(`CREATE TABLE "user"(id uuid primary key,"deletedAt" timestamptz);
+ CREATE TABLE partner("sharedById" uuid,"sharedWithId" uuid,"inTimeline" boolean);
+ CREATE TABLE tag(id uuid primary key,"userId" uuid);
+ CREATE TABLE asset(id uuid primary key,"ownerId" uuid,visibility text,type text,"createdAt" timestamptz default now(),"updatedAt" timestamptz default now(),"fileCreatedAt" timestamptz,"deletedAt" timestamptz,"isFavorite" bool);
+ CREATE TABLE asset_job_status("assetId" uuid,"metadataExtractedAt" timestamptz);
+ CREATE TABLE asset_exif("assetId" uuid,"updatedAt" timestamptz);
+ CREATE TABLE tag_asset("assetId" uuid,"tagId" uuid);
+ INSERT INTO "user" VALUES(md5('1')::uuid),(md5('2')::uuid);
+ INSERT INTO tag VALUES(md5('3')::uuid,md5('1')::uuid);
+ INSERT INTO asset(id,"ownerId",visibility,type,"isFavorite") SELECT md5(n::text)::uuid,md5(case when n=2 then '2' else '1' end)::uuid,case when n=3 then 'locked' else 'timeline' end,'IMAGE',true FROM generate_series(1,4)n;
+ INSERT INTO asset_job_status SELECT id,now() FROM asset WHERE id<>md5('4')::uuid;
+ INSERT INTO tag_asset VALUES(md5('1')::uuid,md5('3')::uuid)`)
+	sql, e := os.ReadFile("../../../db/maintenance/tag-enrichment.sql")
+	check(e)
+	exec(string(sql))
+	s := &MediaStore{pool: p}
+	s.smartFilter = func(raw []byte) (domain.StructuredSearch, error) { return httpapi.SmartShareFilter(raw) }
+	const owner = "c4ca4238-a0b9-2382-0dcc-509a6f75849b"
+	d := domain.TagRuleDraft{TagID: "eccbc87e-4b5c-e2fe-2830-8fd9f2a7baf3", Name: "A", Conditions: []byte(`{"mediaType":"image","isFavorite":true}`), History: true}
+	v, e := s.PreviewTagRule(ctx, owner, d, false)
+	check(e)
+	if v.Count != 1 || v.Existing != 1 || len(v.Samples) != 1 || v.Samples[0] != owner {
+		t.Fatal(v)
+	}
+	if _, e = s.PreviewTagRule(ctx, owner, d, true); e == nil {
+		t.Fatal("stale preview")
+	}
+	save := func() {
+		v, e := s.PreviewTagRule(ctx, owner, d, false)
+		check(e)
+		d.Preview = v.Revision
+		_, e = s.PreviewTagRule(ctx, owner, d, true)
+		check(e)
+	}
+	save()
+	run := func() {
+		t.Helper()
+		ran, e := s.enrichNext(ctx)
+		check(e)
+		if !ran {
+			t.Fatal("expected due rule")
+		}
+	}
+	run()
+	list := func() domain.TagRule { r, e := s.ListTagRules(ctx, owner); check(e); return r[0] }
+	r := list()
+	if r.Matches != 1 {
+		t.Fatal(r)
+	}
+	other := "c81e728d-9d4c-2f63-af06-7f89cc14862c"
+	ids, e := s.TagRuleResults(ctx, other, r.ID, "")
+	check(e)
+	if len(ids) != 0 || s.ChangeTagRule(ctx, other, r.ID, "delete") == nil {
+		t.Fatal("owner isolation")
+	}
+	change := func(cmd string) { check(s.ChangeTagRule(ctx, owner, r.ID, cmd)) }
+	change("pause")
+	ran, e := s.enrichNext(ctx)
+	check(e)
+	if ran {
+		t.Fatal("paused")
+	}
+	exec(`UPDATE asset SET "isFavorite"=false,"updatedAt"=now() WHERE id=md5('1')::uuid`)
+	change("resume")
+	run()
+	if list().Matches != 0 {
+		t.Fatal("withdraw")
+	}
+	change("delete")
+	d.History = false
+	save()
+	exec(`INSERT INTO asset_job_status VALUES(md5('4')::uuid,now());INSERT INTO asset(id,"ownerId",visibility,type,"isFavorite") VALUES(md5('5')::uuid,md5('1')::uuid,'timeline','IMAGE',true);INSERT INTO asset_job_status VALUES(md5('5')::uuid,now())`)
+	run()
+	r = list()
+	change("retry")
+	run()
+	if list().Matches != 1 {
+		t.Fatal("future only")
+	}
+	change("delete")
+	var n int
+	check(p.QueryRow(ctx, "SELECT (SELECT count(*) FROM tag_asset)-(SELECT count(*) FROM fork_tag_match)").Scan(&n))
+	if n != 1 {
+		t.Fatal(n)
+	}
+}

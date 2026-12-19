@@ -63,6 +63,7 @@ describe('pipeline presentation', () => {
     const single = pipelineNodes.filter(
       ({ queue }) =>
         !isSource(queue) &&
+        queue !== 'enrichment' &&
         queue !== 'speech' &&
         queue !== 'semantic' &&
         queue !== 'photography' &&
@@ -87,6 +88,7 @@ describe('pipeline presentation', () => {
     const single = pipelineNodes.filter(
       ({ queue }) =>
         !isSource(queue) &&
+        queue !== 'enrichment' &&
         queue !== 'speech' &&
         queue !== 'semantic' &&
         queue !== 'photography' &&
@@ -515,4 +517,14 @@ it('separates assessment from subtitle count and ignores stale speech progress',
   });
   speech.generatedAt = new Date(0).toISOString();
   expect(pipelineRuntime({ queue: 'speech' }, snapshot, false).state).toBe('unavailable');
+});
+
+it('attaches tag enrichment to metadata without adding a queue dependency', () => {
+  expect(pipelineEdges).toContainEqual({
+    from: QueueName.MetadataExtraction,
+    to: 'enrichment',
+    kind: 'branch',
+    conditional: true,
+  });
+  expect(nodeQueues('enrichment')).toEqual([]);
 });

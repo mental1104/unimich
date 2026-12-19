@@ -1,3 +1,9 @@
+2026-12-19 | 标签管理注册富化规则和独立匹配
+- 基于 dev 747ce8c67 隔离构建，保留官方 v3.4.2 基线，本轮未同步上游。server/internal 的 tag_enrichment 和 tags 扩展 Fork 私有 /api/fork/tag-rules 与管理员进度接口，复用智能相簿条件编译器。webui 的 TagCatalog、TagRules 和 SavedSearchEditor 支持已有标签选择、预览、注册、复制、暂停、重跑和删除。未改官方 API、OpenAPI、SDK 或智能相簿读写路径。
+- 经授权应用 server/db/maintenance/tag-enrichment.sql，仅新增 fork_tag_rule、fork_tag_match。QueueGraph 在元数据后展示条件分支。API 后台轮询，按规则加行锁，以规则和素材去重，仅匹配本人时间线，默认限注册后入库。两分钟增量、每日核对，失败不推进水位，连续三次失败等待重试。暂停保留结果，删除级联清理派生记录，不修改正式标签。
+- Mac 上 Linux arm64 隔离容器运行 Go 1.27.4 的 application、httpapi、postgres、app 包测试和 PostgreSQL 17 富化用例通过。Web 3.4.2 类型、Svelte、相关 ESLint、23 项任务图测试、两项 Chromium 模拟接口场景及生产构建通过。NAS linux/amd64 API enrich-1219-r1 和 Web 已核验摘要、健康、未登录鉴权与登录页。生产规则及命中均为零。上线前后时间线投影一致，隔离库按本人时间线重放 715 条智能相簿条件，逐簿完整素材 ID 集合一致。生产账号注册与原生客户端未验证。
+- 出现分类或执行异常时暂停规则，恢复 NAS enrich-1219 的 web/previous.tar.gz 和 previous.yml，切回此前 API，保留独立表。已清理本次隔离构建、临时投影和传输包，保留摘要、验证记录及回退材料。
+
 2026-12-19 | 历史语音批次优先处理普通视频
 - 基于 dev 747ce8c67，保留官方 v3.4.2 基线，本轮未同步上游。server/cmd/video-speech/main.go 在 Fork 全量查询分页前按原文件名将 INSV 排在其他格式之后，组内保持原顺序。保留版本去重、失败重试和 NAS 增量顺序，未改 API、数据库结构、客户端或模型。同步更新 storage_test.go 和 server/docs/fork-video-speech.md。
 - Mac Go 语音包竞态测试、vet、Linux amd64 构建通过。独立 PostgreSQL 17 容器测试验证后到的 MP4 能排在 33 条混合大小写后缀的 INSV 前面，增量保持原顺序。NAS 部署核验 SHA-256 后恢复 Windows 4 路，前 15 条均为 MP4，未新增 INSV。未验证全库完成、末页实际切换或客户端。调度异常时停批并恢复 speech-insv-1219/speech.old，重启语音容器再续跑。

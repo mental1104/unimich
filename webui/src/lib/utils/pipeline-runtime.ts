@@ -1,6 +1,7 @@
 import type { ContentInventoryProgress } from '#lib/queries/content-inventory.query.ts';
 import type { PhotographyProgress } from '#lib/queries/photography-progress.query.ts';
 import type { SceneProgress } from '#lib/queries/scene-progress.query.ts';
+import type { RuleProgress } from '#lib/queries/tag-rules.query.ts';
 import type { SpeechStatus } from '#lib/queries/video-speech.query.ts';
 import type { TimelineDateProgress } from '#lib/services/timeline-date.service.ts';
 import { QueueName, type AssetResponseDto, type QueueResponseDto } from '@immich/sdk';
@@ -33,6 +34,8 @@ export type Runtime = {
 
 export type SemanticProgress = { paused: boolean; failures: number; retries: number; total: number; completed: number };
 type Snapshot = {
+  enrichment?: RuleProgress;
+  enrichmentError?: boolean;
   speech?: SpeechStatus;
   speechError?: boolean;
   semantic?: SemanticProgress;
@@ -111,6 +114,15 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
       failed,
       stale: timelineStale,
       coverage,
+    };
+  }
+  if (id === 'enrichment') {
+    const p = snapshot.enrichment;
+    if (!p || snapshot.enrichmentError) return { state: snapshot.enrichmentError ? 'unavailable' : 'loading' };
+    return {
+      state: p.failed ? 'failed' : p.due ? 'incomplete' : p.enabled ? 'completed' : 'idle',
+      waiting: p.due,
+      failed: p.failed,
     };
   }
   if (id === 'speech') {

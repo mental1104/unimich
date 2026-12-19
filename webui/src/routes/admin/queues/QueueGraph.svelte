@@ -7,6 +7,7 @@
   import { getPhotographyProgressQuery } from '#lib/queries/photography-progress.query.ts';
   import { readInitialQueues } from '#lib/queries/queue.query.ts';
   import { getSceneProgressQuery } from '#lib/queries/scene-progress.query.ts';
+  import { getRuleProgressQuery } from '#lib/queries/tag-rules.query.ts';
   import { getSpeechQuery } from '#lib/queries/video-speech.query.ts';
   import { Route } from '#lib/route.ts';
   import { asQueueItem } from '#lib/services/queue.service.ts';
@@ -34,6 +35,7 @@
     mdiFolderSearchOutline,
     mdiImageMultipleOutline,
     mdiSubtitlesOutline,
+    mdiTagOutline,
   } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
@@ -110,6 +112,7 @@
     enabled: !asset,
     refetchInterval: selected === 'semantic' ? 5000 : 30_000,
   }));
+  const enrichment = createQuery(() => ({ ...getRuleProgressQuery(), enabled: !asset, refetchInterval: 30_000 }));
   const speech = createQuery(() => ({ ...getSpeechQuery(), enabled: !asset, refetchInterval: 30_000 }));
   const photography = createQuery(() => ({
     ...getPhotographyProgressQuery(),
@@ -166,7 +169,8 @@
       .filter((node) => !asset || !isSource(node.queue))
       .filter(
         (node) =>
-          (node.queue !== 'speech' &&
+          (node.queue !== 'enrichment' &&
+            node.queue !== 'speech' &&
             node.queue !== 'semantic' &&
             node.queue !== 'fingerprints' &&
             node.queue !== 'photography' &&
@@ -176,21 +180,23 @@
       .map((node) => {
         const id = node.queue;
         const item =
-          id === 'speech'
-            ? { title: $t('videoSpeech.node'), icon: mdiSubtitlesOutline }
-            : id === 'semantic'
-              ? { title: $t('offlineSemantic.node'), icon: mdiImageMultipleOutline }
-              : id === 'photography'
-                ? { title: $t('photography_ui.node'), icon: mdiCameraOutline }
-                : id === 'scenes'
-                  ? { title: $t('scene_ui.node'), icon: mdiImageMultipleOutline }
-                  : isSource(id)
-                    ? { title: $t(`pipeline.${id}`), icon: sourceIcons[id] }
-                    : id === 'timeline'
-                      ? { title: $t('pipeline.date'), icon: mdiCalendarCheckOutline }
-                      : id === 'fingerprints'
-                        ? { title: $t('content_inventory.node'), icon: mdiFingerprint }
-                        : asQueueItem($t, { name: id });
+          id === 'enrichment'
+            ? { title: '标签富化', icon: mdiTagOutline }
+            : id === 'speech'
+              ? { title: $t('videoSpeech.node'), icon: mdiSubtitlesOutline }
+              : id === 'semantic'
+                ? { title: $t('offlineSemantic.node'), icon: mdiImageMultipleOutline }
+                : id === 'photography'
+                  ? { title: $t('photography_ui.node'), icon: mdiCameraOutline }
+                  : id === 'scenes'
+                    ? { title: $t('scene_ui.node'), icon: mdiImageMultipleOutline }
+                    : isSource(id)
+                      ? { title: $t(`pipeline.${id}`), icon: sourceIcons[id] }
+                      : id === 'timeline'
+                        ? { title: $t('pipeline.date'), icon: mdiCalendarCheckOutline }
+                        : id === 'fingerprints'
+                          ? { title: $t('content_inventory.node'), icon: mdiFingerprint }
+                          : asQueueItem($t, { name: id });
         return {
           ...node,
           ...item,
@@ -201,19 +207,21 @@
                 ? $t('pipeline.ingest')
                 : item.title,
           hint:
-            id === 'speech'
-              ? $t('videoSpeech.hint')
-              : id === 'semantic'
-                ? $t('offlineSemantic.hint')
-                : id === 'photography'
-                  ? $t('photography_ui.hint')
-                  : id === 'scenes'
-                    ? $t('scene_ui.hint')
-                    : id === 'timeline'
-                      ? $t('pipeline.date_hint')
-                      : id === 'fingerprints'
-                        ? $t('content_inventory.hint')
-                        : $t(`pipeline.hint.${id}`),
+            id === 'enrichment'
+              ? '元数据就绪后按个人规则匹配，结果独立保存。'
+              : id === 'speech'
+                ? $t('videoSpeech.hint')
+                : id === 'semantic'
+                  ? $t('offlineSemantic.hint')
+                  : id === 'photography'
+                    ? $t('photography_ui.hint')
+                    : id === 'scenes'
+                      ? $t('scene_ui.hint')
+                      : id === 'timeline'
+                        ? $t('pipeline.date_hint')
+                        : id === 'fingerprints'
+                          ? $t('content_inventory.hint')
+                          : $t(`pipeline.hint.${id}`),
           coverageLabel: $t(
             id === 'speech'
               ? 'videoSpeech.coverage'
@@ -239,6 +247,8 @@
               devices: devices?.length,
               pending,
               previous: history?.progress,
+              enrichment: enrichment.data,
+              enrichmentError: enrichment.isError,
               speech: speech.data,
               speechError: speech.isError,
               semantic: semantic.data,
@@ -274,7 +284,7 @@
     }
     const request = quiet ? generation : ++generation;
     if (!quiet) {
-      if (selected && ['speech', 'semantic', 'fingerprints', 'photography', 'scenes'].includes(selected))
+      if (selected && ['enrichment', 'speech', 'semantic', 'fingerprints', 'photography', 'scenes'].includes(selected))
         selected = undefined;
       asset = undefined;
       traceError = '';
@@ -409,7 +419,7 @@
     {#if current && selected}
       {#key selected}
         <PipelineDetails node={current} {nodes} onselect={select} onclose={() => (selected = undefined)}>
-          {#if !isSource(selected) && selected !== 'fingerprints' && selected !== 'speech' && selected !== 'semantic' && selected !== 'photography' && selected !== 'scenes'}
+          {#if !isSource(selected) && selected !== 'fingerprints' && selected !== 'enrichment' && selected !== 'speech' && selected !== 'semantic' && selected !== 'photography' && selected !== 'scenes'}
             {#if config.data?.job}
               <QueueConcurrency
                 name={selected === 'timeline' ? 'timelineDate' : selected}
@@ -425,7 +435,7 @@
               >
             {/if}
           {/if}
-          {#if !asset && selected !== 'speech' && selected !== 'semantic' && selected !== 'photography' && selected !== 'scenes'}<ActiveFiles
+          {#if !asset && selected !== 'enrichment' && selected !== 'speech' && selected !== 'semantic' && selected !== 'photography' && selected !== 'scenes'}<ActiveFiles
               node={selected}
             />{/if}
           {#if asset}
@@ -511,6 +521,13 @@
             {:else}
               <p>{$t('pipeline.upload_note')}</p>
             {/if}
+          {:else if selected === 'enrichment'}
+            {#if enrichment.data}
+              {const p = $derived(enrichment.data)}
+              <p>共 {p.total} 条规则 · 已启用 {p.enabled} · 待执行 {p.due} · 失败 {p.failed}</p>
+              <p>最近检查 {p.last ? new Date(p.last).toLocaleString() : '暂无记录'}</p>
+              <p>在「标签管理 → 富化规则」中预览、注册或暂停个人规则。</p>
+            {:else}{enrichment.isError ? '状态不可用' : '加载中…'}{/if}
           {:else if selected === 'speech'}
             {#if speech.data}
               {const p = $derived(speech.data)}
