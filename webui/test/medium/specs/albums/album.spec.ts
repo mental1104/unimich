@@ -172,10 +172,11 @@ test('ordinary album back button stays left of a long title and returns to the s
   await page.goto(Route.viewAlbum({ id: album.id }) + scope);
   const back = page.getByRole('button', { name: 'go_back', exact: true });
   const title = page.getByTitle('edit_title');
-  for (const width of [1440, 900]) {
+  for (const width of [1440, 900, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(back).toBeInViewport({ ratio: 1 });
     await expect(title).toBeVisible();
+    expect((await title.boundingBox())!.height).toBeLessThanOrEqual(64);
     const buttonBox = (await back.boundingBox())!;
     expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual((await title.boundingBox())!.x);
   }
@@ -243,4 +244,30 @@ test('distinguishes failed media checks from an empty result and retries', async
   await page.getByRole('button', { name: 'retry', exact: true }).click();
   await expect(page.getByText('no_results', { exact: true })).toBeVisible();
   await expect(page.getByTestId('album-card')).toHaveCount(0);
+});
+
+test('manual album keeps metadata controls behind details', async ({ page, data, api, app }) => {
+  await page.setViewportSize({ width: 2560, height: 1000 });
+  const photo = factory.asset();
+  const album = factory.album({ albumName: 'Summer trip', description: '' });
+  data.addAssets(photo).addAlbums(album).addToAlbum(album.id, [photo]);
+  await page.goto(Route.viewAlbum({ id: album.id }));
+  await expect(app.timeline.thumbnail(photo)).toBeVisible();
+  const toggle = page.getByRole('button', { name: 'details', exact: true });
+  const tags = page.getByPlaceholder('search_tags');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(tags).toHaveCount(0);
+  await expect(page.getByText('album_filter_result_count')).toHaveCount(0);
+  await toggle.click();
+  await expect(tags).toBeVisible();
+  expect((await tags.boundingBox())!.width).toBeLessThan(500);
+  await page.getByPlaceholder('add_a_description').fill('Summer');
+  await toggle.click();
+  await expect(tags).toHaveCount(0);
+  await expect.poll(() => api.updateAlbumInfo).toHaveBeenCalled();
+  expect(api.updateAlbumInfo).toHaveBeenCalledWith({ params: { id: album.id }, body: { description: 'Summer' } });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await toggle.click();
+  await expect(tags).toBeInViewport();
+  await expect(page.getByPlaceholder('add_a_description')).toHaveValue('Summer');
 });

@@ -29,7 +29,7 @@
     );
   };
 
-  const textClasses = 'resize-none text-base text-dark';
+  const textClasses = 'resize-none text-lg font-semibold text-dark align-middle whitespace-nowrap';
 </script>
 
 <div class="min-w-0 flex-1 truncate">
@@ -48,6 +48,6 @@
       }))}
     />
   {:else}
-    <div class={textClasses}>{newAlbumName}</div>
+    <div class={[textClasses, 'truncate']}>{newAlbumName}</div>
   {/if}
 </div>

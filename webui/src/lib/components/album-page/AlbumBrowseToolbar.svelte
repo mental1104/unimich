@@ -9,11 +9,15 @@
   import type { albumBrowse } from './album-browse.svelte.ts';
 
   let {
+    children,
+    hideFilters = false,
     browse,
     count,
     refresh,
     onchange,
   }: {
+    children?: import('svelte').Snippet;
+    hideFilters?: boolean;
     browse: ReturnType<typeof albumBrowse>;
     count?: number | undefined;
     refresh: () => void;
@@ -28,57 +32,66 @@
   aria-label={$t('album_asset_filters')}
   class="flex shrink-0 flex-wrap items-center justify-end gap-2 px-1 py-2"
 >
-  {#if active && count !== undefined}<span class="me-auto text-sm text-gray-500 dark:text-gray-400"
-      >{$t('album_filter_result_count', { values: { count } })}</span
-    >{/if}
-  <div class="contents">
-    <div
-      role="group"
-      aria-label={$t('media_type')}
-      class="flex items-center gap-0.5 rounded-full bg-gray-100 p-1 dark:bg-gray-800"
-    >
-      {#each [{ value: undefined, label: $t('all') }, { value: AssetTypeEnum.Image, label: $t('image') }, { value: AssetTypeEnum.Video, label: $t('video') }] as option (option.label)}
+  {#if children}
+    <div class="me-auto flex flex-wrap items-center gap-x-2 px-1">
+      {@render children()}
+      {#if active && count !== undefined}<span class="text-sm text-gray-500 dark:text-gray-400"
+          >{$t('album_filter_result_count', { values: { count } })}</span
+        >{/if}
+    </div>
+  {/if}
+  {#if !hideFilters}
+    <div class="flex max-w-full flex-wrap items-center justify-end gap-2">
+      <div class="contents">
+        <div
+          role="group"
+          aria-label={$t('media_type')}
+          class="flex items-center gap-0.5 rounded-full bg-gray-100 p-1 dark:bg-gray-800"
+        >
+          {#each [{ value: undefined, label: $t('all') }, { value: AssetTypeEnum.Image, label: $t('image') }, { value: AssetTypeEnum.Video, label: $t('video') }] as option (option.label)}
+            <button
+              class={[button, 'h-8']}
+              type="button"
+              aria-pressed={browse.query.media === option.value}
+              onclick={() => {
+                onchange?.();
+                browse.setMedia(option.value);
+              }}>{option.label}</button
+            >
+          {/each}
+        </div>
         <button
-          class={[button, 'h-8']}
+          class={[button, 'flex h-10 items-center gap-1 bg-gray-100 dark:bg-gray-800']}
           type="button"
-          aria-pressed={browse.query.media === option.value}
+          aria-pressed={browse.query.favorites}
           onclick={() => {
             onchange?.();
-            browse.setMedia(option.value);
-          }}>{option.label}</button
+            browse.toggleFavorites();
+          }}
         >
-      {/each}
+          <Icon icon={browse.query.favorites ? mdiHeart : mdiHeartOutline} size="18" />{$t('album_filter_favorites')}
+        </button>
+      </div>
+      <div class="flex max-w-full items-center gap-1 overflow-x-auto">
+        <RatingFilter
+          ratings={browse.ratings}
+          onchange={(next) => {
+            onchange?.();
+            browse.setRatings(next);
+          }}
+        />
+      </div>
+      <div class="flex max-w-full items-center gap-1 overflow-x-auto">
+        <PhotoOrder
+          value={browse.sorting.value}
+          onchange={(value) => {
+            onchange?.();
+            browse.sorting.select(value);
+          }}
+        />
+        <AlbumPhotoLayout layout={browse.layout} />
+        <IconButton icon={mdiRefresh} aria-label={$t('refresh')} size="small" variant="ghost" onclick={refresh} />
+      </div>
     </div>
-    <button
-      class={[button, 'flex h-10 items-center gap-1 bg-gray-100 dark:bg-gray-800']}
-      type="button"
-      aria-pressed={browse.query.favorites}
-      onclick={() => {
-        onchange?.();
-        browse.toggleFavorites();
-      }}
-    >
-      <Icon icon={browse.query.favorites ? mdiHeart : mdiHeartOutline} size="18" />{$t('album_filter_favorites')}
-    </button>
-  </div>
-  <div class="flex max-w-full items-center gap-1 overflow-x-auto">
-    <RatingFilter
-      ratings={browse.ratings}
-      onchange={(next) => {
-        onchange?.();
-        browse.setRatings(next);
-      }}
-    />
-  </div>
-  <div class="flex max-w-full items-center gap-1 overflow-x-auto">
-    <PhotoOrder
-      value={browse.sorting.value}
-      onchange={(value) => {
-        onchange?.();
-        browse.sorting.select(value);
-      }}
-    />
-    <AlbumPhotoLayout layout={browse.layout} />
-    <IconButton icon={mdiRefresh} aria-label={$t('refresh')} size="small" variant="ghost" onclick={refresh} />
-  </div>
+  {/if}
 </section>

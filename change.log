@@ -1,3 +1,8 @@
+2026-12-19 | 手动相簿收紧页头并按需展开详情
+- 基于 dev 3a6aa5c2f，沿用官方 v3.4.2，未同步上游。Web 相簿详情页、AlbumBrowseToolbar、AlbumTitle、AlbumTags 将日期、总数、详情并入筛选行，结果相同时省略重复数；空相簿隐藏筛选并上移选片，窄屏标题单行。按需展开描述与标签、限宽并保留原编辑权限、共享与 Fork 筛选逻辑。无 API、SDK、数据库或原生端变化。
+- Web 3.4.2 隔离构建，ESLint、Prettier、Svelte 通过。隔离目录校正 rootDirs 后全量 tsc 仅既有 search-manager.svelte.spec.ts 第 293、298 行 MediaType 错误，排除此文件通过。album.spec.ts 在本地与 NAS 上线静态资源 Chromium 模拟接口各 10 项通过，含描述保存、空相簿、窄屏标题；真实账号写入及原生端未验证。
+- NAS 入口 1a984b50d728、健康、ping、相簿未认证 401 与回退包校验通过。若相簿异常恢复 NAS web-manual-header-20261219/previous.tar.gz 并重启原 API 容器。清理本轮约 218 MiB 隔离构建目录和 34 MiB 传输包，保留共享缓存、截图和摘要。
+
 2026-12-19 | 人物关系图谱隐藏名字时一并隐藏短编号
 - 基于 dev 189113938，沿用官方 v3.4.2，未同步上游。Fork Web people/graph/+page.svelte 和 Evidence.svelte 在隐藏模式下不再显示 ID 前六位，头像、已选栏、侧栏、关联照片及悬浮提示统一处理，保留“我”、选择顺序和详情入口。关闭隐藏时未命名人物继续显示短编号。无 API、数据库、SDK 或原生端变更。
 - Web 3.4.2 隔离生产构建、Svelte、ESLint、Prettier 通过。people-graph.spec.ts 覆盖已命名及未命名人物隐藏前后。合入已上线智能相簿代码重建后，本地及 NAS 静态资源 Chromium 模拟接口各 12 项通过（图谱 11、智能相簿 1）。全量 tsc 仅在既有 search-manager.svelte.spec.ts 第 293、298 行报 MediaType 类型错误，排除此测试文件后通过。真实账号交互和原生端未验证。

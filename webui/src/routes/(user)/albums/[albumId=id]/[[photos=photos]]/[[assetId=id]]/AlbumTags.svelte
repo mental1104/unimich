@@ -20,6 +20,7 @@
   let saving = $state(false);
 
   onMount(async () => {
+    if (!isEditor) return;
     try {
       allTags = await getAllTags();
     } catch (error) {
@@ -66,7 +67,7 @@
   };
 </script>
 
-<div class="my-3 flex flex-wrap items-center gap-2">
+<div class="flex min-w-0 flex-wrap items-start gap-2 wrap-anywhere">
   {#if isEditor}
     <Combobox
       onSelect={handleSelect}
