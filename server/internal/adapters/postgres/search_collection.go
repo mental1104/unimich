@@ -15,15 +15,11 @@ func collectionBase(user string, q domain.CollectionSearch) searchSQL {
 		b.conditions = append(b.conditions, `asset.visibility IN ('timeline','archive')`, `EXISTS (SELECT 1 FROM album_asset aa JOIN album a ON a.id=aa."albumId" AND a."deletedAt" IS NULL JOIN album_user au ON au."albumId"=a.id WHERE aa."assetId"=asset.id AND au."userId"=`+viewer+` AND a.id=ANY(`+b.bind(q.AlbumIDs)+`::uuid[]))`)
 		return b
 	}
-	// 仅跳过本账号关闭整理的智能相簿共享副本。子查询与资产无关，普通相簿仍独立排除。
+	// 未整理只排除参与整理的相簿，普通相簿浏览不受影响。
 	b.conditions = append(b.conditions, `asset.visibility='timeline'`, `asset."ownerId"=`+viewer, `NOT EXISTS (
  SELECT 1 FROM album_asset aa JOIN album a ON a.id=aa."albumId"
  WHERE aa."assetId"=asset.id AND a."deletedAt" IS NULL
- AND a.id::text NOT IN (
-  SELECT m.value->>'albumId' FROM user_metadata m JOIN user_metadata k ON k."userId"=m."userId"
-  AND k.key='`+keepPendingPrefix+`'||substr(m.key,length('`+sharePrefix+`')+1)
-  WHERE m."userId"=`+viewer+` AND m.key LIKE '`+sharePrefix+`%' AND m.value->>'albumId' IS NOT NULL
- ))`)
+ AND a.id::text NOT IN (`+disabledAlbums+`))`)
 	if len(q.ExcludedIDs) > 0 {
 		b.conditions = append(b.conditions, "asset.id <> ALL("+b.bind(q.ExcludedIDs)+"::uuid[])")
 	}

@@ -1,3 +1,9 @@
+2026-12-19 | 相簿分组整理默认值与单簿覆盖
+- 来源 dev 688b93617，沿用官方 v3.4.2，未同步上游。Fork Web 相册页、AlbumOrganizationModal 和 album-organization.query 按分组原名设置默认值，普通和智能相簿按 ID 可选择跟随、计入或不计入。复用个人 browse-preferences 的 album-organization 范围、读写权限和按键合并，不新增路径或表，不改 SDK、照片归属及分享内容。
+- Go browse_snapshot、organization、search_presets、search_collection 和 pending_correction 使用同一整理判断，保留历史单簿关闭设置。未分类只忽略关闭的普通相簿和智能共享副本，其他启用相簿继续独立排除。无分组默认计入。改动范围为 Go API 与 Web，未验证原生客户端。
+- Mac 隔离构建 linux/amd64 和 Web 3.4.2，通过 Go 偏好校验、HTTP、独立 PostgreSQL 17 目录、继承、共享副本、旧设置与未分类测试。ESLint 通过，本地与 NAS Web 资源使用 Chromium 模拟接口各 8 项通过。两个小标题测试在改动前后均失败。全量 svelte-check 仍有未改动测试的 4 个类型错误和 157 个警告。未用真实账号在浏览器操作。已用页面生成的规则和服务端实际筛选 SQL 只读核对计数。
+- API organization-1219-r1、Web 1b71e26984d8 已核验摘要、健康、匿名鉴权与回退包。若整理口径异常，在设置中恢复分组计入及单簿继承，必要时恢复 organization-1219/previous.yml 和 web-organization-1219/previous.tar.gz 并重建 API 容器。镜像和传输包按仓库回收规则处理。
+
 2026-12-19 | 人物关系图谱页头补齐隐藏名字开关
 - 基于 dev 5f54038da，沿用官方 v3.4.2，未同步上游。Fork Web people/graph/+page.svelte 与列表共用当前浏览器的账号偏好，切换时立即更新图谱、搜索结果和侧栏，隐藏姓名与短编号时关闭未提交的改名框。保留头像、关系及选择状态。无 API、数据库、SDK 或原生端变化。
 - Web 3.4.2 隔离生产构建、Prettier、ESLint 通过。Chromium 模拟接口 people-graph.spec.ts 本地 11/11，NAS 静态资源 11/11，线上测试增加 360px 入口及列表联动断言。真实账号与原生端未验证。

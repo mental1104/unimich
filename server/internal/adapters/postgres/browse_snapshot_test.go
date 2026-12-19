@@ -27,6 +27,23 @@ func TestBrowseSnapshotJSONB(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	const org = "album-organization"
+	if _, err = pool.Exec(ctx, `INSERT INTO user_metadata VALUES('u','fork-keep-pending:old','true')`); err != nil {
+		t.Fatal(err)
+	}
+	save(org, "group:Camera", "false", false)
+	gotOrg, err := s.BrowseSnapshot(ctx, "u", org)
+	if err != nil || gotOrg["smart:old"] != "false" || gotOrg["group:Camera"] != "false" {
+		t.Fatal(gotOrg, err)
+	}
+	save(org, "smart:old", "inherit", false)
+	gotOrg, err = s.BrowseSnapshot(ctx, "u", org)
+	if err != nil || gotOrg["smart:old"] != "inherit" || gotOrg["group:Camera"] != "false" {
+		t.Fatal(gotOrg, err)
+	}
+	if other, err := s.BrowseSnapshot(ctx, "other", org); err != nil || len(other) != 0 {
+		t.Fatal(other, err)
+	}
 	save(a, "sort", "random", false)
 	save(a, "ratings", "5,0", false)
 	save(a, "sort", "oldest", true)

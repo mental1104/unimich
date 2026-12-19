@@ -37,7 +37,9 @@ func TestCollectionSuggestions(t *testing.T) {
    "originalFileName" text default 'sample.jpg', "originalPath" text default '/demo/sample.jpg',
    "fileCreatedAt" timestamptz default '2026-01-10 09:10:11.123456Z',"isFavorite" bool default false);
  CREATE TEMP TABLE asset_exif("assetId" uuid PRIMARY KEY, make text, model text, city text, latitude float8, longitude float8);
- CREATE TEMP TABLE album(id uuid PRIMARY KEY,"albumName" text,"deletedAt" timestamptz);
+ CREATE TEMP TABLE album(id uuid PRIMARY KEY,"albumName" text,"deletedAt" timestamptz,"customGroupName" text);
+ CREATE TEMP TABLE fork_search_preset(id uuid,"userId" uuid,"folderId" uuid);
+ CREATE TEMP TABLE fork_search_preset_folder(id uuid,"userId" uuid,name text);
  CREATE TEMP TABLE album_user("albumId" uuid,"userId" uuid,role text);
  CREATE TEMP TABLE album_asset("albumId" uuid,"assetId" uuid);
  CREATE INDEX ON album_asset("assetId");

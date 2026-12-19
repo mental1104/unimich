@@ -128,8 +128,8 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
  AND NOT EXISTS(SELECT FROM asset x WHERE x."livePhotoVideoId"=a.id)
  AND NOT EXISTS(SELECT FROM asset_file WHERE "assetId"=a.id AND type='sidecar')
  AND NOT EXISTS(SELECT FROM fork_asset_version WHERE "assetId"=a.id)
- AND NOT EXISTS(SELECT FROM user_metadata WHERE "userId"=$1 AND key IN ($4,$5))
- FOR UPDATE OF a,i FOR SHARE OF p,l`, user, preset, c.AssetID, sharePrefix+preset, keepPendingPrefix+preset).Scan(&f.From, &f.Checksum, &f.Library, &roots, &excludes, &raw, &previous, &version, &f.SHA256, &f.OriginalName, &f.SnapshotPath, &f.SnapshotRecord, &media)
+ AND NOT EXISTS(SELECT FROM user_metadata WHERE "userId"=$1 AND key=$4) AND p.id::text NOT IN (`+disabledPresets+`)
+ FOR UPDATE OF a,i FOR SHARE OF p,l`, user, preset, c.AssetID, sharePrefix+preset).Scan(&f.From, &f.Checksum, &f.Library, &roots, &excludes, &raw, &previous, &version, &f.SHA256, &f.OriginalName, &f.SnapshotPath, &f.SnapshotRecord, &media)
 	if err != nil {
 		return f, err
 	}

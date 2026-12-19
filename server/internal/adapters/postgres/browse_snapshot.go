@@ -11,6 +11,13 @@ import (
 // 每个账号、类型、对象对应一行，不改写官方 preferences。
 func (s *IdentityStore) BrowseSnapshot(ctx context.Context, user, scope string) (map[string]string, error) {
 	value := map[string]string{}
+	// 旧版关闭标记在设置面板中也显示为单簿例外，显式继承可覆盖旧标记。
+	if scope == "album-organization" {
+		err := s.pool.QueryRow(ctx, `SELECT coalesce(jsonb_object_agg('smart:'||substr(key,length('fork-keep-pending:')+1),'false'::text),'{}'::jsonb)
+ || coalesce((SELECT value FROM public.user_metadata WHERE "userId"=$1 AND key='fork-browse:album-organization'),'{}'::jsonb)
+ FROM public.user_metadata WHERE "userId"=$1 AND key LIKE 'fork-keep-pending:%'`, user).Scan(&value)
+		return value, err
+	}
 	err := s.pool.QueryRow(ctx, `SELECT value FROM public.user_metadata WHERE "userId"=$1 AND key=$2`, user, "fork-browse:"+scope).Scan(&value)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return value, nil

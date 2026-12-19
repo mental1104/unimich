@@ -11,6 +11,7 @@
   import { savedSearchSidebarManager as tree } from '#lib/managers/saved-search-sidebar-manager.svelte.ts';
   import AlbumCategoryModal from '#lib/modals/AlbumCategoryModal.svelte';
   import AlbumHeadingModal from '#lib/modals/AlbumHeadingModal.svelte';
+  import AlbumOrganizationModal from '#lib/modals/AlbumOrganizationModal.svelte';
   import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
   import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
   import { getAlbumMediaQuery } from '#lib/queries/album-sort.query.ts';
@@ -480,6 +481,19 @@
           onclick={() => modalManager.show(AlbumCategoryModal, { groupNames })}>{$t('album_categories_manage')}</Button
         >
       {/if}
+      <Button
+        size="small"
+        variant="ghost"
+        disabled={loadingDirectory || !directory.data || !smartCatalog.isSuccess || !queries.ownedAlbums.isSuccess}
+        onclick={() =>
+          directory.data &&
+          modalManager.show(AlbumOrganizationModal, {
+            albums: [...allAlbums, ...smartAlbums],
+            directory: directory.data,
+            groupNames,
+            initialGroup: groupName,
+          })}>{$t('album_organization')}</Button
+      >
       <div
         role="group"
         aria-label={$t('media_type')}
