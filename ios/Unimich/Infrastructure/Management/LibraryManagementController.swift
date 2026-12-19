@@ -5,6 +5,7 @@ import Observation
 @MainActor
 @Observable
 final class LibraryManagementController {
+    let albumEdits = LocalAlbumEdits()
     private(set) var client: LibraryMutationClient?
     private(set) var generation = UUID()
     private(set) var revision = 0
@@ -36,6 +37,8 @@ final class LibraryManagementController {
     /// session/endpoint为当前已验证上下文；任一变化使旧操作失效，缺省值清除通道。
     func configure(session: AccountSession?, endpoint: URL?) {
         guard account != session || client?.apiURL != endpoint else { return }
+        albumEdits.configure(session.map { MediaAccountScope(session: $0) })
+        defer { albumEdits.resume(self) }
         client?.cancel()
         account = session
         generation = UUID()

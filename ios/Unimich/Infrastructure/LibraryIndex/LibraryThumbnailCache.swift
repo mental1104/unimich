@@ -889,7 +889,7 @@ actor LibraryThumbnailCache {
             data = result.data
             response = result.response
         } else {
-            (data, response) = try await URLSession.shared.data(for: request)
+            (data, response) = try await URLSession.shared.data(for: request, delegate: LibraryMutationClient.NoRedirect())
         }
         guard let response = response as? HTTPURLResponse else {
             logger.error(

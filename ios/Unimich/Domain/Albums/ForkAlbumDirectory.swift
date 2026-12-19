@@ -54,12 +54,35 @@ nonisolated struct ForkAlbumDirectory: Codable, Sendable {
             }
     }
 
+    var cardOrder: [String]?
+    private var folderOrder: [String]?
+
+    func ordered<Item>(_ items: [Item], id: KeyPath<Item, String>) -> [Item] {
+        let ranks = Dictionary((cardOrder ?? []).enumerated().map { ($1, $0) }, uniquingKeysWith: min)
+        return items.sorted { ranks[$0[keyPath: id], default: .max] < ranks[$1[keyPath: id], default: .max] }
+    }
+
+    // 智能文件夹只交换各自的槽位，普通组仍按名称自然排序。
     var groupNames: [String] {
-        Set(albumGroups.values).sorted()
+        let active = Set(albumGroups.values)
+        var known = Set<String>()
+        var folders = (folderOrder ?? []).filter { known.insert($0).inserted }.makeIterator()
+        let keys = active.union(known).sorted { a, b in
+            !a.isEmpty && (b.isEmpty || a.localizedStandardCompare(b) == .orderedAscending)
+        }
+        return keys.compactMap { known.contains($0) ? folders.next() : $0 }.filter(active.contains)
+    }
+
+    func blocks<Item>(_ items: [Item], id: KeyPath<Item, String>) -> [(group: String, items: [Item])] {
+        let buckets = Dictionary(grouping: items) { albumGroups[$0[keyPath: id]] ?? "" }
+        var names = groupNames
+        if buckets[""] != nil && !names.contains("") { names.append("") }
+        return names.compactMap { name in buckets[name].map { (name, $0) } }
     }
 
     func including(_ catalog: SmartAlbumCatalog) -> Self {
         var value = self
+        value.folderOrder = catalog.folderOrder
         for rule in catalog.rules {
             value.albumGroups[rule.id] = rule.group
         }

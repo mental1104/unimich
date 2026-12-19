@@ -5,7 +5,7 @@ nonisolated struct SmartAlbumRule: Codable, Hashable, Sendable, Identifiable {
     let id: String
     let name: String
     let group: String
-    let coverID: String?
+    var coverID: String?
     let sharedAlbumID: String?
     let createdAt: Date
     let updatedAt: Date
@@ -168,7 +168,8 @@ nonisolated struct SmartAlbumRule: Codable, Hashable, Sendable, Identifiable {
 }
 
 nonisolated struct SmartAlbumCatalog: Codable, Sendable {
-    let rules: [SmartAlbumRule]
+    var rules: [SmartAlbumRule]
+    var folderOrder: [String]?
 
     init(rules: [SmartAlbumRule] = []) {
         self.rules = rules
@@ -184,6 +185,7 @@ nonisolated struct SmartAlbumCatalog: Codable, Sendable {
                   names[id] == nil else { throw LibraryWriteError.malformedResponse }
             names[id] = name.trimmingCharacters(in: .whitespacesAndNewlines)
         }
+        folderOrder = folders.compactMap { ($0["id"] as? String).flatMap { names[$0] } }
         var seen = Set<String>()
         func date(_ value: Any?) -> Date {
             guard let text = value as? String else { return .distantPast }

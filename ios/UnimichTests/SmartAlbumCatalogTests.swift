@@ -39,7 +39,18 @@ struct SmartAlbumCatalogTests {
         for filter in [grouped, tagged] {
             let page = try await index.smartPage(filter, cursor: nil, scope: scope, permit: permit)
             #expect(page.assets.map(\.id) == [first] && page.cursor == nil)
+            let asset = try #require(page.assets.first)
+            let tile = SmartAlbumView.descriptor(asset, width: 77.5, scale: 3)
+            #expect(SmartAlbumView.columnCount == 5)
+            #expect(tile.assetID == first && tile.updatedAt == asset.thumbnailRevision)
+            #expect(tile.targetPixels?.width == 233 && tile.targetPixels?.height == 233)
         }
+        let selection = AlbumMediaFilter(kind: .photos, ratings: [4, 5], favorites: true)
+        let none = try await index.smartPage(tagged, cursor: nil, scope: scope, permit: permit, selection: selection)
+        #expect(none.assets.isEmpty)
+        let edited = try await index.smartPage(tagged, cursor: nil, scope: scope, permit: permit, selection: selection,
+                                               edits: [first: .init(rating: 5, favorite: true)])
+        #expect(edited.assets.map(\.id) == [first])
         let newID = UUID().uuidString.lowercased()
         let added = try rule(["tagIds": [newID]])
         await #expect(throws: LocalSearchFailure.self) {

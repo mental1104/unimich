@@ -46,6 +46,8 @@ nonisolated struct AssetViewerMemoryContext: Hashable, Sendable {
 nonisolated enum AssetViewerOrdering: Hashable, Sendable {
     case chronological
     case sourceOrder
+    case albumGrid
+    case filteredAlbum
 }
 
 nonisolated struct AssetViewerRoute: Hashable, Identifiable, Sendable {
@@ -116,7 +118,7 @@ final class AssetViewerSession {
             selectedAsset: route.selectedAsset,
             ordering: route.ordering
         )
-        self.bucketIDs = bucketIDs
+        self.bucketIDs = route.ordering == .albumGrid ? Array(bucketIDs.reversed()) : bucketIDs
         self.loadBucket = loadBucket
 
         if case let .timeline(bucketID, _) = route.origin {
@@ -148,13 +150,13 @@ final class AssetViewerSession {
     }
 
     func start() async {
-        guard !isVideoPlayback,
+        guard ordering != .filteredAlbum, !isVideoPlayback,
               case let .timeline(bucketID, _) = origin
         else { return }
         // The native grid already supplied a bounded opening neighborhood.
         // Keep that bounded first-open path; short and fixed-order routes retain
         // their existing initial expansion behavior.
-        if ordering == .chronological, sourceAssets.count >= 7,
+        if ordering != .sourceOrder, sourceAssets.count >= 7,
            let selectedIndex, selectedIndex >= 2, selectedIndex < assets.count - 2,
            assets.allSatisfy({ bucketByAssetID[$0.id] != nil })
         {
@@ -212,7 +214,7 @@ final class AssetViewerSession {
     }
 
     func loadNeighborsIfNeeded() async {
-        guard allowsHorizontalPaging,
+        guard ordering != .filteredAlbum, allowsHorizontalPaging,
               case .timeline = origin,
               let initialIndex = selectedIndex,
               !assets.isEmpty
@@ -297,7 +299,12 @@ final class AssetViewerSession {
         ordering: AssetViewerOrdering = .chronological
     ) -> [TimelineAssetSummary] {
         var seen = Set<String>()
-        let ordered = ordering == .chronological ? values.sorted { $1.isOrdered(before: $0) } : values
+        // 大图分页本身已反向布局，胶片条的顺序必须与来源网格一致。
+        let ordered = switch ordering {
+        case .chronological: values.sorted { $1.isOrdered(before: $0) }
+        case .albumGrid: values.sorted { $0.isOrdered(before: $1) }
+        case .sourceOrder, .filteredAlbum: values
+        }
         return ordered.filter { seen.insert($0.id).inserted }
     }
 }

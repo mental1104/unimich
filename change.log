@@ -1,3 +1,13 @@
+2026-12-19 | iOS 相簿目录、五列智能相簿与离线星级和喜欢
+- 基于 dev 3dc1a0453，沿用官方 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。保留 Fork 分区、智能规则、相簿镜像去重和原生照片库边界。仅修改 Swift、测试和文档，复用既有 GET、PUT 与 SQLite 表，未改服务器、SDK、鉴权或数据库结构。
+- ForkAlbumDirectory、SmartAlbumCatalog、LibraryMutationClient、AlbumIndexController 和 AlbumsView 在同步时保存用户混排顺序与文件夹顺序，按组展示小标题并独立折叠。指定封面优先，空缺时从本地结果选首项，不写回服务器。LibraryIndexController、SQLiteLibraryIndexStore 与 LibraryThumbnailCache 按接受版本对应的存储代次批量读取并在同步阶段补图，保留暂停、资源与账号校验。照片本机不可读且无缓存时只能显示预览或离线提示。
+- SmartAlbumView 使用五列等宽格，按页登记本地文件并按实际尺寸请求，取消淡入。PhotosView 与 AssetViewerSession 对普通相簿沿用网格升序、智能结果保留来源顺序，避免滑动和胶片条顺序不符。AlbumMediaFilter、LocalSearchController、LocalSearchIndex 支持媒体类型、星级多选和仅喜欢，智能规则在 SQL 分页前筛选。无星级索引的条目不冒充未评分。
+- AssetViewerView、ViewerFavoriteController、LocalAlbumEdits、LibraryManagementController 与 AppSessionController 在查看器支持本账号云端资源的离线打星、清星和喜欢。按账号保存最后一次意图，网络恢复或同步时校验所有者及回收站状态并分别确认，失败显示待同步，后续完整搜索快照接替已确认的显示值。纯设备照片保留原生收藏路径。若需回退，先确认待同步项均已写回，再回退本提交并重新安装，旧版不会处理新队列。
+- Xcode 27.2，Unimich 0.7.1 (5)，iOS 27.2 模拟器 87 项 Swift Testing 和 7 项 XCTest 通过，包含增量索引、混排、过滤、跨账号离线队列和模拟 HTTP 回写。隔离工作树临时 UI 用例在 iPhone 17e 上验证第 3 张左滑至第 2 张再右滑返回，iPhone 17e 和 iPad Pro 13 英寸 M5 用合成数据截图。调试用例、签名摘要与记录保存在内置盘交付目录 20261219-cover-3956，模拟器已关闭，回收隔离构建缓存约 2.8 GiB。
+- 中间版本的模拟器诊断使用同一组 105 条结果、103 张合成 PNG、两张缺图，冷启动禁用网络。未登记磁盘文件的旧路径无首张成功回调，按页登记后 iPhone 两次前 12 张完成回调为 31/30 ms，HTTP 0。仅说明缓存命中，未测真实图库帧率、整机功耗或完整性能分布。未验证真实账号星级与喜欢写回、iPad 真机、官方客户端。
+- 真机 iPhone 15 Pro 中间版原位安装启动，索引实测排序记录 945 条、小标题 352 条，142/142 本普通相簿、679/679 本指定智能封面匹配本机已验证文件版本。含本地首项的智能封面合计 718/744。本机曾出现索引存储代次与增量版本不等，已用 acceptedIndex 分开处理并通过回归测试。某智能相簿前 60 项只有预览，Mac 读取手机索引副本的首屏 SQL 用时约 30 ms。此前命中 152/287 项。
+- 最后追加未改规则旧首项补图和最近浏览智能相簿同步优先级，按账号记下 ID，下一轮相簿同步先补最多 5 页，不在浏览中发起下载。以上两项未重跑模拟器。最终 Release 基于 dev 0e8cdbbfc 合编，已通过签名验证，保留内置盘交付目录的 Unimich.app。安装时设备已离线，CoreDevice 4016，最终包真机安装、缺图补齐和离线实测未验证。移除已失效的本会话 Debug 真机构建约 1 GiB，保留 Release 增量缓存。
+
 2026-12-19 | 回收站清空后保留明确删除的备份排除记录
 - 从 dev 3dc1a0453 开发，未同步上游，沿用官方 v3.4.2。Go asset_lifecycle、duplicates 和 backup_deletion 在本人移入回收站或直接永久删除的同一事务内写入 user_metadata 的 fork-backup-deleted-v1 命名空间。只记录云标识 SHA-256 和可用的文件 SHA-1，主键去重，外部库不使用路径摘要。恢复、清空、清理审计均不移除记录。不引入数据库迁移，官方路由和 SDK 未改。GET /api/fork/backup/deletions 要求 asset.read，仅返回本人摘要集合，禁止缓存。现有 UserMetadataV1 可见本人新增键，官方客户端未验证。
 - 原生 PhotoBackupController、PhotoBackupContinuityChecker 和 LibraryMutationClient 在发放上传许可前合并账号本地持久记录和服务器集合，读取失败不继续上传。按云身份拦截，PhotoBackupWorker 在任何配对成员上传前复核可用字节摘要。PhotoBackupJournal、SQLiteLibraryIndexStore 和队列界面保留原因，普通重试不解锁。只有确认单项重新上传才临时豁免该任务，不作用于批量或以后任务，仍在回收站时保留原有拦截。旧版客户端没有永久防重传保护。

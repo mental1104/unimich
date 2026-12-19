@@ -150,10 +150,11 @@ actor LocalSearchIndex {
         try s!.database.execute("CREATE INDEX relations_asset ON relations(asset,kind); UPDATE assets SET ocr=coalesce((SELECT group_concat(text,' ') FROM relations WHERE asset=assets.id AND kind='ocr'),''); UPDATE assets SET albumCount=(SELECT count(*) FROM relations WHERE asset=assets.id AND kind='album'); CREATE INDEX capture_sort ON assets(capture DESC,id); ")
         let count = try Int(s!.database.rows("SELECT count(*) FROM assets").first?.first ?? "") ?? 0
         try s!.database.execute("INSERT INTO status(generation,count,updated) VALUES(?,CAST(? AS INTEGER),CAST(? AS REAL))", [generation.uuidString, String(count), String(updated.timeIntervalSince1970)])
+        let accepted = try status(s!.database)
         try current(permit); try Task.checkCancellation()
         stage = nil; s = nil // close SQLite before atomically replacing its single-file accepted database
         guard try permit.writeIfCurrent({ guard rename(path.path, file(scope).path) == 0 else { throw LocalSearchFailure.database } }) else { throw CancellationError() }
-        return .init(generation: generation, count: count, updatedAt: updated)
+        return accepted
     }
 
     func abort(run: UUID) {
@@ -353,8 +354,21 @@ extension LocalSearchIndex {
         return updated
     }
 
+    func ratings(_ ids: [String], scope: MediaAccountScope, permit: LocalMediaSavePermit) throws -> [String: Int] {
+        try current(permit)
+        guard !ids.isEmpty, FileManager.default.fileExists(atPath: file(scope).path) else { return [:] }
+        let db = try LocalSearchDatabase(file(scope), create: false)
+        let rows = try db.rows("""
+        SELECT id,coalesce(json_extract(doc,'$.exifInfo.rating'),0) FROM assets
+        WHERE id IN (SELECT value FROM json_each(?))
+        """, [String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)])
+        try current(permit)
+        return Dictionary(uniqueKeysWithValues: rows.map { ($0[0], Int($0[1]) ?? 0) })
+    }
+
     func smartPage(_ rule: SmartAlbumRule, cursor: String?, scope: MediaAccountScope,
-                   permit: LocalMediaSavePermit) throws -> (assets: [TimelineAssetSummary], cursor: String?) {
+                   permit: LocalMediaSavePermit, selection: AlbumMediaFilter = .init(),
+                   edits: [String: LocalAlbumEdit] = [:]) throws -> (assets: [TimelineAssetSummary], cursor: String?) {
         try current(permit)
         try Task.checkCancellation()
         let filter = try LocalSmartAlbumFilter(rule)
@@ -372,11 +386,39 @@ extension LocalSearchIndex {
             guard filter.tags.isSubset(of: available) else { throw LocalSearchFailure.unavailable }
         }
         try db.registerCircle()
+        // 先筛选再分页。仅将有本机覆盖值的 ID 分成包含/排除两组，避免逐行解码整个修改表。
+        var conditions = ""
+        var arguments = filter.arguments + [scope.userID.lowercased()]
+        if selection.kind != .all {
+            conditions += " AND json_extract(doc,'$.type')=?"
+            arguments.append(selection.kind == .photos ? "IMAGE" : "VIDEO")
+        }
+        func constrain(_ predicate: String, matches: (LocalAlbumEdit) -> Bool?) throws {
+            let overrides = edits.compactMapValues(matches)
+            if overrides.isEmpty {
+                conditions += " AND (\(predicate))"
+            } else {
+                conditions += " AND ((\(predicate) AND id NOT IN (SELECT value FROM json_each(?))) OR id IN (SELECT value FROM json_each(?)))"
+                for value in [false, true] {
+                    let ids = overrides.compactMap { $0.value == value ? $0.key : nil }
+                    arguments.append(String(decoding: try JSONEncoder().encode(ids), as: UTF8.self))
+                }
+            }
+        }
+        if selection.favorites {
+            try constrain("json_extract(doc,'$.isFavorite')=1") { $0.favorite }
+        }
+        if !selection.ratings.isEmpty {
+            arguments.append(String(decoding: try JSONEncoder().encode(selection.ratings), as: UTF8.self))
+            try constrain("coalesce(json_extract(doc,'$.exifInfo.rating'),0) IN (SELECT value FROM json_each(?))") {
+                $0.rating.map(selection.ratings.contains)
+            }
+        }
         // 智能相簿只读本人的索引，不合入共享时间线，也不按页面请求网络。
         let rows = try db.rows("""
-        SELECT summary FROM assets WHERE (\(filter.predicate)) AND lower(json_extract(doc,'$.ownerId'))=?
+        SELECT summary FROM assets WHERE (\(filter.predicate)) AND lower(json_extract(doc,'$.ownerId'))=?\(conditions)
         ORDER BY capture DESC,id LIMIT 101 OFFSET ?
-        """, filter.arguments + [scope.userID.lowercased(), String(offset)])
+        """, arguments + [String(offset)])
         let assets = try rows.prefix(100).map { try JSONDecoder().decode(TimelineAssetSummary.self, from: Data($0[0].utf8)) }
         try current(permit)
         try Task.checkCancellation()

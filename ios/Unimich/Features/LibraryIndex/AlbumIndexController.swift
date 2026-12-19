@@ -26,6 +26,7 @@ final class AlbumIndexController {
     private let preferences: UserDefaults
     private var scope: MediaAccountScope?
     private var task: Task<Void, Never>?
+    var syncCovers: ((MediaAccountScope, [String]) async -> Void)?
     weak var localSearch: LocalSearchController?
     var sharedMonthsChanged: ((MediaAccountScope, Set<String>) -> Void)?
     private(set) var publication = 0
@@ -126,6 +127,12 @@ final class AlbumIndexController {
         }
     }
 
+    // 浏览只记下本机相簿 ID，不发请求。下次图库同步先补最近浏览的智能相簿。
+    func noteViewed(_ rule: SmartAlbumRule, account: MediaAccountScope) {
+        guard scope == account else { return }
+        preferences.set(rule.id, forKey: "album-thumbnail-priority-" + account.cacheNamespace)
+    }
+
     func start(automatic: Bool = true, rebuild: Bool = false, refreshDirectory: Bool = false) {
         guard let scope, let source, task == nil, !isPaused else { return }
         if automatic, !refreshDirectory, !rebuild, status == .upToDate, let lastUpdatedAt, Date().timeIntervalSince(lastUpdatedAt) < 900 {
@@ -158,10 +165,22 @@ final class AlbumIndexController {
                 try await store.saveAlbumList(albums, scope: scope)
                 publication &+= 1
                 var rules: [SmartAlbumRule] = []
+                var smartDirectory: SmartAlbumCatalog?
+                var covers = Set(albums.compactMap(\.thumbnailAssetID))
                 var requiredTags = Set<String>()
                 if let local = store as? SQLiteLibraryIndexStore, let repository = source as? ImmichTimelineRepository {
                     do {
-                        let directory = try await source.forkAlbumDirectory(partitionsOnly: false)
+                        var directory = try await source.forkAlbumDirectory(partitionsOnly: false)
+                        if directory != nil {
+                            do {
+                                let client = try await repository.collectionSyncClient(scope: scope)
+                                directory?.cardOrder = try await client.albumCardOrder()
+                            } catch {
+                                try Task.checkCancellation()
+                                let previous = try await local.collectionPayload(ForkAlbumDirectory.self, key: "album-directory", scope: scope)
+                                directory?.cardOrder = previous?.cardOrder
+                            }
+                        }
                         try await repository.requireCollectionAccount(scope)
                         try Task.checkCancellation()
                         try await local.saveCollectionPayload(directory, key: "album-directory", scope: scope)
@@ -174,7 +193,37 @@ final class AlbumIndexController {
                         let catalog = try await client.smartAlbumCatalog()
                         try await repository.requireCollectionAccount(scope)
                         try Task.checkCancellation()
+                        smartDirectory = catalog
+                        covers.formUnion(catalog.rules.compactMap(\.coverID))
+                        // 无指定封面的规则仍会重算首项。未变的规则先把上次本地选图纳入首轮补图，
+                        // 避免后续成员同步耗时较长或资源条件变化时一直缺图。
+                        if let previous = try? await local.collectionPayload(SmartAlbumCatalog.self, key: "smart-directory", scope: scope) {
+                            let known = Dictionary(previous.rules.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                            for rule in catalog.rules where rule.coverID == nil {
+                                if let old = known[rule.id], old.updatedAt == rule.updatedAt, old.conditions == rule.conditions,
+                                   let id = old.coverID { covers.insert(id) }
+                            }
+                        }
                         let missing = try await local.saveSmartDirectory(catalog, scope: scope)
+                        if let preferred = preferences.string(forKey: "album-thumbnail-priority-" + scope.cacheNamespace),
+                           let rule = catalog.rules.first(where: { $0.id == preferred }) {
+                            // 每轮优先前五页，限制额外下载量，余下交给原有全库缓存。
+                            var cursor: String?
+                            for _ in 0..<5 {
+                                try Task.checkCancellation()
+                                guard generation == request else { return }
+                                let page: (assets: [TimelineAssetSummary], cursor: String?)?
+                                if (try? LocalSmartAlbumFilter(rule)) != nil {
+                                    page = try? await localSearch?.smartPage(rule, cursor: cursor, account: scope)
+                                } else {
+                                    page = try? await local.smartPage(rule, offset: Int(cursor ?? "0") ?? 0, scope: scope)
+                                }
+                                guard let page else { break }
+                                covers.formUnion(page.assets.map(\.id))
+                                cursor = page.cursor
+                                if cursor == nil { break }
+                            }
+                        }
                         // 本机可执行的规则不再逐本下载成员。模型和编辑版本等外部结果仍在同步阶段原子发布。
                         let external = catalog.rules.filter { rule in
                             guard let filter = try? LocalSmartAlbumFilter(rule) else { return true }
@@ -198,6 +247,10 @@ final class AlbumIndexController {
                     guard generation == request else { return }
                     publication &+= 1
                 }
+                await syncCovers?(scope, Array(covers))
+                try Task.checkCancellation()
+                guard self.scope == scope, generation == request else { return }
+                publication &+= 1
                 albumCount = albums.count
                 indexedAlbumCount = 0
                 membershipCount = 0
@@ -313,6 +366,34 @@ final class AlbumIndexController {
                     try Task.checkCancellation()
                     guard generation == request else { return }
                 }
+                // 无指定封面时仅在本机快照选取首项，下一次同步以服务器指定的封面为准。
+                if var catalog = smartDirectory, let local = store as? SQLiteLibraryIndexStore {
+                    var extra = Set<String>()
+                    for i in catalog.rules.indices where catalog.rules[i].coverID == nil {
+                        try Task.checkCancellation()
+                        guard generation == request else { return }
+                        let rule = catalog.rules[i]
+                        let first: String?
+                        if (try? LocalSmartAlbumFilter(rule)) != nil {
+                            first = try? await localSearch?.smartPage(rule, cursor: nil, account: scope).assets.first?.id
+                        } else {
+                            first = try? await local.smartPage(rule, offset: 0, scope: scope).assets.first?.id
+                        }
+                        if let first {
+                            catalog.rules[i].coverID = first
+                            extra.insert(first)
+                        }
+                    }
+                    if !extra.isEmpty {
+                        try Task.checkCancellation()
+                        guard generation == request else { return }
+                        try await local.saveCollectionPayload(catalog, key: "smart-directory", scope: scope)
+                        await syncCovers?(scope, Array(extra.subtracting(covers)))
+                        try Task.checkCancellation()
+                        guard generation == request else { return }
+                        publication &+= 1
+                    }
+                }
                 let statistics = try? await store.albumStorageStatistics(scope: scope, refresh: true)
                 guard generation == request else { return }
                 applyStorageStatistics(statistics, scope: scope)
@@ -397,9 +478,11 @@ final class AlbumIndexController {
     }
 
     func removePreferences(namespace: String) {
+        preferences.removeObject(forKey: LocalAlbumEdits.key(namespace))
+        preferences.removeObject(forKey: "album-thumbnail-priority-" + namespace)
         preferences.removeObject(forKey: "smart-album-cursor-" + namespace)
         preferences.removeObject(forKey: "album-index-paused-\(namespace)")
-        preferences.removeObject(forKey: "album-index-success-v2-\(namespace)")
+        preferences.removeObject(forKey: "album-index-success-v6-\(namespace)")
         preferences.removeObject(forKey: "album-index-elapsed-\(namespace)")
     }
 
@@ -408,7 +491,7 @@ final class AlbumIndexController {
     }
 
     private func successKey(_ scope: MediaAccountScope) -> String {
-        "album-index-success-v2-\(scope.cacheNamespace)"
+        "album-index-success-v6-\(scope.cacheNamespace)"
     }
 
     private func elapsedKey(_ scope: MediaAccountScope) -> String {

@@ -229,7 +229,31 @@ final class LibraryIndexController {
             assetsChanged(ids: [], months: months)
         }
         collections.localSearch = media?.localSearch
+        media?.localSearch.albumEdits = media?.management.albumEdits
         albumIndex.localSearch = media?.localSearch
+        // 封面属于目录同步，复用已验证的展示图，不触发逐张详情下载。
+        // 目录封面不能与全库缓存同时消费同一条后台传输回执。
+        let coverCache = LibraryThumbnailCache(store: store, rootURL: cacheRootURL)
+        albumIndex.syncCovers = { [weak self] account, ids in
+            guard let self, self.scope == account, let endpoint = self.endpoint, let token = self.accessToken,
+                  !self.thumbnailWarmingPaused, self.resourceConditions().waitReason == nil else { return }
+            let revision = self.sessionRevision
+            guard let window = try? await store.albumCoverWindow(scope: account, assetIDs: ids) else { return }
+            _ = try? await coverCache.warm(assets: window.assets, scope: account, endpoint: endpoint, accessToken: token,
+                                          automaticPacing: { [weak self] _ in
+                try Task.checkCancellation()
+                guard let self, self.scope == account, self.sessionRevision == revision, !self.thumbnailWarmingPaused,
+                      self.resourceConditions().waitReason == nil, self.endpoint == endpoint, self.accessToken == token else { throw CancellationError() }
+                while let media = self.media, media.galleryIsActive,
+                      Self.shouldYieldToBrowsing(thermal: self.resourceConditions().thermalState,
+                                                 visibleDemand: media.thumbnailEngine.visibleDemand,
+                                                 idleSeconds: CACurrentMediaTime() - media.lastTimelineMovement) {
+                    try await Task.sleep(for: .milliseconds(300))
+                    guard self.scope == account, self.sessionRevision == revision, !self.thumbnailWarmingPaused,
+                          self.resourceConditions().waitReason == nil, self.endpoint == endpoint, self.accessToken == token else { throw CancellationError() }
+                }
+            }, page: window)
+        }
         locations?.preferencesDidChange = { [weak self] in self?.refreshPlaces() }
     }
 
@@ -707,6 +731,7 @@ final class LibraryIndexController {
     func start(session: AccountSession, endpoint: URL, automatic: Bool = false) {
         let nextScope = MediaAccountScope(session: session)
         adoptScope(nextScope)
+        if let manager = media?.management, manager.savedAccountScope == nextScope { manager.albumEdits.resume(manager) }
         let timelineWorkActive = task != nil || warmingTask != nil
         if scope == nextScope, self.endpoint == endpoint, accessToken == session.accessToken, timelineWorkActive {
             albumIndex.start()

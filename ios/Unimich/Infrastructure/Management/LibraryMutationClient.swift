@@ -1916,6 +1916,10 @@ extension LibraryMutationClient {
 }
 
 extension LibraryMutationClient {
+    func albumCardOrder() async throws -> [String] {
+        try await browseFields("album-order")["order"]?.split(separator: ",").map(String.init) ?? []
+    }
+
     private func browseFields(_ key: String) async throws -> [String: String] {
         let data = try await send("GET", ["fork", "browse-preferences", key],
                                   query: [.init(name: "userId", value: userID)], expectedStatus: 200)

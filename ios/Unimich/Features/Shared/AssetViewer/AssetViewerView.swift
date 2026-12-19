@@ -717,7 +717,8 @@ struct AssetViewerView: View {
             }
             .task(id: "\(session.selectedAssetID)|\(media.management.generation)|\(openingIsActive)") {
                 guard !openingIsActive, !isDismissing, let asset = session.selectedAsset else { return }
-                guard asset.isDeviceOnly || media.savedPhotosLibrary != nil || media.permitsCloudInfo(asset) else { return }
+                guard asset.isDeviceOnly || media.savedPhotosLibrary != nil || media.permitsCloudInfo(asset)
+                    || media.management.albumEdits.entries[asset.id]?.favorite != nil else { return }
                 await favorite.refresh(asset, manager: media.management,
                                        local: media.savedPhotosLibrary ?? (asset.isDeviceOnly ? media.deviceGallery.library : nil))
             }
@@ -1982,6 +1983,11 @@ struct AssetViewerView: View {
         PlaceCoordinate(latitude: selectedAssetDetail?.latitude, longitude: selectedAssetDetail?.longitude)
     }
 
+    private var allowsAlbumRating: Bool {
+        guard let asset = session.selectedAsset, !asset.isDeviceOnly, media.savedPhotosLibrary == nil else { return false }
+        return asset.ownerID == media.management.savedAccountScope?.userID
+    }
+
     private var bottomActions: some View {
         AdaptiveGlassContainer(spacing: 12) {
             HStack(spacing: 0) {
@@ -2026,6 +2032,7 @@ struct AssetViewerView: View {
                         .accessibilityLabel(L10n.string(favorite.value(for: asset) ? "Unfavorite" : "Favorite"))
                         .accessibilityValue(favorite.value(for: asset) ? "On" : "Off")
                         .accessibilityIdentifier("asset-viewer-favorite")
+                        if allowsAlbumRating { ViewerRatingMenu(asset: asset, media: media).id(asset.id) }
                     }
                     Button {
                         setInfoVisible(!showsInfo)
@@ -2048,7 +2055,7 @@ struct AssetViewerView: View {
                 }
                 .font(.title2.weight(.semibold))
                 .buttonStyle(.plain)
-                .frame(width: controlHitSize * (media.management.client != nil ? 3 : 2), height: controlVisualSize)
+                .frame(width: controlHitSize * ((media.management.client != nil ? 3 : 2) + (allowsAlbumRating ? 1 : 0)), height: controlVisualSize)
                 .adaptiveGlassEffect(.regular, in: Capsule())
 
                 Spacer(minLength: 12)

@@ -420,6 +420,8 @@ struct PhotosView: View {
     @State private var memoryViewerDismissalRequest = 0
     @State private var semanticCatalog: TimelineSemanticCatalog?
     @State private var projectedPhotosOnly = false
+    @State private var albumFilter = AlbumMediaFilter()
+    @State private var albumProjectionRevision: UInt64 = 0
     @State private var semanticCatalogRevision: UInt64 = 0
     @State private var semanticCatalogIsOpeningWindow = false
     @State private var openingLoaderReleased = false
@@ -832,6 +834,7 @@ struct PhotosView: View {
                     .padding(.top, 4)
                     .accessibilityElement(children: .combine)
                     if let browseAlbumID {
+                        AlbumFilterMenu(filter: $albumFilter)
                         BrowseLink(scope: .album(browseAlbumID), title: collectionTitle, media: media, assetDetails: assetDetails, presentations: viewerPresentations)
                     }
                     if let collectionInfoAction {
@@ -1020,14 +1023,15 @@ struct PhotosView: View {
                 guard let revision = semanticCatalogBuildRevision else { return }
                 let photosOnly = timelineFilter == .photos
                 let openingWindow = store.isOpeningWindow
-                if openingWindow, semanticCatalogIsOpeningWindow, semanticCatalogRevision == revision, photosOnly == projectedPhotosOnly {
+                if browseAlbumID == nil, openingWindow, semanticCatalogIsOpeningWindow, semanticCatalogRevision == revision, photosOnly == projectedPhotosOnly {
                     return
                 }
                 if tabDestination == .videos, loadTimeline != nil, semanticCatalog == nil, !openingWindow {
                     await presentPreloadedVideoWindow(revision: revision)
                     guard !Task.isCancelled, revision == store.semanticContentRevision else { return }
                 }
-                let assets = await store.semanticAssetsSnapshotAsync()
+                let snapshot = await store.semanticAssetsSnapshotAsync()
+                let assets = await albumFilter.apply(snapshot, media: media)
                 let build = Task.detached(priority: .userInitiated) {
                     TimelineSemanticCatalog(assets: photosOnly ? assets.filter { $0.mediaKind == .image } : assets)
                 }
@@ -1038,6 +1042,7 @@ struct PhotosView: View {
                 }
                 guard !Task.isCancelled, revision == store.semanticContentRevision, photosOnly == (timelineFilter == .photos) else { return }
                 projectedPhotosOnly = photosOnly
+                if browseAlbumID != nil { albumProjectionRevision &+= 1 }
                 semanticCatalog = catalog
                 semanticCatalogRevision = revision
                 semanticCatalogIsOpeningWindow = openingWindow
@@ -1334,7 +1339,7 @@ struct PhotosView: View {
             Group {
                 if let semanticCatalog {
                     TimelineSemanticCollectionView(
-                        catalog: semanticCatalog, revision: (semanticCatalogRevision &* 2) &+ (projectedPhotosOnly ? 1 : 0),
+                        catalog: semanticCatalog, revision: ((semanticCatalogRevision &+ albumProjectionRevision) &* 2) &+ (projectedPhotosOnly ? 1 : 0),
                         scale: semanticScale, media: media,
                         presenceRevision: media.photoBackups.queue.revision &+ media.deviceGallery.revision &+ media.localMediaMatches.revision
                             &+ (media.galleryIsActive ? 1 : 0) &+ (media.photoBackups.nativeForegroundBackupEnabled ? 2 : 0)
@@ -1502,12 +1507,15 @@ struct PhotosView: View {
     }
 
     private struct CatalogRequest: Equatable {
+        let filter: AlbumMediaFilter
+        let edits: Int
         let revision: UInt64?
         let photosOnly: Bool
     }
 
     private var catalogRequest: CatalogRequest {
-        CatalogRequest(revision: semanticCatalogBuildRevision, photosOnly: timelineFilter == .photos)
+        CatalogRequest(filter: albumFilter, edits: albumFilter.active ? media.management.albumEdits.revision : 0,
+                       revision: semanticCatalogBuildRevision, photosOnly: timelineFilter == .photos)
     }
 
     private var semanticCatalogBuildRevision: UInt64? {
@@ -2238,10 +2246,18 @@ struct PhotosView: View {
         memoryLaneFrame = frame
     }
 
-    private func presentViewer(_ route: AssetViewerRoute,
+    private func presentViewer(_ input: AssetViewerRoute,
                                sourceOverride: (target: AssetViewerDismissalTarget, image: UIImage?)? = nil)
     {
         guard !hasInteractivePreview else { return }
+        var route = input
+        if browseAlbumID != nil, case .timeline = route.origin {
+            route.ordering = .albumGrid
+            if albumFilter.active, let semanticCatalog {
+                route = AssetViewerRoute(selectedAsset: input.selectedAsset, initialAssets: semanticCatalog.assets,
+                                         origin: input.origin, ordering: .filteredAlbum)
+            }
+        }
         if case .memory = route.origin {
             // Adjacent memories replace the embedded viewer's route.
         } else {

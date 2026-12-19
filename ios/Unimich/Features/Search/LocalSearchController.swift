@@ -2,6 +2,7 @@ import Foundation
 import Observation
 
 @MainActor @Observable final class LocalSearchController {
+    weak var albumEdits: LocalAlbumEdits?
     private(set) var status: LocalSearchIndexStatus?
     private(set) var syncing = false
     private(set) var rowsSynced = 0
@@ -73,9 +74,16 @@ import Observation
         status = accepted
     }
 
-    func smartPage(_ rule: SmartAlbumRule, cursor: String?, account: MediaAccountScope) async throws -> (assets: [TimelineAssetSummary], cursor: String?) {
+    func ratings(_ ids: [String]) async -> [String: Int] {
+        guard let scope else { return [:] }
+        let values = try? await index.ratings(ids, scope: scope, permit: permit)
+        return self.scope == scope ? values ?? [:] : [:]
+    }
+
+    func smartPage(_ rule: SmartAlbumRule, cursor: String?, account: MediaAccountScope, selection: AlbumMediaFilter = .init()) async throws -> (assets: [TimelineAssetSummary], cursor: String?) {
         guard scope == account else { throw CancellationError() }
-        return try await index.smartPage(rule, cursor: cursor, scope: account, permit: permit)
+        return try await index.smartPage(rule, cursor: cursor, scope: account, permit: permit, selection: selection,
+                                         edits: selection.active ? albumEdits?.entries ?? [:] : [:])
     }
 
     func choices(_ query: NativeSearchQuery) async throws -> [NativeSearchSuggestionKind: [String]] {
@@ -183,7 +191,7 @@ import Observation
         #endif
         syncing = true; error = nil; failureCode = "none"; rowsSynced = 0; progressMessage = "Syncing photo details…"
         writeDiagnostics()
-        let run = UUID()
+        let run = UUID(), startedAt = Date()
         let work = Task { [weak self] in
             guard let self else { return }
             do {
@@ -286,6 +294,7 @@ import Observation
                 try requireCurrent(owner, client: client)
                 let accepted = try await index.publish(run: run)
                 try requireCurrent(owner, client: client)
+                albumEdits?.acceptedSnapshot(account: scope, startedAt: startedAt)
                 status = accepted; error = nil
             } catch is CancellationError { await index.abort(run: run) }
             catch {

@@ -6,6 +6,49 @@ import Testing
 /// 真实元数据Store/manager/HTTP契约；只注入纯合成响应和时序，不用生产编码器造预期请求。
 @Suite("Asset metadata management")
 struct AssetMetadataStoreTests {
+    @Test @MainActor func offlineAlbumEditsSurviveRestartAndReplayLastValues() async throws {
+        let rated = metadataJSON(rating: "5")
+        let before = "{\"isFavorite\":false," + rated.dropFirst()
+        let after = "{\"isFavorite\":true," + rated.dropFirst()
+        let fixture = MetadataHTTPFixture(exchanges: [
+            metadataRead(), .init(method: "PUT", path: metadataPath, status: 200, json: rated),
+            metadataRead(before), .init(method: "PUT", path: metadataPath, status: 200, json: after), metadataRead(after)
+        ])
+        defer { fixture.close() }
+        let manager = fixture.manager
+        let session = metadataSession(endpoint: fixture.endpoint)
+        let account = MediaAccountScope(session: session)
+        defer { UserDefaults.standard.removeObject(forKey: LocalAlbumEdits.key(account.cacheNamespace)) }
+        let asset = TimelineAssetSummary(id: metadataID, ownerID: metadataOwner, capturedAt: .now, uploadedAt: .now,
+                                         localOffsetHours: 0, mediaKind: .image, durationMilliseconds: nil, aspectRatio: 1,
+                                         isFavorite: false, visibility: .timeline, livePhotoVideoID: nil, stack: nil,
+                                         projectionType: nil, thumbhash: nil, thumbnailRevision: .now)
+        manager.configure(session: session, endpoint: nil)
+        try manager.albumEdits.stage(asset, rating: 2)
+        try manager.albumEdits.stage(asset, rating: 5, favorite: true)
+        manager.albumEdits.resume(manager)
+        #expect(await fixture.script.requests().isEmpty)
+        manager.configure(session: metadataSession(endpoint: fixture.endpoint, user: metadataOtherOwner), endpoint: nil)
+        #expect(manager.albumEdits.entries.isEmpty)
+        #expect(throws: (any Error).self) { try manager.albumEdits.stage(asset, rating: 1) }
+        manager.configure(session: session, endpoint: nil)
+        let restored = try #require(manager.albumEdits.entries[asset.id])
+        #expect(restored.pending && restored.rating == 5 && restored.favorite == true)
+        var filter = AlbumMediaFilter(kind: .photos, ratings: [4, 5], favorites: true)
+        #expect(filter.matches(asset, rating: 1, edit: restored))
+        filter.kind = .videos
+        #expect(!filter.matches(asset, rating: 5, edit: restored))
+        manager.configure(session: session, endpoint: fixture.endpoint)
+        for _ in 0..<100 where manager.albumEdits.entries[asset.id]?.pending == true {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(manager.albumEdits.entries[asset.id]?.pending == false)
+        let requests = await fixture.script.requests()
+        try #require(requests.count == 5)
+        try assertMetadataBody(requests[1], expected: #"{"rating":5}"#)
+        try assertMetadataBody(requests[3], expected: #"{"isFavorite":true}"#)
+    }
+
     /// kind覆盖日期/时区、零坐标/边界、评分set/rejected/clear/keep和组合写；其他资源字段绝不进入PUT。
     @Test(arguments: ["date", "location-equator", "location-meridian", "location-edge", "stars", "rejected", "clear", "combined"])
     @MainActor func preflightsAndConfirmsOnlyTheSelectedFields(_ kind: String) async throws {

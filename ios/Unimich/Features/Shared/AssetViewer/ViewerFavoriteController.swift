@@ -19,7 +19,7 @@ final class ViewerFavoriteController {
         if let local {
             return local.canFavorite(timelineID: asset.id)
         }
-        return manager.client?.userID == asset.ownerID
+        return manager.savedAccountScope?.userID == asset.ownerID && !asset.isDeviceOnly
     }
 
     func reset() {
@@ -30,6 +30,10 @@ final class ViewerFavoriteController {
         guard !busy else { return }
         if let local {
             values[asset.id] = local.item(timelineID: asset.id)?.asset.isFavorite ?? asset.isFavorite; return
+        }
+        if let favorite = manager.albumEdits.entries[asset.id]?.favorite {
+            values[asset.id] = favorite
+            return
         }
         guard let client = manager.client else { return }
         let owner = context, generation = manager.generation, request = UUID()
@@ -56,7 +60,8 @@ final class ViewerFavoriteController {
             if let local {
                 try await local.setFavorite(timelineID: asset.id, value: desired)
             } else {
-                try await manager.updateFavorite(asset.id, expectedOwner: asset.ownerID, value: desired)
+                try manager.albumEdits.stage(asset, favorite: desired)
+                manager.albumEdits.resume(manager)
             }
             guard !Task.isCancelled, owner == context, generation == manager.generation, requests[asset.id] == request else { return }
             values[asset.id] = desired

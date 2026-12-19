@@ -158,6 +158,10 @@ struct LibraryIndexStoreTests {
         let videoWindow = try #require(await store.openingTimelineWindow(scope: scope, limit: 2, mediaScope: .videos))
         #expect(videoWindow.assets.map(\.id) == ["new"])
         #expect(videoWindow.thumbnails.isEmpty)
+        let selected = try #require(await store.albumCoverWindow(scope: scope, assetIDs: ["newest", "newest", "new", "staging", "hidden", "trashed"]))
+        #expect(selected.generation == generation)
+        #expect(Set(selected.assets.map(\.id)) == ["newest", "new"])
+        #expect(selected.thumbnails.map(\.assetID) == ["newest"])
         let covers = try await store.albumCoverThumbnails(scope: scope, assetIDs: ["newest", "new"])
         #expect(covers.map(\.assetID) == ["newest"])
         let otherScope = Self.scope(userID: "other-opening-covers")
@@ -541,6 +545,9 @@ struct LibraryIndexStoreTests {
         let snapshot = try await cold.snapshot(scope: scope)
         #expect(snapshot?.generation == second)
         #expect(snapshot?.assets.map(\.id).sorted() == ["new", "retained"])
+        let covers = try #require(await cold.albumCoverWindow(scope: scope, assetIDs: ["retained", "retired", "new"]))
+        #expect(covers.generation == second)
+        #expect(covers.assets.map(\.id).sorted() == ["new", "retained"])
     }
 
     @Test func promotionAndMaintenanceKeepOnlyAcceptedGenerationData() async throws {

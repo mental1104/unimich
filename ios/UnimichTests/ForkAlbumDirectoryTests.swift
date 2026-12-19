@@ -2,6 +2,24 @@ import XCTest
 @testable import Unimich
 
 final class ForkAlbumDirectoryTests: XCTestCase {
+    func testOfflineMixedOrderAndGroupSlots() throws {
+        let state = ForkAlbumDirectory.State(categories: [], groups: [], headings: ["smart:a": "One", "b": "One"])
+        var directory = ForkAlbumDirectory(state: state, albums: [
+            .init(id: "b", customGroupName: "A"), .init(id: "middle", customGroupName: "B"),
+            .init(id: "last", customGroupName: "C"), .init(id: "smart:a", customGroupName: "A")
+        ])
+        directory.cardOrder = ["smart:a", "b", "smart:a"]
+        var catalog = SmartAlbumCatalog()
+        catalog.folderOrder = ["C", "A"]
+        let saved = try JSONEncoder().encode(directory.including(catalog))
+        let local = try JSONDecoder().decode(ForkAlbumDirectory.self, from: saved)
+        let items = local.ordered(["b", "middle", "smart:a", "last"], id: \.self)
+        XCTAssertEqual(items, ["smart:a", "b", "middle", "last"])
+        let blocks = local.blocks(items, id: \.self)
+        XCTAssertEqual(blocks.map(\.group), ["C", "B", "A"])
+        XCTAssertEqual(local.sections(blocks[2].items, group: "A", id: \.self).first?.items, ["smart:a", "b"])
+    }
+
     func testPartitionsOnlySkipsAlbumRequestAndGroupDecoding() async throws {
         let reader = ForkServerReader(apiURL: URL(string: "https://example.invalid/api")!, token: "test")
         let directory = try await reader.albumDirectory(partitionsOnly: true, read: { request in

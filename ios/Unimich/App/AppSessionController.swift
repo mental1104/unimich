@@ -861,6 +861,7 @@ final class AppSessionController {
             }
             connectPresence(session, endpoint: route.endpoint)
             routeStatus = .connected
+            media.management.albumEdits.resume(media.management)
             locations.configureMap(session: session, endpoint: route.endpoint)
             try? await libraryIndexStore.recordVerifiedEndpoint(route.endpoint, session: session)
             Self.routeLogger.info(

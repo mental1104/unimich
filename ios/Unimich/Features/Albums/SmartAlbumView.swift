@@ -17,6 +17,8 @@ struct SmartAlbumView: View {
         let timeline: PhotosTimelineStore
     }
 
+    @State private var filter = AlbumMediaFilter()
+    @State private var revisions: [String: Date] = [:]
     @State private var items: [TimelineAssetSummary] = []
     @State private var next: String?
     @State private var loading = false
@@ -26,19 +28,31 @@ struct SmartAlbumView: View {
     @State private var usesSnapshot = false
     @Namespace private var viewerNamespace
 
+    nonisolated static let columnCount = 5
+
+    // 按方格的实际像素请求，避免为小图解码横版相簿大封面。
+    nonisolated static func descriptor(_ asset: TimelineAssetSummary, width: CGFloat, scale: CGFloat, revision: Date? = nil) -> MediaRequestDescriptor {
+        let side = min(512, max(1, Int((width * scale).rounded(.up))))
+        return .init(assetID: asset.id, updatedAt: revision ?? asset.thumbnailRevision, derivative: .thumbnail,
+                     targetPixels: .init(width: side, height: side))
+    }
+
     var body: some View {
         ScrollView {
             if media.scope == scope {
-                LazyVGrid(columns: [.init(.adaptive(minimum: 100, maximum: 180), spacing: 2)], spacing: 2) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 1), spacing: 2), count: Self.columnCount), spacing: 2) {
                     ForEach(items) { asset in
                         Button { open(asset) } label: {
                             Rectangle().fill(.clear).aspectRatio(1, contentMode: .fit)
                                 .overlay {
-                                    let descriptor = LibraryCollectionCardMetrics.coverDescriptor(.init(asset), scale: displayScale)
-                                    ImmichThumbnail(descriptor: descriptor, media: media, cacheOnly: true,
-                                                    placeholderImage: TimelineThumbhashPreview.image(asset.thumbhash).map { UIImage(cgImage: $0) })
-                                        .allowsHitTesting(false)
-                                        .accessibilityHidden(true)
+                                    GeometryReader { cell in
+                                        let descriptor = Self.descriptor(asset, width: cell.size.width, scale: displayScale, revision: revisions[asset.id])
+                                        ImmichThumbnail(descriptor: descriptor, media: media, cacheOnly: true,
+                                                        placeholderImage: TimelineThumbhashPreview.image(asset.thumbhash).map { UIImage(cgImage: $0) },
+                                                        animatesImageLoading: false)
+                                            .allowsHitTesting(false)
+                                            .accessibilityHidden(true)
+                                    }
                                 }
                                 .clipped()
                                 .contentShape(Rectangle())
@@ -65,10 +79,16 @@ struct SmartAlbumView: View {
             }
         }
         .navigationTitle(rule.name)
+        .onAppear { index?.albumIndex.noteViewed(rule, account: scope) }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { AlbumFilterMenu(filter: $filter) } }
+        .onChange(of: filter) { Task { await read(restart: true) } }
+        .onChange(of: media.management.albumEdits.revision) {
+            if selection == nil, filter.active { Task { await read(restart: true) } }
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .task(id: index?.albumIndex.publication) {
-            selection = nil
+            guard selection == nil else { return }
             await read(restart: true)
         }
         .onChange(of: media.localSearch.status?.generation) {
@@ -77,7 +97,9 @@ struct SmartAlbumView: View {
         }
         .onDisappear { requestID = nil; loading = false }
         .refreshable { await read(restart: true) }
-        .fullScreenCover(item: $selection) { selected in
+        .fullScreenCover(item: $selection, onDismiss: {
+            if filter.active { Task { await read(restart: true) } }
+        }) { selected in
             AssetViewerView(route: selected.route, store: selected.timeline, media: media, assetDetails: assetDetails,
                             opensFromSource: false, namespace: viewerNamespace, close: { selection = nil },
                             visibilityChanged: { _ in })
@@ -91,7 +113,7 @@ struct SmartAlbumView: View {
         let id = UUID()
         requestID = id
         if restart {
-            usesSnapshot = false; items = []; next = nil
+            usesSnapshot = false; next = nil
         }
         failed = false
         loading = true
@@ -105,7 +127,7 @@ struct SmartAlbumView: View {
             return
         }
         do {
-            let page: (assets: [TimelineAssetSummary], cursor: String?)
+            var page: (assets: [TimelineAssetSummary], cursor: String?)
             let snapshot: Bool
             if usesSnapshot {
                 guard let next, let offset = Int(next) else { throw LocalSearchFailure.changedSnapshot }
@@ -113,7 +135,7 @@ struct SmartAlbumView: View {
                 snapshot = true
             } else {
                 do {
-                    page = try await media.localSearch.smartPage(rule, cursor: next, account: scope)
+                    page = try await media.localSearch.smartPage(rule, cursor: next, account: scope, selection: filter)
                     snapshot = false
                 } catch {
                     guard restart, !(error is CancellationError) else { throw error }
@@ -123,12 +145,35 @@ struct SmartAlbumView: View {
             }
             guard !Task.isCancelled, generation == manager.generation, requestID == id,
                   media.scope == scope else { return }
+            var matches = snapshot ? await filter.apply(page.assets, media: media) : page.assets
+            while snapshot, filter.active, matches.count < 50, let cursor = page.cursor {
+                try Task.checkCancellation()
+                guard requestID == id, manager.generation == generation else { return }
+                guard let offset = Int(cursor) else { throw LocalSearchFailure.changedSnapshot }
+                page = try await local.smartPage(rule, offset: offset, scope: scope)
+                matches += await filter.apply(page.assets, media: media)
+            }
+            // 冷启动时内存只登记了照片时间线首屏，分页读出对应的本机缩略图再挂载网格。
+            let window = try? await local.albumCoverWindow(scope: scope, assetIDs: matches.map(\.id))
+            let records: [LibraryIndexDerivativeRecord]?
+            if let window {
+                records = window.thumbnails
+            } else {
+                records = try? await local.albumCoverThumbnails(scope: scope, assetIDs: matches.map(\.id))
+            }
+            guard !Task.isCancelled, generation == manager.generation, requestID == id, media.scope == scope else { return }
+            if let records, !records.isEmpty {
+                media.registerWarmedThumbnails(LibraryThumbnailCache.projectIndexedThumbnails(records: records, scope: scope), replacing: false)
+            }
+            if restart { items.removeAll(keepingCapacity: true); revisions.removeAll(keepingCapacity: true) }
+            for record in window?.assets ?? [] { revisions[record.id] = record.updatedAt }
             var ids = Set(items.map(\.id))
-            items.append(contentsOf: page.assets.filter { ids.insert($0.id).inserted })
+            items.append(contentsOf: matches.filter { ids.insert($0.id).inserted })
             next = page.cursor
             usesSnapshot = snapshot
         } catch {
             guard !Task.isCancelled, generation == manager.generation, requestID == id, media.scope == scope else { return }
+            if restart { items = [] }
             failed = true
         }
     }
@@ -139,6 +184,6 @@ struct SmartAlbumView: View {
         timeline.bootstrap(.init(generation: 0, summaries: [.init(id: NativeSearchSnapshot.bucket, assetCount: items.count)],
                                  assetsByBucket: [NativeSearchSnapshot.bucket: items], groupedCatalogs: .init(), isComplete: true))
         selection = Selection(route: .init(selectedAsset: asset, initialAssets: items,
-                                           origin: .timeline(bucketID: NativeSearchSnapshot.bucket, contentName: rule.name)), timeline: timeline)
+                                           origin: .timeline(bucketID: NativeSearchSnapshot.bucket, contentName: rule.name), ordering: .sourceOrder), timeline: timeline)
     }
 }

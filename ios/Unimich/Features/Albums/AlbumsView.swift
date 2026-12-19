@@ -96,6 +96,8 @@ struct AlbumsView: View {
     @State private var collapsedHeadings: Set<String> = []
     @State private var catalog = SmartAlbumCatalog()
     @State private var catalogGeneration: UUID?
+    @State private var followsDirectory = true
+    @State private var coverAssets: [String: LibraryIndexAssetRecord] = [:]
     @State private var catalogUnavailable = false
     @State private var sort: AlbumSort = .mostRecentPhoto
     @State private var sortDirection: AlbumSortDirection = .ascending
@@ -259,7 +261,8 @@ struct AlbumsView: View {
                     || album.description.localizedStandardContains(query)
                     || (directory?.searchText(albumID: album.id).localizedStandardContains(query) ?? false))
         }
-        return sort.sorted(matching, direction: sortDirection)
+        if followsDirectory, let directory { return directory.ordered(matching, id: \.id) }
+        return Array(sort.sorted(matching, direction: sortDirection).reversed())
     }
 
     private func loadSmartAlbums() async {
@@ -271,6 +274,13 @@ struct AlbumsView: View {
             let value = try await local.collectionPayload(SmartAlbumCatalog.self, key: "smart-directory", scope: owner) ?? .init()
             guard forkCategory != nil, !Task.isCancelled, manager.generation == generation,
                   media.scope == owner else { return }
+            let ids = Set(store.albums.compactMap(\.thumbnailAssetID) + value.rules.compactMap(\.coverID))
+            let window = try? await local.albumCoverWindow(scope: owner, assetIDs: Array(ids))
+            guard !Task.isCancelled, manager.generation == generation, media.scope == owner else { return }
+            coverAssets = Dictionary(uniqueKeysWithValues: (window?.assets ?? []).map { ($0.id, $0) })
+            if let window {
+                media.registerWarmedThumbnails(LibraryThumbnailCache.projectIndexedThumbnails(records: window.thumbnails, scope: owner), replacing: false)
+            }
             catalog = value
             catalogGeneration = generation
             catalogUnavailable = false
@@ -472,10 +482,9 @@ struct AlbumsView: View {
             + headerRowHeight
         let request = reorderGeneration
         let albums = filtered(in: directory)
-        let directoryAnchor: UnitPoint = forkGroup == nil ? .bottom : .top
-        let sections = directory?.sections(albums, group: forkGroup, id: \.id) ?? [(heading: "", items: albums)]
-        let openingHeight = metrics.height(count: albums.count, list: showsList)
-        let openingStart = openingHeight - max(0, viewportHeight) * CGFloat(TimelineGridOrder.openingScreenCount)
+        let directoryAnchor: UnitPoint = .top
+        let blocks = directory?.blocks(albums, id: \.id) ?? [(group: "", items: albums)]
+        let openingEnd = max(0, viewportHeight) * CGFloat(TimelineGridOrder.openingScreenCount)
         return ScrollViewReader { proxy in
             let grid = ScrollView {
                 VStack(spacing: 16) {
@@ -501,9 +510,18 @@ struct AlbumsView: View {
                         )
                     } else {
                         VStack(spacing: 20) {
-                            ForEach(sections, id: \.heading) { section in
-                                albumSection(section.heading, albums: section.items, metrics: metrics, clearance: clearance,
-                                             proxy: proxy, request: request, openingStart: openingStart)
+                            ForEach(blocks, id: \.group) { block in
+                                if forkGroup == nil, let directory {
+                                    Text(verbatim: block.group.isEmpty ? "未分组" : directory.groupLabel(block.group))
+                                        .font(.title2.bold()).frame(maxWidth: .infinity, alignment: .leading)
+                                        .accessibilityAddTraits(.isHeader)
+                                }
+                                let sections = directory?.sections(block.items, group: block.group, id: \.id) ?? [(heading: "", items: block.items)]
+                                ForEach(sections, id: \.heading) { section in
+                                    albumSection(section.heading, group: block.group, albums: section.items, metrics: metrics,
+                                                 clearance: clearance, proxy: proxy, request: request,
+                                                 openingEnd: section.items.first?.id == blocks.first?.items.first?.id ? openingEnd : 0)
+                                }
                             }
                         }
                         .albumPinch(enabled: listVisible && !voiceOverEnabled,
@@ -743,11 +761,12 @@ struct AlbumsView: View {
                 Text(L10n.string(message))
             }
             Menu("Sort Albums", systemImage: "arrow.up.arrow.down") {
-                Picker("Sort Albums", selection: Binding(get: { sort }, set: { updateAlbumLayout(sort: $0, direction: sortDirection, metrics: metrics) })) {
+                Toggle("按目录顺序", isOn: $followsDirectory)
+                Picker("Sort Albums", selection: Binding(get: { sort }, set: { followsDirectory = false; updateAlbumLayout(sort: $0, direction: sortDirection, metrics: metrics) })) {
                     ForEach(AlbumSort.allCases) { Text(L10n.string($0.rawValue)).tag($0) }
                 }
                 Divider()
-                Picker("Order", selection: Binding(get: { sortDirection }, set: { updateAlbumLayout(sort: sort, direction: $0, metrics: metrics) })) {
+                Picker("Order", selection: Binding(get: { sortDirection }, set: { followsDirectory = false; updateAlbumLayout(sort: sort, direction: $0, metrics: metrics) })) {
                     ForEach(AlbumSortDirection.allCases) { Text(L10n.string($0.rawValue)).tag($0) }
                 }
                 .pickerStyle(.inline)
@@ -800,15 +819,16 @@ struct AlbumsView: View {
 
     /// album为真实相簿，compact/progress为原卡片向列表的布局端点/进度，metrics为当前窗口几何；proxy执行原滚动锚定。
     /// generation拒绝旧重排回调，initiallyMounted保留原首次挂载策略；返回稳定按钮，锚点只改用当前完整标题栏高度。
-    private func albumSection(_ heading: String, albums: [AlbumSummary], metrics: AlbumReflowMetrics, clearance: CGFloat,
-                              proxy: ScrollViewProxy, request: Int, openingStart: CGFloat) -> some View {
+    private func albumSection(_ heading: String, group: String, albums: [AlbumSummary], metrics: AlbumReflowMetrics, clearance: CGFloat,
+                              proxy: ScrollViewProxy, request: Int, openingEnd: CGFloat) -> some View {
         var layout = metrics
-        layout.fillsFromTop = forkGroup != nil
-        let collapsed = !heading.isEmpty && collapsedHeadings.contains(heading)
+        layout.fillsFromTop = true
+        let key = group + "\u{0}" + heading
+        let collapsed = !heading.isEmpty && collapsedHeadings.contains(key)
         return VStack(spacing: 8) {
             if !heading.isEmpty {
                 Button {
-                    if collapsed { collapsedHeadings.remove(heading) } else { collapsedHeadings.insert(heading) }
+                    if collapsed { collapsedHeadings.remove(key) } else { collapsedHeadings.insert(key) }
                 } label: {
                     HStack(spacing: 8) {
                         Text(verbatim: heading).font(.title3.bold()).multilineTextAlignment(.leading)
@@ -829,7 +849,7 @@ struct AlbumsView: View {
                         let frame = layout.frame(at: index, count: albums.count, list: showsList)
                         albumLink(album, compact: showsList, progress: albumLayoutProgress,
                                   metrics: layout, clearance: clearance, proxy: proxy, generation: request,
-                                  initiallyMounted: forkGroup == nil && frame.maxY > openingStart)
+                                  initiallyMounted: frame.minY < openingEnd)
                     }
                 }
             }
@@ -843,7 +863,8 @@ struct AlbumsView: View {
             AlbumCard(album: album, media: media, compact: compact, progress: progress, sort: sort, persistence: persistence,
                       scope: accountScope, transitionNamespace: albumTransition, coverWidth: metrics.coverWidth,
                       listWidth: metrics.width, isReordering: isReordering, initiallyMounted: initiallyMounted,
-                      keepsTransitionSource: transitionAlbumID == album.id, coverRevision: store.coverRevisions[album.id])
+                      keepsTransitionSource: transitionAlbumID == album.id, coverRevision: album.thumbnailAssetID.flatMap { coverAssets[$0]?.updatedAt } ?? store.coverRevisions[album.id],
+                      coverHash: album.thumbnailAssetID.flatMap { coverAssets[$0]?.thumbhash })
                       // Retain the accepted inner text/layout endpoints. The outer
                       // wrapper reports the current animated proposal to scrolling.
                       .frame(height: metrics.itemSize(progress: progress).height, alignment: .top)
@@ -1347,6 +1368,7 @@ private struct AlbumCard: View {
     let initiallyMounted: Bool
     let keepsTransitionSource: Bool
     let coverRevision: Date?
+    let coverHash: String?
     @State private var mounted: Bool?
     @State private var nearby = false
 
@@ -1422,7 +1444,7 @@ private struct AlbumCard: View {
     private var cover: some View {
         let cornerRadius = DesignMetrics.defaultCornerRadius + (12 - DesignMetrics.defaultCornerRadius) * progress
         return AlbumCover(album: album, media: media, persistence: persistence, scope: scope,
-                          requestWidth: coverWidth, cachedRevision: coverRevision)
+                          requestWidth: coverWidth, cachedRevision: coverRevision, coverHash: coverHash)
         .clipShape(.rect(cornerRadius: cornerRadius))
         .cardNavigationSource(id: album.id, in: transitionNamespace, cornerRadius: cornerRadius)
     }
@@ -1437,6 +1459,7 @@ private struct AlbumCover: View {
     let scope: MediaAccountScope?
     let requestWidth: CGFloat
     let cachedRevision: Date?
+    let coverHash: String?
     @State private var revision: Date?
 
     var body: some View {
@@ -1448,7 +1471,9 @@ private struct AlbumCover: View {
             }
             Group {
                 if let descriptor {
-                    ImmichThumbnail(descriptor: descriptor, media: media, cacheOnly: album.id.hasPrefix("smart:"), animatesImageLoading: false)
+                    ImmichThumbnail(descriptor: descriptor, media: media, cacheOnly: true,
+                                    placeholderImage: TimelineThumbhashPreview.image(coverHash).map { UIImage(cgImage: $0) },
+                                    animatesImageLoading: false)
                 } else {
                     Rectangle().fill(.quaternary)
                         .overlay { Image(systemName: "rectangle.stack").foregroundStyle(.secondary) }

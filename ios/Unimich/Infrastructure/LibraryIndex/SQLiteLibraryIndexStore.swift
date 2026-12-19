@@ -1950,6 +1950,19 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
         return try readAssets(scope: scope, generation: storage, database: database, month: month)
     }
 
+    func albumCoverWindow(scope: MediaAccountScope, assetIDs: [String]) throws -> TimelineIndexOpeningWindow? {
+        guard !assetIDs.isEmpty else { return nil }
+        let database = try preparedDatabase(scope: scope)
+        return try database.transaction(readOnly: true) {
+            // 增量提交只推进 revision，资产仍存放在原 storage 代次。
+            guard let index = try acceptedIndex(scope, database: database) else { return nil }
+            let generation = index.revision
+            let assets = try readAssets(scope: scope, generation: index.storage, database: database, assetIDs: assetIDs)
+            let records = assets.isEmpty ? [] : try readOpeningThumbnails(assetIDs: assets.map(\.id), scope: scope, database: database)
+            return .init(generation: generation, assets: assets, thumbnails: records)
+        }
+    }
+
     func cachePage(scope: MediaAccountScope, generation: Int64, afterID: String?) throws -> TimelineIndexOpeningWindow {
         let database = try preparedDatabase(scope: scope)
         return try database.transaction(readOnly: true) {
@@ -3581,13 +3594,17 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
         videosOnly: Bool = false,
         afterID: String? = nil,
         month: String? = nil,
-        cachePage: Bool = false
+        cachePage: Bool = false,
+        assetIDs: [String]? = nil
     ) throws -> [LibraryIndexAssetRecord] {
         let source = openingLimit == nil ? "assets" : "assets INDEXED BY assets_scope_day"
         let kindFilter = videosOnly ? "AND kind = 'video'" : ""
         var arguments: [SQLiteValue] = [.text(scope.cacheNamespace), .int64(generation)]
         var order = ""
-        if let month {
+        if let assetIDs {
+            order = "AND asset_id IN (SELECT value FROM json_each(?)) AND is_trashed = 0 AND visibility IN ('timeline', 'archive')"
+            arguments.append(.text(try Self.encode(assetIDs)))
+        } else if let month {
             order = "AND month_key = ?"
             arguments.append(.text(month))
         } else if let openingLimit {

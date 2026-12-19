@@ -10,6 +10,16 @@ struct AssetViewerSessionTests {
         #expect(CityVisit.group(photos).map { $0.items.map(\.id) } == [["c"], ["b", "a"]])
     }
 
+    @Test func albumPagerMatchesGridAndSmartResultNeighbors() {
+        let left = asset("left", at: "2026-09-01T10:00:00Z")
+        let center = asset("center", at: "2026-09-02T10:00:00Z")
+        let right = asset("right", at: "2026-09-03T10:00:00Z")
+        let input = [right, center, left]
+        let album = AssetViewerSession.orderedUnique(input, ordering: .albumGrid)
+        #expect(album.map(\.id) == ["left", "center", "right"])
+        #expect(AssetViewerSession.orderedUnique(input, ordering: .sourceOrder) == input)
+    }
+
     @Test func orderedUniqueKeepsNewestFirstAndDropsDuplicateIDs() {
         let older = asset("older", at: "2026-09-01T10:00:00Z")
         let newer = asset("newer", at: "2026-10-01T10:00:00Z")
