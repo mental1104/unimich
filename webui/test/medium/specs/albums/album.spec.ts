@@ -272,3 +272,42 @@ test('manual album keeps metadata controls behind details', async ({ page, data,
   await expect(tags).toBeInViewport();
   await expect(page.getByPlaceholder('add_a_description')).toHaveValue('Summer');
 });
+
+test('keeps a grouped smart album containing one video through all media tabs', async ({ page, data, context }) => {
+  const photo = factory.asset();
+  data.addAssets(photo);
+  const anyOf = [
+    { directory: { path: '/games/example', recursive: false }, mediaType: 'video' },
+    { directory: { path: '/**/example', recursive: true }, make: 'console', mediaType: 'image' },
+    {
+      fileName: { operator: 'endsWith', values: ['_s.jpg', '_s.mp4'] },
+      directory: { path: '/**/example', recursive: true },
+    },
+  ];
+  const smart = { id: crypto.randomUUID(), name: 'Example', conditions: { anyOf }, coverAssetId: photo.id };
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({ json: { folders: [], presets: [smart] } }),
+  );
+  const calls = new Set<string>();
+  await context.route('**/api/search/statistics', (r) => {
+    const { filter } = r.request().postDataJSON();
+    expect(filter.forkGroups.any).toEqual(anyOf);
+    const type = filter.type?.eq ?? 'all';
+    calls.add(type);
+    return r.fulfill({ json: { total: type === AssetTypeEnum.Video ? 1 : type === AssetTypeEnum.Image ? 2 : 3 } });
+  });
+  await page.goto(Route.albums());
+  const bar = page.getByRole('group', { name: 'media_type', exact: true });
+  const card = page.locator('[data-group-album-id]').filter({ hasText: 'Example' });
+  await expect(card.getByTestId('album-total')).toHaveText('3');
+  for (const [tab, kind] of [
+    ['videos', 'VIDEO'],
+    ['photos', 'IMAGE'],
+    ['all', 'all'],
+  ]) {
+    await bar.getByText(tab, { exact: true }).click();
+    await expect.poll(() => calls.has(kind)).toBe(true);
+    await expect(card.getByTestId('album-total')).toHaveText('3');
+    await expect(page.getByText('album_media_failed')).toHaveCount(0);
+  }
+});

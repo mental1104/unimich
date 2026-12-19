@@ -65,3 +65,44 @@ func TestEventStatistics(t *testing.T) {
 		t.Fatalf("expected one valid count, got %d", store.calls)
 	}
 }
+
+func TestAlbumGroupStatistics(t *testing.T) {
+	store := &eventStatisticsStore{}
+	server := &Server{search: application.NewSearch(store, nil)}
+	actor := domain.Actor{User: domain.User{ID: "owner"}, Session: &domain.Session{}}
+	call := func(filter string) error {
+		request := httptest.NewRequest("POST", "/api/search/statistics", strings.NewReader(`{"filter":`+filter+`}`))
+		return server.searchStatistics(httptest.NewRecorder(), request, actor)
+	}
+	const groups = `"forkGroups":{"any":[{"directory":{"path":"/games/example","recursive":false},"mediaType":"video"},{"directory":{"path":"/**/example","recursive":true},"make":"console","mediaType":"image"},{"fileName":{"operator":"endsWith","values":["_s.jpg","_s.mp4"]},"directory":{"path":"/**/example","recursive":true}}]}`
+	for _, media := range []string{"VIDEO", "IMAGE", ""} {
+		filter := `{"visibility":{"eq":"timeline"},"trashedAt":{"eq":null},` + groups
+		if media != "" {
+			filter += `,"type":{"eq":"` + media + `"}`
+		}
+		if err := call(filter + "}"); err != nil {
+			t.Fatal(media, err)
+		}
+		var got string
+		var branches int
+		for _, c := range store.query.Filter.Conditions {
+			switch c.Field {
+			case "type":
+				got = c.Value.Text
+			case "forkGroups":
+				branches = len(c.Value.Groups)
+			}
+		}
+		if got != media || branches != 3 {
+			t.Fatal(media, store.query.Filter)
+		}
+	}
+	for _, bad := range []string{`{"forkGroups":{"any":[]}}`, `{"forkGroups":{"any":[{"anyOf":[{"city":"test"}]}]}}`, `{"or":[{` + groups + `}]}`, `{"unexpected":{}}`, `{"forkGroups":{"all":[{"city":"test"}]}}`} {
+		if err := call(bad); err == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+	if store.calls != 3 {
+		t.Fatal(store.calls)
+	}
+}

@@ -203,7 +203,8 @@ func statisticFilterIssues(raw json.RawMessage, path []any, root bool) []domain.
 	}
 	unknown := []string{}
 	for _, field := range statisticObjectKeys(raw) {
-		if _, ok := structuredField(field); !ok && !(root && field == "or") {
+		// 根级分组由后续 parseSearchBranch 与普通搜索共用校验，子分支仍禁止嵌套。
+		if _, ok := structuredField(field); !ok && !(root && oneOf(field, "or", "forkGroups")) {
 			unknown = append(unknown, field)
 		}
 	}
