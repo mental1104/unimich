@@ -9,13 +9,15 @@ func mediaSearchPredicate(field, value string) (string, bool) {
 		return photoVersionPredicate("3"), true
 	case "forkLightroomResult", "forkAffinityResult":
 		// 与 editor-bridge/selection/version.go 的回传标记一致。版本 ID 对应成片，assetId 指向原片。
-		note := "Affinity"
+		marker := `v.editor='other' AND v.note='Affinity'`
 		if field == "forkLightroomResult" {
-			note = "Lightroom Classic"
+			// 年度选片器把编辑编号和校验摘要写入备注，用于恢复和回传去重。
+			marker = `(v.editor='other' AND v.note='Lightroom Classic') OR
+ (v.editor='lightroom' AND v.note ~ '^LR [0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12} [0-9a-f]{64}$')`
 		}
 		return fmt.Sprintf(`(asset.type='IMAGE' AND EXISTS (SELECT 1 FROM fork_photo_edit_version v
  WHERE v.id=asset.id AND v."ownerId"=asset."ownerId" AND v.kind='upload'
- AND v.editor='other' AND v.note='%s' AND v."committedAt" IS NOT NULL))`, note), true
+ AND (%s) AND v."committedAt" IS NOT NULL))`, marker), true
 	case "isScreenshot":
 		return `coalesce(asset.type='IMAGE' AND asset.width=1179 AND asset.height=2556,false)`, true
 	case "forkIphoneScreenshot":

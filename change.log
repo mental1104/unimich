@@ -1,3 +1,8 @@
+2026-12-19 | LrC 成片筛选兼容年度回传
+- 基于 dev 4a7f70061，沿用 Immich v3.4.2 与 Remmich 86410ce84。Fork 筛选继续识别旧版 other 与 Lightroom Classic，新增年度选片器 lightroom 与 LR 编辑 UUID、摘要的组合。仅匹配同账号已提交的成片图片，保留原片、描述、版本树及去重凭据，不改 API 或表结构。
+- Linux amd64 隔离 PostgreSQL 17 验证 EditorResultMembership、PhotoVersionsOverThree、EditorResultPreset 和 VersionCountPreset，go vet 通过。部署 lrcmarker-1219-r1 后健康检查通过，按线上相簿条件只读核对已验收的年度成片无缺失。尚未在用户登录界面验收。
+- 若分类异常可回退 versioninput-1219-r1，无需改动照片。上游同步时保留两种选片器回传约定。
+
 2026-12-19｜版本数自定义下限与搜索结果整组展示
 - 基于 dev 9870c41e8，沿用 Immich v3.4.2，未同步上游。Web 3.4.2 更多筛选新增独立“版本数大于”数字框，搜索摘要、预设、智能相簿编辑器与统计接入 versionCount。旧固定分类和旧 URL 继续按大于 3 读取。Go 搜索白名单及 PostgreSQL 增加 forkVersionCount.gt 参数，接受 0 至 2147483647 的整数，0 包含未堆叠照片。保留同一所有者、可见性和媒体类型边界，原片计入，回收站不计入。
 - 结构化搜索对新旧版本条件加载 stack。SearchResults 按堆叠合并，保留本人照片的服务端堆叠总数，查看器从已有授权接口读取完整版本条，共享结果沿用原范围。无数据库迁移、SDK 或原生端修改。隔离 PostgreSQL 17 和 Go 验证 0、1、3、4、5 与非法参数、私有及共享规则，go vet 通过。Chromium 组件 32 项通过，合成 5 版本仅命中 2 项的画廊验证一张结果、完整版本条与面板。改动文件 ESLint、Prettier、补充生成路由类型目录的 tsc 通过。真实账号及原生端未验证。

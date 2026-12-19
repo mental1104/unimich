@@ -23,7 +23,7 @@ func TestEditorResultMembership(t *testing.T) {
 	_, err = db.Exec(ctx, `
  CREATE TEMP TABLE asset(id int,type text,"ownerId" int);
  CREATE TEMP TABLE fork_photo_edit_version(id int,"assetId" int,"ownerId" int,kind text,editor text,note text,"committedAt" timestamp);
- INSERT INTO asset SELECT i,case when i=6 then 'VIDEO' else 'IMAGE' end,1 FROM generate_series(1,8) i;
+ INSERT INTO asset SELECT i,case when i=6 then 'VIDEO' else 'IMAGE' end,1 FROM generate_series(1,14) i;
  INSERT INTO fork_photo_edit_version VALUES
  (2,1,1,'upload','other','Affinity',now()),
  (3,1,1,'upload','other','Lightroom Classic',now()),
@@ -31,11 +31,16 @@ func TestEditorResultMembership(t *testing.T) {
  (5,1,2,'upload','other','Affinity',now()),
  (6,1,1,'upload','other','Affinity',now()),
  (7,1,1,'upload','other','Affinity test',now()),
- (8,1,1,'original','other','Lightroom Classic',now());`)
+ (8,1,1,'original','other','Lightroom Classic',now());
+ INSERT INTO fork_photo_edit_version
+ SELECT i,1,CASE WHEN i=12 THEN 2 ELSE 1 END,CASE WHEN i=13 THEN 'original' ELSE 'upload' END,
+ CASE WHEN i=14 THEN 'other' ELSE 'lightroom' END,
+ 'LR 11111111-2222-4333-8444-555555555555 ' || repeat('a',CASE WHEN i=11 THEN 63 ELSE 64 END),
+ CASE WHEN i=10 THEN null ELSE now() END FROM generate_series(9,14) i;`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for field, want := range map[string]int{"forkAffinityResult": 2, "forkLightroomResult": 3} {
+	for field, want := range map[string]int{"forkAffinityResult": 2, "forkLightroomResult": 12} {
 		p, ok := mediaSearchPredicate(field, "")
 		if !ok {
 			t.Fatal(field)
