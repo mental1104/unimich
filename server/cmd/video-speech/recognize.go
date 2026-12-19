@@ -170,7 +170,13 @@ func audio(ctx context.Context, path, dir string) (bool, error) {
 		return false, nil
 	}
 	cmd := exec.CommandContext(ctx, "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file", "-i", path, "-map", "0:a:0", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", filepath.Join(dir, "audio.wav"))
-	return true, cmd.Run()
+	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return true, ctx.Err()
+		}
+		return true, recoverAudio(ctx, path, filepath.Join(dir, "audio.wav"))
+	}
+	return true, nil
 }
 
 func windows(ctx context.Context) error {

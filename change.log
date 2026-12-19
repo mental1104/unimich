@@ -1,3 +1,7 @@
+2026-12-19 | 语音识别对局部音轨损坏增加有限容错
+- 基于 dev 3a6aa5c2f，提交前已快进至 68a79a8f0，沿用官方 v3.4.2，未同步上游。server/cmd/video-speech/recognize.go、recovery.go 和 recovery_test.go 保留严格解码、无音轨判定及原重试机制。严格解码失败时另行提取，按时间戳补静音，原始解码时长偏差须不超过 2% 且不超过 500 毫秒，补齐后另限 50 毫秒，无法核对时长仍走失败流程。原片、模型、API、数据库结构及客户端不变。
+- Go 语音包竞态测试、vet、Linux amd64 构建和 NAS 容器正常音频、短缺口恢复、长缺口拒绝测试通过。一次性重跑仅选择指定的当前失败版本，复核 noSpeech 已入库。语音容器核验新二进制摘要，Windows 4 路恢复，失败数归零。已移除临时测试和重跑程序。未验证全库及客户端，缺失声音不可还原。如有误判，暂停批次并恢复 speech-recovery-1219/speech.old，重启语音容器后续跑，保留已发布结果。
+
 2026-12-19 | 手动相簿收紧页头并按需展开详情
 - 基于 dev 3a6aa5c2f，沿用官方 v3.4.2，未同步上游。Web 相簿详情页、AlbumBrowseToolbar、AlbumTitle、AlbumTags 将日期、总数、详情并入筛选行，结果相同时省略重复数；空相簿隐藏筛选并上移选片，窄屏标题单行。按需展开描述与标签、限宽并保留原编辑权限、共享与 Fork 筛选逻辑。无 API、SDK、数据库或原生端变化。
 - Web 3.4.2 隔离构建，ESLint、Prettier、Svelte 通过。隔离目录校正 rootDirs 后全量 tsc 仅既有 search-manager.svelte.spec.ts 第 293、298 行 MediaType 错误，排除此文件通过。album.spec.ts 在本地与 NAS 上线静态资源 Chromium 模拟接口各 10 项通过，含描述保存、空相簿、窄屏标题；真实账号写入及原生端未验证。
