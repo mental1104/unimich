@@ -1,4 +1,5 @@
 import { recipes, type Recipe } from './recipe.ts';
+import { EDGE, lookTable } from './render-look.ts';
 import { createRenderer } from './render.ts';
 
 const original = recipes.find((r) => r.id === 'original')!;
@@ -100,5 +101,39 @@ describe('NEF grading', () => {
     renderer.dispose();
     createRenderer(canvas, image, { cpu: true, maxEdge: 50 }).dispose();
     expect([canvas.width, canvas.height]).toEqual([40, 20]);
+  });
+});
+
+describe('NP3 tone response', () => {
+  const neutral = { hue: 0, saturation: 0, brightness: 0 };
+  function levels(recipe: Recipe) {
+    const lut = lookTable(recipe);
+    return Array.from({ length: EDGE }, (_, i) => lut[4 * i * (1 + EDGE + EDGE ** 2)]);
+  }
+  it('keeps highlight transitions smooth and preserves custom descending curves', () => {
+    const recipe: Recipe = {
+      ...original,
+      format: 'NP3',
+      gradingVersion: 2,
+      grading: [neutral, { ...neutral, brightness: 0.8 }, { ...neutral, brightness: -0.3 }],
+      blending: 0.06,
+      balance: 0.11,
+      curve: Array.from({ length: 256 }, (_, i) => 1 - (1 - i / 255) ** 2),
+    };
+    const edited = levels(recipe);
+    expect(edited).toEqual([...edited].sort((a, b) => a - b));
+    expect(edited).not.toEqual(levels({ ...recipe, gradingVersion: undefined }));
+    const reverse = levels({ ...recipe, curve: recipe.curve?.map((v) => 1 - v) });
+    expect(reverse[0]).toBeGreaterThan(reverse.at(-1)!);
+    const lifted = levels({
+      ...recipe,
+      curve: undefined,
+      grading: [neutral, neutral, neutral],
+      shadows: -1,
+      highlights: 1,
+      blacks: 0.5,
+      whites: -0.5,
+    });
+    expect(lifted).toEqual([...lifted].sort((a, b) => a - b));
   });
 });

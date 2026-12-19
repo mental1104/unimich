@@ -1,3 +1,10 @@
+2026-12-19 | NEF 调色器云端配方、机内明暗匹配和小屏操作
+- 来源 dev e3ed6b775，沿用上游 Immich v3.4.2，未同步上游。上游无尼康配方管理，保留 Fork 的本人 NEF 入口、HE 解码、非破坏参数和 JPEG 版本流程。未改官方客户端、SDK、原片和数据库。
+- webui/nikon-he/pack-recipes.mjs 和 README 从 Nikon-Recipes e3b71fb 固定快照打包全部 278 NP3 和 4 NCP，含 3 个无扩展名文件。NAS 私有归档和目录均校验，配方文件不进代码库，不自动跟踪上游。server/internal 的 ports、storage 和 httpapi 新增仅登录会话 GET/HEAD /api/fork/nikon/recipes-v1.json，沿用 HE 文件的鉴权及静态目录隔离，见 openapi/README.md。
+- Web asset-viewer/nikon 和三语文案改为同源加载、分组搜索、键盘切换、按需预览和固定操作区。保留本机收藏、导入和离线失败重试，旧导入与云端按 ID 去重。tone 和 decode-container 从内嵌预览提取明暗分布，默认匹配可关闭，输出仍来自 RAW。recipe、render-look 为新柔性颜色分级限制明暗控制点交叉并平滑混合，保留自带曲线及旧参数映射。全目录 33 点中性灰阶检查，源曲线单调的配方未发现亮度下降。四张样本灰阶分布平均绝对差从 13.26–47.10 降至 2.23–4.61（0–255），未验证厂商色彩一致性，部分高光仍有差异。
+- Linux amd64 httpapi 测试通过。Web Prettier、ESLint、范围 svelte-check、27 项单测、Vite 构建及 Chromium 4 组验收通过。六种视口下操作按钮可见，含小屏横竖屏模拟。全仓类型检查的既有无关错误未处理。Mac Safari 27.4 Web App 登录验证 282 云端加 8 内置、搜索、NCP 预览及对比切回。保存、恢复、导出入栈重试仅隔离验证，生产写入及移动真机未验证。
+- Mac 内置盘隔离构建并部署 unimich-api:nefux-1219-r1 和 Web（入口 6a10937780ef），NAS 容器健康、1578 文件校验通过，公网入口一致，匿名请求配方 401。镜像核验回收后 builder 残留 0。若出现预览、鉴权或导出回归，恢复 nefux1219/previous.tar.gz、previous.yml 与 nef-1219-r1 镜像，保留私有目录和历史参数。仅撤回末轮调色可恢复 polish/previous.tar.gz 并重启服务。
+
 2026-12-19 | Web 查看器仅为本人 NEF 提供尼康色彩和非破坏性导出
 - 基于 dev ef71599a2，沿用 Immich v3.4.2，未同步上游。上游查看器的变换编辑未提供 NEF 显影或 Picture Control 配方支持。保留 Fork 的版本树、原片下载、后期工作台、元数据读写和既有鉴权，不替换通用编辑器，不改数据库、原片或官方客户端协议。
 - webui 的 AssetViewer、AssetViewerNavBar 和 asset-viewer/nikon 按当前实际版本、账号、图片类型、扩展名、可见性和在线状态开放入口，拒绝分享、回收站、锁定、悬停预览和非 NEF。按需加载对话框，校验 Nikon TIFF 与 CFA 条带。Worker 用 LibRaw 解码，HE/HE* 先通过 webui/nikon-he 的 Rust/WASM 桥转为内存 DNG，使用有效画幅和方向。输入限 128 MiB、5200 万像素，没有 JPEG 回退。只入库源码、锁文件和第三方说明，不发布 HE 成品。

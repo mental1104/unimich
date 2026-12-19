@@ -14,6 +14,7 @@ export type Recipe = Color & {
   curve?: number[];
   channels?: Color[];
   grading?: Color[];
+  gradingVersion?: 2;
   balance?: number;
   blending?: number;
 };
@@ -106,6 +107,7 @@ export function isRecipe(value: unknown): value is Recipe {
     r.name.length <= 20 &&
     !/\p{C}/u.test(r.name) &&
     [r.contrast, r.highlights, r.shadows, r.whites, r.blacks].every((n) => between(n)) &&
+    (r.gradingVersion === undefined || r.gradingVersion === 2) &&
     (r.balance === undefined || between(r.balance)) &&
     (r.blending === undefined || between(r.blending, 0)) &&
     (r.curve === undefined ||
@@ -205,6 +207,7 @@ export function parseRecipe(bytes: ArrayBuffer): Recipe {
       ),
     );
     const zones = field(0x20_00, 20);
+    recipe.gradingVersion = 2;
     recipe.grading = [8, 4, 0].map((i) =>
       color(zones.getUint16(i) - 0x80_00, (zones.getUint8(i + 2) - 128) / 100, (zones.getUint8(i + 3) - 128) / 100),
     );

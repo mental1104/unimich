@@ -8,7 +8,7 @@ export function checkDimensions(width: number, height: number) {
 
 // HE/HE* 和传统压缩都可能使用 TIFF Compression 34713。只检查 CFA 原始条带，
 // 避免在预览图或 MakerNote 中误识别 JPEG XS 标记，或把 HE 数据交给传统解码器。
-export function nefFormat(bytes: ArrayBuffer): 'he' | 'classic' {
+export function nefFormat(bytes: ArrayBuffer, preview?: (blob: Blob) => void): 'he' | 'classic' {
   const view = new DataView(bytes);
   const order = view.getUint16(0);
   const littleEndian = order === 0x49_49;
@@ -53,6 +53,8 @@ export function nefFormat(bytes: ArrayBuffer): 'he' | 'classic' {
     }
   }
 
+  let largest = 0;
+  let raw: 'he' | 'classic' | undefined;
   for (const offset of offsets) {
     const entries = directory(offset);
     const value = (tag: number) => {
@@ -65,7 +67,22 @@ export function nefFormat(bytes: ArrayBuffer): 'he' | 'classic' {
         return type === 3 ? short(entry + 8) : long(entry + 8);
       }
     };
-    if (value(262) !== 32_803 || (value(254) ?? 0) !== 0) {
+    if (preview) {
+      const start = value(513),
+        length = value(514);
+      if (
+        start &&
+        length &&
+        length > largest &&
+        length <= 16 * 1024 * 1024 &&
+        start + length <= bytes.byteLength &&
+        jpegDimensionsOk(view, start, length)
+      ) {
+        largest = length;
+        preview(new Blob([new Uint8Array(bytes, start, length)], { type: 'image/jpeg' }));
+      }
+    }
+    if (raw || value(262) !== 32_803 || (value(254) ?? 0) !== 0) {
       continue;
     }
     checkDimensions(value(256) ?? 0, value(257) ?? 0);
@@ -74,7 +91,32 @@ export function nefFormat(bytes: ArrayBuffer): 'he' | 'classic' {
     if (!start || !length || length < 4 || start + length > bytes.byteLength) {
       throw new Error('Invalid NEF raw strip');
     }
-    return view.getUint32(start) === 0xff_10_ff_50 ? 'he' : 'classic';
+    raw = view.getUint32(start) === 0xff_10_ff_50 ? 'he' : 'classic';
   }
+  if (raw) return raw;
   throw new Error('Missing NEF raw strip');
+}
+
+// 限制浏览器要解码的内嵌 JPEG 尺寸，跳过 EXIF、ICC 等可变长段。
+function jpegDimensionsOk(view: DataView, start: number, length: number) {
+  const end = start + length;
+  if (length < 12 || view.getUint16(start) !== 0xff_d8) return false;
+  for (let pos = start + 2; pos + 9 <= end;) {
+    const marker = view.getUint16(pos),
+      size = view.getUint16(pos + 2);
+    if (size < 2 || pos + 2 + size > end) return false;
+    if (marker === 0xff_c0 || marker === 0xff_c2) {
+      const h = view.getUint16(pos + 5),
+        w = view.getUint16(pos + 7);
+      return size >= 8 && w >= 320 && h >= 200 && w <= 12_000 && h <= 12_000 && w * h <= maxPixels;
+    }
+    if (marker === 0xff_da) return false;
+    pos += size + 2;
+  }
+  return false;
+}
+export function embeddedPreview(bytes: ArrayBuffer) {
+  let result: Blob | undefined;
+  nefFormat(bytes, (blob) => (result = blob));
+  return result;
 }

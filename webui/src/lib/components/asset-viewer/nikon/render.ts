@@ -2,7 +2,7 @@ import type { Recipe } from './recipe.ts';
 import { EDGE, gainTable, lookTable } from './render-look.ts';
 import { createGpu } from './render-webgl.ts';
 
-export type Adjustments = { strength: number; exposure: number; temperature: number };
+export type Adjustments = { strength: number; exposure: number; temperature: number; tone?: number[] };
 
 // 每次打开只缩一次，按实际覆盖的像素块求平均，避免为大 NEF 额外申请原尺寸 canvas。
 function preview(image: ImageData, maxEdge?: number) {
@@ -106,12 +106,12 @@ export function createRenderer(
     get backend(): 'webgl2' | 'cpu' {
       return gpu ? 'webgl2' : 'cpu';
     },
-    render(recipe: Recipe, { strength, exposure, temperature }: Adjustments) {
+    render(recipe: Recipe, { strength, exposure, temperature, tone }: Adjustments) {
       if (!input) {
         throw new Error('NEF renderer disposed');
       }
       const amount = recipe.format === 'builtin' && recipe.id === 'original' ? 0 : strength;
-      if (!amount && !exposure && !temperature) {
+      if (!amount && !exposure && !temperature && !tone) {
         context.putImageData(input, 0, 0);
         return;
       }
@@ -119,7 +119,7 @@ export function createRenderer(
         table = lookTable(recipe);
         current = recipe;
       }
-      const gain = gainTable(exposure, temperature);
+      const gain = gainTable(exposure, temperature, tone);
       if (gpu) {
         try {
           gpu.draw(context, gain, table, amount);

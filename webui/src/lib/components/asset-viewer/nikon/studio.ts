@@ -13,6 +13,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { canDevelop } from './access.ts';
 import { isRecipe, type Recipe } from './recipe.ts';
 import { createRenderer, type Adjustments } from './render.ts';
+import { validTone } from './tone.ts';
 
 const key = 'fork.nikon-color-v1';
 const maxBytes = 128 * 1024 * 1024;
@@ -35,7 +36,8 @@ export function restore(value: unknown, digest: string): Settings | undefined {
   if (!value || typeof value !== 'object') return;
   const saved = value as Partial<Settings> & { digest?: string; version?: number };
   if (saved.version !== 1 || saved.digest !== digest || !isRecipe(saved.recipe) || !saved.adjustments) return;
-  const { strength, exposure, temperature } = saved.adjustments;
+  const { strength, exposure, temperature, tone } = saved.adjustments;
+  if (tone !== undefined && !validTone(tone)) return;
   if (
     [strength, exposure, temperature].some((n) => !Number.isFinite(n)) ||
     strength < 0 ||
@@ -44,7 +46,7 @@ export function restore(value: unknown, digest: string): Settings | undefined {
     Math.abs(temperature) > 100
   )
     return;
-  return { recipe: saved.recipe, adjustments: { strength, exposure, temperature } };
+  return { recipe: saved.recipe, adjustments: { strength, exposure, temperature, ...(tone && { tone }) } };
 }
 
 export async function loadSettings(asset: AssetResponseDto, signal: AbortSignal) {

@@ -44,11 +44,16 @@ func (*nikonIdentity) SharedIdentity(context.Context, []byte, *string) (domain.S
 
 // 使用实际静态目录、认证控制器和维护路由。只模拟身份存储，用空 WASM 模块检查字节。
 func TestNikonDecoder(t *testing.T) {
-	const endpoint = "/api/fork/nikon/he-v1.wasm"
-	const private = "/.nikon/he-v1.wasm"
-	module := []byte("\x00asm\x01\x00\x00\x00")
+	t.Run("decoder", func(t *testing.T) {
+		checkNikonFile(t, "he-v1.wasm", "application/wasm", []byte("\x00asm\x01\x00\x00\x00"))
+	})
+	t.Run("recipes", func(t *testing.T) { checkNikonFile(t, "recipes-v1.json", "application/json", []byte("[1,2,34]")) })
+}
+func checkNikonFile(t *testing.T, name, content string, module []byte) {
+	endpoint := "/api/fork/nikon/" + name
+	private := "/.nikon/" + name
 	root := t.TempDir()
-	for _, name := range []string{private, private + ".gz", "/nikon/he-v1.wasm", endpoint + ".br", "/.nikon/.well-known/alias.wasm"} {
+	for _, name := range []string{private, private + ".gz", "/nikon/" + name, endpoint + ".br", "/.nikon/.well-known/alias.wasm"} {
 		filename := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(filename), 0700); err != nil {
 			t.Fatal(err)
@@ -78,7 +83,7 @@ func TestNikonDecoder(t *testing.T) {
 	request := func(handler http.Handler, method, path, session, key string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, nil)
 		req.Header.Set("Accept-Encoding", "br, gzip")
-		req.Header.Set("Accept", "application/wasm")
+		req.Header.Set("Accept", content)
 		if session != "" {
 			req.AddCookie(&http.Cookie{Name: "immich_access_token", Value: session})
 		}
@@ -104,7 +109,7 @@ func TestNikonDecoder(t *testing.T) {
 				t.Fatalf("%s %+v: got status %d", method, tc, w.Code)
 			}
 			if tc.status == 200 {
-				if w.Header().Get("Content-Type") != "application/wasm" || w.Header().Get("Cache-Control") != "private, no-store" || w.Header().Get("Content-Length") != "8" {
+				if w.Header().Get("Content-Type") != content || w.Header().Get("Cache-Control") != "private, no-store" || w.Header().Get("Content-Length") != "8" {
 					t.Fatalf("unexpected response headers: %v", w.Header())
 				}
 				if method == "GET" && !bytes.Equal(module, w.Body.Bytes()) || method == "HEAD" && w.Body.Len() != 0 {
@@ -115,7 +120,7 @@ func TestNikonDecoder(t *testing.T) {
 		if w := request(maintenance, method, endpoint, "signed-in", ""); w.Code != http.StatusNotFound {
 			t.Fatalf("maintenance %s returned %d", method, w.Code)
 		}
-		for _, path := range []string{private, private + ".gz", "/%2Enikon/he-v1.wasm", "/.nikon/.well-known/alias.wasm", "/nikon/he-v1.wasm", endpoint + ".br"} {
+		for _, path := range []string{private, private + ".gz", "/%2Enikon/" + name, "/.nikon/.well-known/alias.wasm", "/nikon/" + name, endpoint + ".br"} {
 			for _, handler := range []http.Handler{web, maintenance} {
 				w := request(handler, method, path, "", "")
 				if w.Code == http.StatusOK || bytes.Contains(w.Body.Bytes(), module) {

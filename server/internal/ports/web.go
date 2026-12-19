@@ -16,7 +16,8 @@ type WebFiles interface {
 	OpenWeb(ctx context.Context, file domain.WebFile) (io.ReadSeekCloser, error)
 }
 
-// NikonDecoder 独立于公开静态资源，登录校验后只允许打开部署提供的固定 WASM。
+// NikonDecoder 独立于公开静态资源，登录校验后只允许打开部署提供的固定解码器和配方目录。
 type NikonDecoder interface {
 	OpenNikonDecoder(ctx context.Context) (io.ReadSeekCloser, error)
+	OpenNikonRecipes(ctx context.Context) (io.ReadSeekCloser, error)
 }

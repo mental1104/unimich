@@ -40,6 +40,15 @@ export function lookTable(recipe: Recipe) {
   const table = new Uint8Array(4 * EDGE ** 3);
   const grading = recipe.grading?.map((color) => tint(color));
   const { channels, curve } = recipe;
+  // 将黑白场和阴影、高光写成三次贝塞尔控制点，限制交叉，避免亮度折返。
+  // 作者自带的曲线仍在其后单独应用。
+  const slope = 1 + 0.8 * recipe.contrast;
+  const black = 0.18 * recipe.blacks;
+  const white = slope + 0.18 * recipe.whites;
+  const shadow = Math.max(black, Math.min(white, (slope + 1.6 * recipe.shadows) / 3));
+  const highlight = Math.max(black, Math.min(white, (2 * slope + 1.6 * recipe.highlights) / 3));
+  const lower = Math.min(shadow, (shadow + highlight) / 2);
+  const upper = Math.max(highlight, (shadow + highlight) / 2);
   const scale = EDGE - 1;
   for (let index = 0; index < EDGE ** 3; index++) {
     const red = (index % EDGE) / scale;
@@ -53,6 +62,15 @@ export function lookTable(recipe: Recipe) {
     level += 0.4 * range * (recipe.shadows * (1 - y) + recipe.highlights * y);
     level += 0.18 * (recipe.blacks * (1 - y) ** 3 + recipe.whites * y ** 3);
 
+    if (recipe.gradingVersion === 2 && !curve) {
+      const x = 1 - y;
+      level =
+        0.25 * recipe.brightness -
+        0.36 * recipe.contrast +
+        black * x ** 3 +
+        3 * x * y * (x * lower + y * upper) +
+        white * y ** 3;
+    }
     let r = 0;
     let g = 0;
     let b = 0;
@@ -80,7 +98,20 @@ export function lookTable(recipe: Recipe) {
     r = sampleCurve(curve, r + level);
     g = sampleCurve(curve, g + level);
     b = sampleCurve(curve, b + level);
-    if (grading) {
+    if (grading && recipe.gradingVersion === 2) {
+      // 分级在曲线后的亮度域内平滑混合。靠近黑白端点时收敛，避免中间调
+      // 的增亮超过高光。旧参数与内置配方保留原有映射。
+      const light = clamp(luma(r, g, b));
+      const pivot = clamp(light + 0.15 * (recipe.balance ?? 0));
+      const spread = 0.45 + 0.4 * (recipe.blending ?? 0.5);
+      const low = ramp((0.28 - pivot) / spread + 0.5);
+      const high = ramp((pivot - 0.72) / spread + 0.5);
+      const middle = 1 - low - high;
+      const weight = 2.4 * light * (1 - light);
+      r += weight * (grading[0][0] * low + grading[1][0] * middle + grading[2][0] * high);
+      g += weight * (grading[0][1] * low + grading[1][1] * middle + grading[2][1] * high);
+      b += weight * (grading[0][2] * low + grading[1][2] * middle + grading[2][2] * high);
+    } else if (grading) {
       const pivot = y + 0.22 * (recipe.balance ?? 0);
       const width = 0.18 + 0.5 * (recipe.blending ?? 0.5);
       const low = ramp((0.25 - pivot) / width + 0.5);
@@ -99,12 +130,12 @@ export function lookTable(recipe: Recipe) {
 }
 
 // 曝光与色温在近似线性光下调节。调节量独立于配方强度，归零不改变输入。
-export function gainTable(exposure: number, temperature: number) {
+export function gainTable(exposure: number, temperature: number, tone?: number[]) {
   const table = new Uint8Array(256 * 4);
   const t = temperature / 100;
   const gain = [2 ** (exposure + 0.45 * t), 2 ** exposure, 2 ** (exposure - 0.55 * t)];
   for (let i = 0; i < 256; i++) {
-    const s = i / 255;
+    const s = (tone?.[i] ?? i) / 255;
     const light = s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
     for (let c = 0; c < 3; c++) {
       const value = clamp(light * gain[c]);
