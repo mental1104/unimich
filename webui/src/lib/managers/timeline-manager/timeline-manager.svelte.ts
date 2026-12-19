@@ -163,7 +163,12 @@ export class TimelineManager extends VirtualScrollManager {
             this.upsertAssets(assets);
           }
         },
+        AlbumAddAssets: ({ albumIds, assetIds }) => {
+          if (this.exclusions?.albumIds?.some((id) => albumIds.includes(id))) this.removeAssets(assetIds);
+        },
         AlbumRemoveAssets: ({ assetIds, albumIds }) => {
+          if (this.exclusions?.albumIds?.some((id) => albumIds.includes(id))) this.#refreshExcluded();
+
           if (this.#options.albumId && albumIds.includes(this.#options.albumId)) {
             this.removeAssets(assetIds);
           }
@@ -391,7 +396,7 @@ export class TimelineManager extends VirtualScrollManager {
       if (signal.aborted) return;
       // 最近添加使用 Fork 月桶，按整组版本的最后添加时间定位封面。
       const recent = nativeOptions.orderBy === AssetOrderBy.CreatedAt && nativeOptions.withStacked;
-      this.exclusions = exclusions ?? (recent ? { rules: [] } : undefined);
+      this.exclusions = exclusions ?? (recent ? { albumIds: [], rules: [] } : undefined);
     }
     this.#mapOrder = undefined;
     if (nativeOptions.shuffleSeed !== undefined) {

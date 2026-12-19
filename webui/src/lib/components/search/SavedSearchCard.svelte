@@ -1,5 +1,6 @@
 <script lang="ts">
   import AlbumCountBadge from '#lib/components/album-page/AlbumCountBadge.svelte';
+  import AlbumExclusionStatus from '#lib/components/album-page/AlbumExclusionStatus.svelte';
   import AlbumShareBadge from '#lib/components/album-page/AlbumShareBadge.svelte';
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
@@ -11,7 +12,7 @@
     type SearchPresetFolder,
   } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
-  import { moveAlbumAction } from '#lib/services/album-group.service.ts';
+  import { moveAlbumAction, timelineExclusionAction } from '#lib/services/album-group.service.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { withAlbumScope } from '#lib/utils/album-navigation.ts';
   import { getSearchConditionAtoms } from '#lib/utils/search-presets.ts';
@@ -25,6 +26,7 @@
   import { page } from '$app/state';
 
   let {
+    exclusions,
     preset,
     sharedAlbum,
     folders,
@@ -35,6 +37,7 @@
     selected = false,
     toggle,
   }: {
+    exclusions?: ReadonlySet<string>;
     preset: SearchPreset;
     sharedAlbum?: AlbumResponseDto;
     folders: SearchPresetFolder[];
@@ -60,6 +63,7 @@
         ),
     },
     moveAlbumAction($t, preset.id),
+    timelineExclusionAction($t, 'smart:' + preset.id, exclusions),
   ]);
   let element: HTMLElement;
   let visible = $state(false);
@@ -140,7 +144,10 @@
     >
       {#if coversOnly && !list && sharedAlbum?.shared}<AlbumShareBadge album={sharedAlbum} />{/if}
       <h3 class="line-clamp-2 min-w-0 text-sm font-semibold wrap-break-word" title={preset.name}>
-        {preset.name}
+        <AlbumExclusionStatus
+          albumKey={'smart:' + preset.id}
+          excluded={exclusions?.has('smart:' + preset.id) ?? false}
+        />{preset.name}
       </h3>
       {#if !coversOnly || list}<p
           class="line-clamp-2 text-xs wrap-break-word opacity-70"

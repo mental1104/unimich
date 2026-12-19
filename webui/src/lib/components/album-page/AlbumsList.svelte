@@ -224,6 +224,7 @@
         (groupName === null || (album.customGroupName?.trim() || '') === groupName),
     ),
   );
+  const exclusions = $derived(directory && new Set(directory.timelineExclusions));
   const match = $derived(albumMatcher(searchQuery, directory, $t('ungrouped'), $t('album_category_default')));
   const filteredAlbums = $derived(categoryAlbums.filter((album) => match(album)));
   const filteredSmart = $derived(smartAlbums.filter((album) => match(album)));
@@ -384,6 +385,7 @@
 {#snippet smartCard(entry: SmartAlbum)}
   <svelte:boundary>
     <SavedSearchCard
+      {exclusions}
       preset={entry.preset}
       sharedAlbum={entry.preset.sharedAlbumId ? sharedById?.get(entry.preset.sharedAlbumId) : undefined}
       {folders}
@@ -461,6 +463,7 @@
               {#each block.sections as section (section.heading)}
                 {#if section.heading}{@render sectionHeading(section.heading)}{/if}
                 <AlbumCardGroup
+                  {exclusions}
                   {onMove}
                   {groupDrag}
                   albums={section.albums}
@@ -479,6 +482,7 @@
           {:else}
             {#each groupedAlbums as albumGroup (albumGroup.id)}
               <AlbumCardGroup
+                {exclusions}
                 {groupDrag}
                 albums={albumGroup.albums}
                 group={albumGroup}
@@ -496,6 +500,7 @@
         {:else if userSettings.view === AlbumViewMode.List}
           <!-- Album Table -->
           <AlbumsTable
+            {exclusions}
             {onMove}
             {groupDrag}
             sections={block.sections}

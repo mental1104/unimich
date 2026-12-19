@@ -122,37 +122,115 @@ test('keeps every saved filename prefix when adding metadata filters', async ({ 
   expect(api.searchAssets).toHaveBeenCalled();
 });
 
-test('old ordinary and smart album settings leave only person rules in timeline and random requests', async ({
+test('timeline exclusions combine ordinary and smart albums without filtering album pages', async ({
   page,
   context,
   data,
 }) => {
   const album = factory.album({ albumName: 'Winter' });
-  data.addAlbums(album);
-  const person = crypto.randomUUID();
+  const photo = factory.asset({ ownerId: data.user.id });
+  data.addAssets(photo).addAlbums(album).addToAlbum(album.id, [photo]);
+  const preset = { id: crypto.randomUUID(), name: 'Japan', conditions: { city: 'Kyoto' } };
+  const keys = new Set<string>();
   await context.route('**/api/fork/album-categories', (r) =>
-    r.fulfill({ json: { categories: [], groups: [], timelineExclusions: [album.id, 'smart:' + crypto.randomUUID()] } }),
+    r.fulfill({ json: { categories: [], groups: [], timelineExclusions: [...keys] } }),
   );
+  await context.route('**/api/fork/album-categories/timeline-exclusion', (r) => {
+    const { key, enabled } = r.request().postDataJSON();
+    if (enabled) keys.add(key);
+    else keys.delete(key);
+    return r.fulfill({ status: 204 });
+  });
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({ json: { folders: [], presets: [preset] } }),
+  );
+  await context.route('**/api/fork/search-presets', (r) => r.fulfill({ json: [preset] }));
+  const scopes: unknown[] = [];
+  await context.route('**/api/fork/timeline/buckets**', (r) => {
+    scopes.push(r.request().postDataJSON());
+    return r.fulfill({ json: [] });
+  });
+  for (const path of [Route.viewAlbum(album), Route.savedSearches({ ruleId: preset.id })]) {
+    await page.goto(path);
+    await page.getByRole('button', { name: 'album_exclude', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'album_excluded', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  }
+  expect([...keys]).toEqual([album.id, 'smart:' + preset.id]);
+  expect(scopes).toEqual([]);
+  const person = crypto.randomUUID();
   await context.route('**/api/fork/browse-preferences/people-timeline?*', (r) =>
     r.fulfill({ json: { [person]: 'true' } }),
   );
-  const expected = { rules: [{ filter: { personIds: { any: [person] } } }] };
-  await context.route('**/api/fork/timeline/buckets**', (r) => r.fulfill({ json: [] }));
-  await context.route('**/api/search/random*', (r) => r.fulfill({ json: [] }));
-  await page.goto(Route.viewAlbum(album));
-  await expect(page.getByRole('combobox', { name: 'display_order' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /album_exclude/ })).toHaveCount(0);
-  for (const path of [Route.photos(), Route.videos(), Route.randomPhotos()]) {
-    const random = path === Route.randomPhotos();
-    const req = page.waitForRequest(random ? '**/api/search/random*' : '**/api/fork/timeline/buckets**');
+  const expected = { albumIds: [album.id], rules: [{ city: 'Kyoto' }, { filter: { personIds: { any: [person] } } }] };
+  for (const path of [Route.photos(), Route.videos()]) {
+    const count = scopes.length;
     await page.goto(path);
-    const request = await req;
-    const body = request.postDataJSON();
-    expect(random ? body.forkExclusions : body).toEqual(expected);
+    await expect.poll(() => scopes.length).toBeGreaterThan(count);
+    expect(scopes.at(-1)).toMatchObject(expected);
   }
+  await context.route('**/api/search/random*', (r) => r.fulfill({ json: [] }));
+  const random = page.waitForRequest('**/api/search/random*');
+  await page.goto(Route.randomPhotos());
+  const request = await random;
+  expect(request.postDataJSON().forkExclusions).toMatchObject(expected);
+  await page.goto(Route.viewAlbum(album));
+  await page.getByRole('button', { name: 'album_excluded', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'album_exclude', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  expect([...keys]).toEqual(['smart:' + preset.id]);
 });
 
-test('a folder at any depth uses a path boundary in smart albums', async ({ context, page, data }) => {
+test('excluded album stays openable and the month request uses the same exclusions as its count', async ({
+  api,
+  app,
+  page,
+  context,
+  data,
+}) => {
+  const album = factory.album({ albumName: 'Winter' });
+  const hidden = factory.asset({ ownerId: data.user.id });
+  const visible = factory.asset({ ownerId: data.user.id });
+  const ordinary = factory.album({ albumName: 'Other' });
+  data
+    .addAssets([hidden, visible])
+    .addAlbums([album, ordinary])
+    .addToAlbum(album.id, [hidden])
+    .addToAlbum(ordinary.id, [visible]);
+  const scope = { albumIds: [album.id] };
+  await context.route('**/api/fork/album-categories', (r) =>
+    r.fulfill({ json: { categories: [], groups: [], timelineExclusions: [album.id] } }),
+  );
+  await context.route('**/api/fork/search-presets/catalog', (r) => r.fulfill({ json: { folders: [], presets: [] } }));
+  const requests: unknown[] = [];
+  await context.route('**/api/fork/timeline/**', (r) => {
+    const url = new URL(r.request().url());
+    const month = url.searchParams.get('timeBucket');
+    requests.push(r.request().postDataJSON());
+    const filter = { albumId: ordinary.id };
+    return r.fulfill({ json: month ? data.timeBucket(month, filter) : data.timeBuckets(filter) });
+  });
+  await page.goto(Route.photos());
+  await expect(app.timeline.thumbnail(visible)).toBeVisible();
+  await expect(app.timeline.thumbnail(hidden)).toHaveCount(0);
+  expect(requests).toEqual([scope, scope]);
+  await page.goto(Route.viewAlbum(album));
+  await expect(app.timeline.thumbnail(hidden)).toBeVisible();
+  api.on({ searchRandom: () => ({ json: [] }) });
+  await page.goto(Route.randomPhotos());
+  await expect.poll(() => api.searchRandom.calls.at(-1)?.body).toMatchObject({ forkExclusions: scope });
+  expect(api.searchRandom).toHaveBeenCalledWith({ body: expect.objectContaining({ forkExclusions: scope }) });
+});
+
+test('a folder at any depth uses the same path boundary in smart albums and timeline exclusions', async ({
+  context,
+  page,
+  data,
+}) => {
   const preset = {
     id: crypto.randomUUID(),
     name: 'Snipaste',
@@ -176,10 +254,10 @@ test('a folder at any depth uses a path boundary in smart albums', async ({ cont
   expect(request.postDataJSON()).not.toHaveProperty('forkAlbumBrowse.ratings');
   await expect(page.locator('[data-thumbnail-focus-container]').first()).toHaveAttribute('data-asset', photo.id);
   expect(request.postDataJSON().filter.visibility).toEqual({ in: ['timeline', 'archive'] });
-  const timeline = page.waitForRequest('**/api/timeline/buckets**');
+  const timeline = page.waitForRequest('**/api/fork/timeline/buckets**');
   await page.goto(Route.photos());
   const buckets = await timeline;
-  expect(buckets.method()).toBe('GET');
+  expect(buckets.postDataJSON().rules[0].filter.originalPath).toEqual(path);
 });
 
 test('smart albums exclude hidden people in covers, browsing and scoped search without replacing the pinned cover', async ({
