@@ -36,6 +36,7 @@ test('富化规则预览与注册分离，切换历史范围后需要重新预�
   await page.goto(Route.tags());
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
   await click('富化规则');
+  await page.getByText('新建规则', { exact: true }).click();
   await click('设置匹配条件');
   await page.getByRole('dialog').getByRole('textbox').first().fill(rule.name);
   await page.getByRole('dialog').locator('button[type=submit]').click();
@@ -52,6 +53,7 @@ test('富化规则预览与注册分离，切换历史范围后需要重新预�
   await expect(page.getByText(/注册后会核对历史素材/)).toBeVisible();
   await page.screenshot({ path: info.outputPath('preview.png') });
   await click('注册并启用');
+  await page.getByRole('button', { name: /风景照片/ }).click();
   await click('暂停');
   await expect(page.getByText(/已暂停/)).toBeVisible();
 });
@@ -71,7 +73,12 @@ test('自动打标只接收新增，按前缀查找规则并单独复核缺少�
         {
           id: 'r',
           tagId: '1',
-          conditions: { fileName: { operator: 'startsWith', values: ['01234_'] } },
+          conditions: {
+            anyOf: [
+              { fileName: { operator: 'startsWith', values: ['01234_'] } },
+              { directory: { path: '/mnt/synology-photos/02-游戏记录/Photo-Game/测试', recursive: true } },
+            ],
+          },
           name: '测试游戏',
           history: false,
           autoTag: true,
@@ -88,6 +95,7 @@ test('自动打标只接收新增，按前缀查找规则并单独复核缺少�
   await context.route('**/api/fork/tag-rules/r/matches**', (r) => r.fulfill({ json: [] }));
   await page.goto(Route.tags());
   await page.getByRole('button', { name: '富化规则', exact: true }).click();
+  await page.getByText('新建规则', { exact: true }).click();
   await page.getByLabel(/包含历史素材/).check();
   await page.getByLabel('自动打标 · 仅新增').check();
   await expect(page.getByLabel(/包含历史素材/)).toHaveCount(0);
@@ -96,6 +104,12 @@ test('自动打标只接收新增，按前缀查找规则并单独复核缺少�
   await page.getByLabel('搜索规则').fill('01234_');
   await expect(page.getByText('测试游戏')).toBeVisible();
   await page.getByLabel('规则状态').selectOption('review');
+  await page.getByRole('button', { name: /测试游戏/ }).click();
+  const win = page.getByLabel('使用 Windows Z 盘路径');
+  await win.check();
+  await expect(page.locator('code')).toContainText(String.raw`Z:\Photos\02-游戏记录\Photo-Game\测试`);
+  await win.uncheck();
+  await expect(page.locator('code')).toContainText('Photos/02-游戏记录/Photo-Game/测试');
   const req = page.waitForRequest('**/matches?after=&pending=true');
   await page.getByRole('button', { name: '查看待复核 · 1' }).click();
   await req;
