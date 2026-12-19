@@ -14,7 +14,7 @@ function endpoint(user: string, scope: BrowseScope | 'album-order') {
   return `${getBaseUrl()}/fork/browse-preferences/${scope}?userId=${encodeURIComponent(user)}`;
 }
 
-function enqueue(entry: Entry, url: string, patch: Snapshot) {
+function enqueue(entry: Entry, url: string, patch: Snapshot, settled?: (saved: boolean) => void) {
   // 同一对象连续切换时串行提交，其他对象互不阻塞。
   entry.revision++;
   const pending = (entry.pending ?? Promise.resolve())
@@ -30,7 +30,9 @@ function enqueue(entry: Entry, url: string, patch: Snapshot) {
       });
       if (!response.ok) throw new Error('Browse snapshot update failed');
     })
+    .then(() => settled?.(true))
     .catch(() => {
+      settled?.(false);
       toastManager.danger(get(t)('errors.unable_to_save_settings'));
     })
     .finally(() => {
@@ -107,8 +109,19 @@ function albumOrderEntry(user: string): Entry {
 
 /** 将当前账号的完整混排顺序写入本地和服务端，连续拖动按发生顺序提交。 */
 export function saveAlbumOrder(user: string, ids: string[]) {
+  const entry = albumOrderEntry(user);
+  // 每批拖动从上次稳定状态开始。只回滚队尾失败的写入，不覆盖后续拖动。
+  if (!entry.pending) entry.values.order = get(customAlbumOrders)[user]?.join(',') ?? '';
   customAlbumOrders.update((orders) => ({ ...orders, [user]: ids }));
-  return enqueue(albumOrderEntry(user), endpoint(user, 'album-order'), { order: ids.join(',') });
+  const order = ids.join(',');
+  const pending = enqueue(entry, endpoint(user, 'album-order'), { order }, (saved) => {
+    if (saved) entry.values.order = order;
+    else if (entry.pending === pending) {
+      const previous = entry.values.order;
+      customAlbumOrders.update((orders) => ({ ...orders, [user]: previous ? previous.split(',') : [] }));
+    }
+  });
+  return pending;
 }
 
 /** 进入目录时恢复个人顺序。旧设备只能初始化空快照，迟到的读取不能覆盖新拖动。 */

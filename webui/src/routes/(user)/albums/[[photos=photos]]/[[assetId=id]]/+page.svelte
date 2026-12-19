@@ -45,6 +45,7 @@
   import { noop } from 'lodash-es';
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
+  import { SvelteMap } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import AlbumsControls from '../../AlbumsControls.svelte';
@@ -175,9 +176,10 @@
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
     const rect = event.currentTarget.getBoundingClientRect();
-    const after = matchMedia('(min-width: 48rem)').matches
-      ? event.clientY > rect.top + rect.height / 2
-      : event.clientX > rect.left + rect.width / 2;
+    const after =
+      event.currentTarget.dataset.groupTitle !== undefined || matchMedia('(min-width: 48rem)').matches
+        ? event.clientY > rect.top + rect.height / 2
+        : event.clientX > rect.left + rect.width / 2;
     insertion = name === draggingGroup ? undefined : { name, after };
   }
 
@@ -383,15 +385,18 @@
   );
 
   // 整段改名包含搜索和共享筛选暂时隐藏的同组相簿。批量设置只处理明确选中的相簿。
-  const headingKeys = $derived(
-    new Set(
-      groupName
-        ? [...allAlbums, ...smartAlbums]
-            .filter((album) => album.customGroupName?.trim() === groupName)
-            .map((album) => album.id)
-        : [],
-    ),
-  );
+  // 目录使用原分组名作键，同名小标题不能跨组编辑。
+  const keysByGroup = $derived.by(() => {
+    const keys = new SvelteMap<string, Set<string>>();
+    for (const album of [...allAlbums, ...smartAlbums]) {
+      const name = album.customGroupName?.trim();
+      if (!name) continue;
+      if (!keys.has(name)) keys.set(name, new Set());
+      keys.get(name)?.add(album.id);
+    }
+    return keys;
+  });
+  const headingKeys = $derived(keysByGroup.get(groupName ?? '') ?? new Set<string>());
   const canSetHeading = $derived(
     !!groupName &&
       !!directory.data &&
@@ -399,15 +404,16 @@
       selectedAlbumIds.length > 0 &&
       selectedAlbumIds.every((id) => headingKeys.has(id)),
   );
-  async function editHeading(section?: string) {
-    if (!groupName || !directory.data || directory.isError) return;
+  async function editHeading(section?: string, name = groupName) {
+    const keysInGroup = name && keysByGroup.get(name);
+    if (!name || !keysInGroup || !directory.data || directory.isError) return;
     const headings = directory.data.headings ?? {};
-    const keys = section ? [...headingKeys].filter((id) => headings[id] === section) : [...selectedAlbumIds];
-    if (keys.length === 0 || keys.some((key) => !headingKeys.has(key))) return;
-    const choices = [...new Set([...headingKeys].map((key) => headings[key]).filter(Boolean))];
+    const keys = section ? [...keysInGroup].filter((id) => headings[id] === section) : [...selectedAlbumIds];
+    if (keys.length === 0 || keys.some((key) => !keysInGroup.has(key))) return;
+    const choices = [...new Set([...keysInGroup].map((key) => headings[key]).filter(Boolean))];
     const saved = await modalManager.show(AlbumHeadingModal, {
-      groupName,
-      label: groupLabel(directory.data, groupName),
+      groupName: name,
+      label: groupLabel(directory.data, name),
       keys,
       headings,
       choices,
@@ -623,7 +629,7 @@
           {/each}
         {/if}
       </nav>
-      <div class="min-w-0 p-3 md:p-4" data-heading-list={groupName}>
+      <div class="min-w-0 p-3 md:p-4">
         <p class="mb-2 text-sm text-immich-fg/70 dark:text-immich-dark-fg/70">
           {categoryName}{groupName === null ? '' : ` / ${groupLabel(directory.data, groupName) || $t('ungrouped')}`}
         </p>
@@ -689,12 +695,37 @@
             {searchQuery}
             directory={directory.data}
             onEditHeading={editHeading}
-            headingKeys={directory.isError ? undefined : headingKeys}
+            keysByGroup={directory.isError ? undefined : keysByGroup}
+            navigation={groupName === null ? navigationGroups.map((group) => group.name) : [groupName]}
             {categoryId}
             {groupName}
             compact
             coversOnly={$albumViewSettings.coversOnly ?? true}
           >
+            {#snippet groupTitle(name: string)}
+              <h3 class="mt-5 border-b border-subtle pb-2 text-lg font-semibold">
+                <button
+                  type="button"
+                  class="flex w-full items-center gap-2 text-start hover:text-primary"
+                  draggable={!!name &&
+                    !selectionMode &&
+                    !sortingFolder &&
+                    !!smartCatalog.data &&
+                    !smartCatalog.isError &&
+                    !directory.isError}
+                  data-insert={insertion?.name === name ? (insertion.after ? 'after' : 'before') : undefined}
+                  ondragstart={(event) => startGroupDrag(event, name)}
+                  ondragover={(event) => hoverGroup(event, name)}
+                  ondrop={(event) => dropGroup(event, name)}
+                  ondragend={endGroupDrag}
+                  data-group-title
+                  ondragleave={() => (insertion = undefined)}
+                  onclick={() => selectGroup(name)}
+                >
+                  {groupLabel(directory.data, name) || $t('ungrouped')}
+                </button>
+              </h3>
+            {/snippet}
             {#snippet empty()}
               {#if media}
                 {#if !mediaFailed}<p role="status" class="p-6 text-center">{$t('no_results')}</p>{/if}
@@ -724,6 +755,9 @@
   }
   [data-insert='before'] {
     --offset: -2px;
+  }
+  [data-group-title][data-insert] {
+    box-shadow: 0 var(--offset) var(--color-immich-primary);
   }
   @media (min-width: 48rem) {
     [data-insert] {

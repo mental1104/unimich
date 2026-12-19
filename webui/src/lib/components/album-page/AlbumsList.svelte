@@ -21,7 +21,7 @@
     locale,
     type AlbumViewSettings,
   } from '#lib/stores/preferences.store.ts';
-  import { albumMatcher, albumSections, categoryFor, mixedEntries } from '#lib/utils/album-directory.ts';
+  import { albumBlocks, albumDrop, albumMatcher, categoryFor, mixedEntries } from '#lib/utils/album-directory.ts';
   import {
     getSelectedAlbumGroupOption,
     sortAlbums,
@@ -56,8 +56,10 @@
     categoryId?: string | null;
     /** 当前原分组名；null表示全部，空字符串表示未分组。 */
     groupName?: string | null;
-    headingKeys?: ReadonlySet<string>;
-    onEditHeading?: (heading: string) => void;
+    navigation?: string[];
+    groupTitle?: Snippet<[string]>;
+    keysByGroup?: ReadonlyMap<string, ReadonlySet<string>>;
+    onEditHeading?: (heading: string, name: string) => void;
     customAlbumIds?: string[];
     smartAlbums?: SmartAlbum[];
     sharedById?: ReadonlyMap<string, AlbumResponseDto>;
@@ -90,7 +92,9 @@
     directory,
     categoryId = null,
     groupName = null,
-    headingKeys,
+    navigation,
+    groupTitle,
+    keysByGroup,
     onEditHeading,
     customAlbumIds,
     smartAlbums = [],
@@ -245,12 +249,14 @@
   const savedOrder = $derived(
     customAlbumIds ? [...new Set([...($customAlbumOrders[authManager.user.id] ?? []), ...customAlbumIds])] : [],
   );
+  // 等待服务器确认时，两种视图共用同一份临时目录。请求失败后自动回到查询缓存。
+  let pendingHeading = $state<{ group: string; order: string[] } | { id: string; heading: string; ids: string[] }>();
   async function reorder(source: string, target: string, side?: InsertSide) {
     if (savingHeadings) return;
-    const from = sections.find(({ albums }) => albums.some((album) => album.id === source));
-    const to = sections.find(({ albums }) => albums.some((album) => album.id === target));
-    if (!from || !to) return;
-    const visible = from === to ? from.albums : sections.flatMap((section) => section.albums);
+    const drop = albumDrop(blocks, source, target);
+    if (!drop) return;
+    const { name, from, to, visible } = drop;
+    const headingKeys = keysByGroup?.get(name);
     const next = moveCard(
       savedOrder,
       visible.map((album) => album.id),
@@ -266,16 +272,18 @@
       if (!custom) $albumViewSettings.sortBy = AlbumSortBy.Custom;
     }
     if (from === to) return saveOrder();
-    if (!groupName || !headingKeys?.has(source) || !headingKeys.has(target)) return;
+    if (!name || !headingKeys?.has(source) || !headingKeys.has(target)) return;
     // 跨段移动先保存个人小标题，失败时保留原排序方式和卡片位置。
     savingHeadings = true;
+    pendingHeading = { id: source, heading: to.heading, ids: next };
     try {
       await executeMutation(
         () => ({ ...albumCategoryMutation(), meta: { error: { toast: 'album_heading_failed' } } }),
-        [{ method: 'PUT', groupName, keys: [source], heading: to.heading }],
+        [{ method: 'PUT', groupName: name, keys: [source], heading: to.heading }],
         { onSuccess: saveOrder },
       );
     } finally {
+      pendingHeading = undefined;
       savingHeadings = false;
     }
   }
@@ -294,29 +302,34 @@
       filteredSmart,
       userSettings,
       $locale,
-      custom ? savedOrder : undefined,
+      pendingHeading && 'ids' in pendingHeading ? pendingHeading.ids : custom ? savedOrder : undefined,
       metrics.data?.values,
     ),
   );
-  const headingOrder = $derived(
-    groupName && directory?.headingOrders && Object.hasOwn(directory.headingOrders, groupName)
-      ? directory.headingOrders[groupName]
-      : [],
-  );
-  const sections = $derived(albumSections(entries, groupName ? directory?.headings : undefined, headingOrder));
+  const displayDirectory = $derived.by(() => {
+    if (!directory || !pendingHeading) return directory;
+    if ('group' in pendingHeading)
+      return {
+        ...directory,
+        headingOrders: { ...directory.headingOrders, [pendingHeading.group]: pendingHeading.order },
+      };
+    return { ...directory, headings: { ...directory.headings, [pendingHeading.id]: pendingHeading.heading } };
+  });
+  const blocks = $derived(albumBlocks(entries, navigation, displayDirectory));
   const directDrag = $derived(
-    ((categoryId === '' && groupName === null) ||
-      (groupName && headingKeys && directory?.headings && sections.length > 1)) &&
+    ((categoryId === '' && navigation) ||
+      (keysByGroup && directory?.headings && blocks.some((block) => block.sections.length > 1))) &&
       albumGroupOption === AlbumGroupBy.None &&
       customAlbumIds,
   );
   const onMove = $derived((custom || directDrag) && !selectionMode && !flat ? reorder : undefined);
-  const visibleHeadings = $derived(sections.map((section) => section.heading).filter(Boolean));
-  const canMoveHeading = $derived(groupName && headingKeys && !selectionMode && visibleHeadings.length > 1);
   let savingHeadings = $state(false);
-  async function moveHeading(source: string, target: string) {
-    if (!canMoveHeading || !groupName || !directory?.headings || !headingKeys || savingHeadings || source === target)
-      return;
+  /** 根据原分组名重新获取当前可见段，避免连续拖动沿用旧顺序。 */
+  async function moveHeading(name: string, source: string, target: string) {
+    const block = blocks.find((item) => item.name === name);
+    const headingKeys = keysByGroup?.get(name);
+    if (!block || selectionMode || !directory?.headings || !headingKeys || savingHeadings || source === target) return;
+    const { order: headingOrder, visible: visibleHeadings } = block;
     const all = new Set(
       [...headingKeys].map((key) => directory.headings?.[key]).filter((name): name is string => !!name),
     );
@@ -327,12 +340,14 @@
     if (headings === base) return;
     savingHeadings = true;
     const focused = document.activeElement;
+    pendingHeading = { group: name, order: headings };
     try {
       await executeMutation(
         () => ({ ...albumCategoryMutation(), meta: { error: { toast: 'album_heading_order_failed' } } }),
-        [{ method: 'PUT', groupName, headings }],
+        [{ method: 'PUT', groupName: name, headings }],
       );
     } finally {
+      pendingHeading = undefined;
       savingHeadings = false;
       await tick();
       if (
@@ -365,36 +380,6 @@
     await Promise.allSettled(albumsToRemove.map((album) => handleDeleteAlbum(album, { prompt: false, notify: false })));
   };
 </script>
-
-{#snippet sectionHeading(heading: string)}
-  <div class="group mt-5 -mb-1 flex items-center gap-2">
-    <h3 class="min-w-0 text-base font-semibold wrap-anywhere text-immich-fg dark:text-immich-dark-fg">
-      {#if canMoveHeading}
-        <button
-          type="button"
-          use:headingReorder={moveHeading}
-          data-heading-handle={heading}
-          class="flex min-h-9 max-w-full touch-none items-center gap-1 rounded-md pe-2 text-start select-none hover:bg-subtle hover:text-immich-primary focus-visible:outline-2 focus-visible:outline-primary active:cursor-grabbing enabled:cursor-grab disabled:cursor-wait dark:hover:text-immich-dark-primary"
-          disabled={savingHeadings}
-          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-          title={$t('album_heading_reorder')}
-          ><span class="shrink-0 text-gray-500 dark:text-gray-300"><Icon icon={mdiDragVertical} size="20" /></span
-          >{heading}</button
-        >
-      {:else}{heading}{/if}
-    </h3>
-    {#if onEditHeading && !selectionMode}
-      <button
-        type="button"
-        aria-label={$t('album_heading_edit')}
-        title={$t('album_heading_edit')}
-        class="shrink-0 rounded-full p-1.5 text-gray-500 hover:bg-subtle hover:text-immich-primary focus-visible:opacity-100 dark:text-gray-300 dark:hover:text-immich-dark-primary [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
-        onclick={() => onEditHeading?.(heading)}><Icon icon={mdiPencilOutline} size="16" /></button
-      >
-    {/if}
-    <span class="min-w-4 grow border-t border-gray-200 dark:border-zinc-700"></span>
-  </div>
-{/snippet}
 
 {#snippet smartCard(entry: SmartAlbum)}
   <svelte:boundary>
@@ -434,59 +419,97 @@
         searchTerms={{}}
       />
     {/key}
-  {:else if userSettings.view === AlbumViewMode.Cover}
-    <!-- Album Cards -->
-    {#if albumGroupOption === AlbumGroupBy.None}
-      <div class="album-sections contents" use:cardReorder={onMove}>
-        {#each sections as section (section.heading)}
-          {#if section.heading}{@render sectionHeading(section.heading)}{/if}
-          <AlbumCardGroup
+  {:else}
+    {#each blocks as block (block.name)}
+      <div data-heading-list={block.name}>
+        {#if navigation && groupName === null}{@render groupTitle?.(block.name)}{/if}
+        {#snippet sectionHeading(heading: string)}
+          <div class="group mt-5 -mb-1 flex items-center gap-2">
+            <h3 class="min-w-0 text-base font-semibold wrap-anywhere text-immich-fg dark:text-immich-dark-fg">
+              {#if keysByGroup?.has(block.name) && !selectionMode && block.visible.length > 1}
+                <button
+                  type="button"
+                  use:headingReorder={(source, target) => moveHeading(block.name, source, target)}
+                  data-heading-handle={heading}
+                  class="flex min-h-9 max-w-full touch-none items-center gap-1 rounded-md pe-2 text-start select-none hover:bg-subtle hover:text-immich-primary focus-visible:outline-2 focus-visible:outline-primary active:cursor-grabbing enabled:cursor-grab disabled:cursor-wait dark:hover:text-immich-dark-primary"
+                  disabled={savingHeadings}
+                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                  title={$t('album_heading_reorder')}
+                  ><span class="shrink-0 text-gray-500 dark:text-gray-300"
+                    ><Icon icon={mdiDragVertical} size="20" /></span
+                  >{heading}</button
+                >
+              {:else}{heading}{/if}
+            </h3>
+            {#if onEditHeading && !selectionMode}
+              <button
+                type="button"
+                aria-label={$t('album_heading_edit')}
+                title={$t('album_heading_edit')}
+                class="shrink-0 rounded-full p-1.5 text-gray-500 hover:bg-subtle hover:text-immich-primary focus-visible:opacity-100 dark:text-gray-300 dark:hover:text-immich-dark-primary [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
+                onclick={() => onEditHeading?.(heading, block.name)}><Icon icon={mdiPencilOutline} size="16" /></button
+              >
+            {/if}
+            <span class="min-w-4 grow border-t border-gray-200 dark:border-zinc-700"></span>
+          </div>
+        {/snippet}
+
+        {#if userSettings.view === AlbumViewMode.Cover}
+          <!-- Album Cards -->
+          {#if albumGroupOption === AlbumGroupBy.None}
+            <div class="album-sections contents" use:cardReorder={onMove}>
+              {#each block.sections as section (section.heading)}
+                {#if section.heading}{@render sectionHeading(section.heading)}{/if}
+                <AlbumCardGroup
+                  {onMove}
+                  {groupDrag}
+                  albums={section.albums}
+                  {smartCard}
+                  {showOwner}
+                  showDateRange
+                  showItemCount
+                  {selectionMode}
+                  {selectedAlbumIds}
+                  {onAlbumSelect}
+                  {compact}
+                  {coversOnly}
+                />
+              {/each}
+            </div>
+          {:else}
+            {#each groupedAlbums as albumGroup (albumGroup.id)}
+              <AlbumCardGroup
+                {groupDrag}
+                albums={albumGroup.albums}
+                group={albumGroup}
+                {showOwner}
+                showDateRange
+                showItemCount
+                {selectionMode}
+                {selectedAlbumIds}
+                {onAlbumSelect}
+                {compact}
+                {coversOnly}
+              />
+            {/each}
+          {/if}
+        {:else if userSettings.view === AlbumViewMode.List}
+          <!-- Album Table -->
+          <AlbumsTable
             {onMove}
             {groupDrag}
-            albums={section.albums}
+            sections={block.sections}
+            {sectionHeading}
             {smartCard}
-            {showOwner}
-            showDateRange
-            showItemCount
+            {groupedAlbums}
+            {albumGroupOption}
             {selectionMode}
             {selectedAlbumIds}
             {onAlbumSelect}
-            {compact}
-            {coversOnly}
           />
-        {/each}
+        {/if}
       </div>
-    {:else}
-      {#each groupedAlbums as albumGroup (albumGroup.id)}
-        <AlbumCardGroup
-          {groupDrag}
-          albums={albumGroup.albums}
-          group={albumGroup}
-          {showOwner}
-          showDateRange
-          showItemCount
-          {selectionMode}
-          {selectedAlbumIds}
-          {onAlbumSelect}
-          {compact}
-          {coversOnly}
-        />
-      {/each}
-    {/if}
-  {:else if userSettings.view === AlbumViewMode.List}
-    <!-- Album Table -->
-    <AlbumsTable
-      {onMove}
-      {groupDrag}
-      {sections}
-      {sectionHeading}
-      {smartCard}
-      {groupedAlbums}
-      {albumGroupOption}
-      {selectionMode}
-      {selectedAlbumIds}
-      {onAlbumSelect}
-    />
+    {/each}
   {/if}
 {:else if albums.length > 0 || smartAlbums.length > 0}
   <p class="py-16 text-center text-immich-fg/70 dark:text-immich-dark-fg/70">{$t('no_albums_found')}</p>

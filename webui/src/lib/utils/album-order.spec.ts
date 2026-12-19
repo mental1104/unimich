@@ -87,3 +87,18 @@ it('keeps the local fallback on read failure and ignores account changes', async
   expect(request).toHaveBeenCalledTimes(2);
   expect(get(customAlbumOrders)).toEqual({ first: ['a'], second: ['b'] });
 });
+
+// 队尾失败时两个视图都恢复到最近一次成功写入的顺序。
+it('rolls back only the failed tail of a series of drops', async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockRejectedValueOnce(new Error('offline'));
+  vi.stubGlobal('fetch', request);
+  customAlbumOrders.set({ first: ['b', 'a', 'c'] });
+  const first = saveAlbumOrder('first', ['a', 'b', 'c']);
+  const last = saveAlbumOrder('first', ['a', 'c', 'b']);
+  expect(get(customAlbumOrders).first).toEqual(['a', 'c', 'b']);
+  await Promise.all([first, last]);
+  expect(get(customAlbumOrders).first).toEqual(['a', 'b', 'c']);
+});

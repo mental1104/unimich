@@ -151,3 +151,42 @@ export function albumSections(entries: DirectoryAlbum[], headings?: Record<strin
   }
   return [...parts].filter(([, albums]) => albums.length > 0).map(([heading, albums]) => ({ heading, albums }));
 }
+
+/**
+按左栏顺序展开当前视图。先按原分组名隔离，再复用单组的小标题顺序。
+@param entries 已按当前排序方式排列的可见相簿
+@param names 左栏分组名，单组只传自身，未传时保留共享页原布局
+@param directory 当前账号的目录偏好
+@returns 非空分组及各自独立的小标题段
+*/
+export function albumBlocks(entries: DirectoryAlbum[], names?: string[], directory?: AlbumCategoryState) {
+  const buckets = new Map<string, DirectoryAlbum[]>();
+  for (const album of entries) {
+    const key = names ? album.customGroupName?.trim() || '' : '';
+    const bucket = buckets.get(key);
+    if (bucket) bucket.push(album);
+    else buckets.set(key, [album]);
+  }
+  return (names ?? ['']).flatMap((name) => {
+    const albums = buckets.get(name);
+    if (!albums) return [];
+    const order =
+      name && directory?.headingOrders && Object.hasOwn(directory.headingOrders, name)
+        ? directory.headingOrders[name]
+        : [];
+    const sections = albumSections(albums, name ? directory?.headings : undefined, order);
+    return { name, order, sections, visible: sections.map(({ heading }) => heading).filter(Boolean) };
+  });
+}
+
+/** 在可见分组中查找拖动源和落点。跨组或过期的落点不产生写入。 */
+export function albumDrop(blocks: ReturnType<typeof albumBlocks>, source: string, target: string) {
+  for (const { name, sections } of blocks) {
+    const from = sections.find(({ albums }) => albums.some((album) => album.id === source));
+    if (!from) continue;
+    const to = sections.find(({ albums }) => albums.some((album) => album.id === target));
+    if (!to) return;
+    const visible = from === to ? from.albums : sections.flatMap((section) => section.albums);
+    return { name, from, to, visible };
+  }
+}
