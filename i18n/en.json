@@ -2434,6 +2434,7 @@
   "person_moved_first": "Moved to the front of People",
   "exclude_people_timeline": "Hide from timeline",
   "restore_people_timeline": "Show on timeline",
+  "people_selection_hint": "Shift-click to select a range. Ctrl-click or ⌘-click to toggle one person.",
   "people_timeline_hint": "This also affects photos and videos of the selected people in smart albums and Explore.",
   "exclude_person_timeline": "Hide this person’s photos and videos from the timeline, smart albums and Explore",
   "restore_person_timeline": "Show this person’s photos and videos on the timeline, in smart albums and in Explore",

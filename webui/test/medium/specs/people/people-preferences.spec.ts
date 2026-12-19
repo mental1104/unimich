@@ -817,7 +817,10 @@ test('grouped directory keeps headings together and pages only ungrouped portrai
   await expect(ungrouped.first()).toHaveAttribute('data-order-id', people[513].id);
   await expect(ungrouped.first()).toBeInViewport();
   await expect(ungrouped.last()).toHaveAttribute('data-order-id', people[612].id);
-  await ungrouped.first().locator('[aria-pressed]').click();
+  await ungrouped
+    .first()
+    .locator('[aria-pressed]')
+    .click({ modifiers: ['Shift'] });
   await expect(page.getByRole('button', { name: 'people_heading_set (2)' })).toBeVisible();
   await expect(page.locator('[data-order-target="group:A"] [data-order-id]')).toHaveCount(6);
   await expect(page.locator('[data-order-target="group:B"] [data-order-id]')).toHaveCount(7);
@@ -988,4 +991,43 @@ test('batch timeline actions set mixed portraits together, retain selection on f
   expect(writes).toEqual([hidden, hidden, { [a.id]: 'false', [b.id]: 'false' }]);
   expect(state[c.id]).toBe('true');
   expect(api.updatePerson).not.toHaveBeenCalled();
+});
+
+test('Shift follows displayed groups in both directions and Ctrl or Meta toggles just one portrait', async ({
+  page,
+  api,
+  data,
+}) => {
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  const people = ['Ari', 'Bo', 'Cal', 'Dee', 'Em'].map((name) => factory.person({ name }));
+  data.addPeople(people);
+  const [a, b, c, d, e] = people;
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (route) =>
+    route.fulfill({ json: { [a.id]: 'Second', [c.id]: 'First', [d.id]: 'First', headingOrder: '["First","Second"]' } }),
+  );
+  await page.goto(Route.people() + '?peopleSort=custom');
+  const start = page.getByRole('button', { name: 'select_people', exact: true });
+  const card = (id: string) => page.locator('[data-order-id="' + id + '"] button[aria-pressed]');
+  const checked = () =>
+    page
+      .locator('[data-order-id]:has(button[aria-pressed=true])')
+      .evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.orderId));
+  await start.click();
+  await card(e.id).click({ modifiers: ['Control'] });
+  expect(await checked()).toEqual([e.id]);
+  await card(d.id).click();
+  await card(b.id).click({ modifiers: ['Shift'] });
+  expect(await checked()).toEqual([d.id, a.id, b.id, e.id]);
+  await card(a.id).click({ modifiers: ['Shift'] });
+  expect(await checked()).toEqual([d.id, a.id, e.id]);
+  await card(c.id).click({ modifiers: ['Shift'] });
+  expect(await checked()).toEqual([c.id, d.id, e.id]);
+  await card(d.id).click({ modifiers: ['Control'] });
+  expect(await checked()).toEqual([c.id, e.id]);
+  await card(b.id).click({ modifiers: ['Meta'] });
+  expect(await checked()).toEqual([c.id, b.id, e.id]);
+  await page.getByRole('button', { name: 'cancel', exact: true }).click();
+  await start.click();
+  await card(c.id).click({ modifiers: ['Shift'] });
+  expect(await checked()).toEqual([c.id]);
 });

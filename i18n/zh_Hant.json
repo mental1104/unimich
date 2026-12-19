@@ -2500,6 +2500,7 @@
   "person_moved_first": "已移到人物頁最前面",
   "exclude_people_timeline": "不在時間軸顯示",
   "restore_people_timeline": "恢復在時間軸顯示",
+  "people_selection_hint": "Shift 連選，Ctrl 或 ⌘ 單獨勾選或取消。",
   "people_timeline_hint": "所選人物的相片和影片也會在智慧相簿和探索中同步隱藏或恢復。",
   "exclude_person_timeline": "在時間軸、智慧相簿和探索中隱藏此人的相片和影片",
   "restore_person_timeline": "在時間軸、智慧相簿和探索中恢復此人的相片和影片",

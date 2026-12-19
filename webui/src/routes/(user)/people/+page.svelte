@@ -204,7 +204,9 @@
   let savingHeadings = $state(false);
   let selecting = $state(false);
   let selected = $state<string[]>([]);
+  let rangeStart: { id: string; before: string[] } | undefined;
   function cancelSelection() {
+    rangeStart = undefined;
     selecting = false;
     selected = [];
   }
@@ -384,6 +386,26 @@
   const membersOnPage = $derived(
     data.custom ? sections.ungrouped.slice(start, start + data.pageSize) : sections.ungrouped,
   );
+  function selectPortrait(id: string, event: MouseEvent) {
+    if (savingHeadings || paging) return;
+    if (event.shiftKey && rangeStart) {
+      // 按实际显示顺序跨分组连选，只计入当前页可见的未分组人物。
+      const ids = [...sections.titles.flatMap((title) => sections.groups.get(title)!), ...membersOnPage].map(
+        (person) => person.id,
+      );
+      const from = ids.indexOf(rangeStart.id);
+      const to = ids.indexOf(id);
+      if (from !== -1 && to !== -1) {
+        const range = ids.slice(Math.min(from, to), Math.max(from, to) + 1);
+        const keep = event.ctrlKey || event.metaKey ? selected : rangeStart.before;
+        selected = [...new Set([...keep, ...range])];
+        return;
+      }
+    }
+    // 普通点击与 Ctrl / ⌘ 点击都只切换当前头像，保留其他勾选。
+    selected = selected.includes(id) ? selected.filter((other) => other !== id) : [...selected, id];
+    rangeStart = { id, before: selected };
+  }
   let pageTop: HTMLElement | undefined = $state();
   let paging = $state(false);
   async function changePage(target: number) {
@@ -391,6 +413,7 @@
     const url = new URL(page.url.href);
     if (target === 1) url.searchParams.delete('peoplePage');
     else url.searchParams.set('peoplePage', String(target));
+    rangeStart = undefined;
     paging = true;
     try {
       await goto(listUrl(url), { reset: false, replace: true });
@@ -581,7 +604,9 @@
         {/if}<Button size="small" variant="ghost" disabled={savingHeadings} onclick={cancelSelection}
           >{$t('cancel')}</Button
         >
-        <p class="w-full text-sm text-subtle">{$t('people_timeline_hint')}</p>
+        <p class="w-full text-sm text-subtle">
+          <span class="hidden pointer-fine:inline">{$t('people_selection_hint')} </span>{$t('people_timeline_hint')}
+        </p>
       {:else if countVisiblePeople > 0}
         <Button size="small" variant="outline" disabled={savingHeadings} onclick={() => (selecting = true)}
           >{$t('select_people')}</Button
@@ -731,11 +756,14 @@
                   aria-label={hideNames || !person.name ? $t('select_people') : person.name}
                   aria-pressed={selected.includes(person.id)}
                   disabled={savingHeadings}
-                  class="absolute inset-0 flex justify-end rounded-xl p-2 text-immich-primary hover:bg-immich-primary/10 aria-pressed:bg-immich-primary/10 aria-pressed:ring-2 aria-pressed:ring-immich-primary"
-                  onclick={() =>
-                    (selected = selected.includes(person.id)
-                      ? selected.filter((id) => id !== person.id)
-                      : [...selected, person.id])}
+                  class="absolute inset-0 flex justify-end rounded-xl p-2 text-immich-primary select-none hover:bg-immich-primary/10 aria-pressed:bg-immich-primary/10 aria-pressed:ring-2 aria-pressed:ring-immich-primary"
+                  onclick={(event) => selectPortrait(person.id, event)}
+                  oncontextmenu={(event) => {
+                    // macOS 会把 Ctrl + 左键转换成上下文菜单事件。
+                    if (!event.ctrlKey) return;
+                    event.preventDefault();
+                    selectPortrait(person.id, event);
+                  }}
                 >
                   <span class="h-fit rounded-full bg-white"
                     ><Icon icon={selected.includes(person.id) ? mdiCheckCircle : mdiCircleOutline} size="24" /></span
