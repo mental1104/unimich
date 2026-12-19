@@ -45,19 +45,21 @@ func TestAlbumCountRedis(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	exec(`CREATE TEMP TABLE asset(id int, "updateId" int);
- CREATE TEMP TABLE asset_exif("assetId" int, "updateId" int);
+	exec(`CREATE TEMP TABLE asset(id int, "updateId" uuid);
+ CREATE TEMP TABLE asset_exif("assetId" int, "updateId" uuid);
  CREATE TEMP TABLE partner("sharedWithId" text, "inTimeline" boolean);
  CREATE TEMP TABLE asset_face();CREATE TEMP TABLE asset_file();CREATE TEMP TABLE tag_asset();
  CREATE TEMP TABLE tag_closure();CREATE TEMP TABLE album_asset();CREATE TEMP TABLE ocr_search();
  CREATE TEMP TABLE person();CREATE TEMP TABLE person_group();
  CREATE INDEX ON asset("updateId");
- INSERT INTO asset SELECT i,i FROM generate_series(1,100000) AS i;
+ INSERT INTO asset SELECT i,'00000000-0000-0000-0000-000000000000' FROM generate_series(1,1000) AS i;
+ CREATE TEMP TABLE asset_audit(id uuid,"assetId" int);
+ CREATE FUNCTION public.immich_uuid_v7(timestamptz) RETURNS uuid LANGUAGE sql AS $$ SELECT '10000000-0000-0000-0000-000000000000'::uuid $$;
  CREATE TEMP SEQUENCE evaluations;`)
 	cache := jobqueue.NewSearchCache("127.0.0.1:6379", "", "", 0)
 	defer cache.Close()
 	s := MediaStore{pool: pool, AlbumCounts: cache}
-	b := searchSQL{conditions: []string{"asset.id <= $1 AND nextval('evaluations')>0"}, args: []any{100001}}
+	b := searchSQL{conditions: []string{"asset.id <= $1 AND nextval('evaluations')>0"}, args: []any{1001}}
 	check := func(want, eval int64, on bool) {
 		t.Helper()
 		start := time.Now()
@@ -72,19 +74,59 @@ func TestAlbumCountRedis(t *testing.T) {
 		}
 		t.Logf("total=%d evaluations=%d elapsed=%v", n, calls, elapsed)
 	}
-	check(100000, 100000, true)
-	check(100000, 100000, true)
-	check(100000, 200000, false)
-	exec("INSERT INTO asset VALUES(100001,100001)")
-	check(100001, 300001, true)
-	check(100001, 300001, true)
+
+	check(1000, 1000, true)
+	check(1000, 1000, true)
+	check(1000, 2000, false)
+	key := albumCountKey("owner", "members-v1", b)
+	saved := cache.ReadAlbumSnapshot(ctx, key)
+	exec("INSERT INTO asset VALUES(2000,'20000000-0000-0000-0000-000000000000')")
+	check(1000, 2000, true)
+	if saved == "" || cache.ReadAlbumSnapshot(ctx, key) != saved {
+		t.Fatal("unrelated insert rewrote snapshot")
+	}
+	exec("INSERT INTO asset VALUES(1001,'20000000-0000-0000-0000-000000000000')")
+	check(1001, 2001, true)
+	updated := cache.ReadAlbumSnapshot(ctx, key)
+	cache.CompareAlbumSnapshot(ctx, key, saved, "stale")
+	if saved == updated || cache.ReadAlbumSnapshot(ctx, key) != updated {
+		t.Fatal("late writer overwrote current snapshot")
+	}
+	check(1001, 2002, true)
+	exec("DELETE FROM asset WHERE id=1001;INSERT INTO asset_audit VALUES('20000000-0000-0000-0000-000000000000',1001)")
+	check(1000, 2002, true)
 	exec("INSERT INTO partner VALUES('owner',true)")
-	check(100001, 400002, true)
+	check(1000, 3002, true)
 	exec("DELETE FROM partner")
 	b.args[0] = 1
-	check(1, 400003, true)
+	check(1, 3003, true)
+	b.conditions = []string{"asset.id<=$1 AND asset_exif.\"assetId\" IS NULL"}
+	check(1, 3003, true)
+	exec("INSERT INTO asset_exif VALUES(1,'20000000-0000-0000-0000-000000000000')")
+	check(0, 3003, true)
 	_ = cache.Close()
-	check(1, 400004, true)
+	check(0, 3003, true)
+}
+
+func TestAlbumCountStableConditions(t *testing.T) {
+	s := MediaStore{}
+	var key string
+	for i := range 20 {
+		a, b := domain.SearchCondition{Field: "visibility", Operator: "eq", Value: domain.SearchValue{Kind: domain.SearchText, Text: "timeline"}}, domain.SearchCondition{Field: "trashedAt", Operator: "eq", Value: domain.SearchValue{Null: true}}
+		if i%2 == 1 {
+			a, b = b, a
+		}
+		q := domain.StructuredSearch{Filter: domain.SearchBranch{Conditions: []domain.SearchCondition{a, b}}}
+		compiled, err := s.albumMediaConditions(t.Context(), "owner", false, domain.AlbumMediaFilter{Structured: &q})
+		if err != nil {
+			t.Fatal(err)
+		}
+		current := albumCountKey("owner", "members-v1", compiled)
+		if current == "" || i > 0 && key != current {
+			t.Fatal("field order changed cache identity")
+		}
+		key = current
+	}
 }
 
 func TestAlbumMediaRedis(t *testing.T) {

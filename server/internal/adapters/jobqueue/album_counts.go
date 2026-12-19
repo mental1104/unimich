@@ -18,3 +18,21 @@ func (s *SearchCache) WriteAlbumCount(ctx context.Context, key string, total int
 	defer cancel()
 	_ = s.client.Set(ctx, s.prefix+"album-count:"+key, total, 15*time.Minute).Err()
 }
+
+// 空字符串表示未命中。独立版本前缀避免与旧整型计数和媒体标记冲突。
+func (s *SearchCache) ReadAlbumSnapshot(ctx context.Context, key string) string {
+	ctx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer cancel()
+	return s.client.Get(ctx, s.prefix+"album-count:v3:"+key).Val()
+}
+
+// 并发回填只能替换自己读到的版本，慢查询不得覆盖已更新的快照。
+func (s *SearchCache) CompareAlbumSnapshot(ctx context.Context, key, before, after string) {
+	ctx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer cancel()
+	_ = s.client.Eval(ctx, `
+ if (redis.call('GET',KEYS[1]) or '') == ARGV[1] then
+   return redis.call('SET',KEYS[1],ARGV[2],'EX',900)
+ end
+ return 0`, []string{s.prefix + "album-count:v3:" + key}, before, after).Err()
+}

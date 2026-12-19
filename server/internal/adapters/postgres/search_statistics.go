@@ -15,7 +15,7 @@ func (s *MediaStore) searchCount(ctx context.Context, b searchSQL) (int64, error
 
 // SearchLegacyCount 在 ctx 下按本人/伙伴和旧条件计数，沿用旧默认删除过滤和 EXIF 关联。
 func (s *MediaStore) SearchLegacyCount(ctx context.Context, userID string, elevated bool, q domain.MetadataSearch) (int64, error) {
-	b, e := legacySearchConditions(userID, elevated, q, true)
+	b, e := s.albumMediaConditions(ctx, userID, elevated, domain.AlbumMediaFilter{Legacy: &q})
 	if e != nil {
 		return 0, e
 	}
@@ -24,7 +24,7 @@ func (s *MediaStore) SearchLegacyCount(ctx context.Context, userID string, eleva
 
 // SearchStructuredCount 在 ctx 下按已授权的新筛选树计数，保留 OR 相册分支各自的资源边界。
 func (s *MediaStore) SearchStructuredCount(ctx context.Context, userID string, q domain.StructuredSearch) (int64, error) {
-	b, e := s.portraitConditions(ctx, userID, q)
+	b, e := s.albumMediaConditions(ctx, userID, false, domain.AlbumMediaFilter{Structured: &q})
 	if e != nil {
 		return 0, e
 	}

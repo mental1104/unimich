@@ -36,8 +36,10 @@ type SearchStore interface {
 	SearchAlbumText(ctx context.Context, userID, text string) ([]string, error)
 }
 
-// AlbumCountCache 只存放已授权的智能相簿计数，不存储筛选条件或资产列表。
+// AlbumCountCache 仅缓存授权后的计数和匿名成员摘要，不存储查询条件或原始资产 ID。
 type AlbumCountCache interface {
+	ReadAlbumSnapshot(context.Context, string) string
+	CompareAlbumSnapshot(context.Context, string, string, string)
 	ReadAlbumCount(context.Context, string) (int64, bool)
 	WriteAlbumCount(context.Context, string, int64)
 }
