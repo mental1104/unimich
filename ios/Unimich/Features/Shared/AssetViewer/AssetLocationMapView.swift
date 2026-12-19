@@ -28,30 +28,21 @@ nonisolated struct AssetMapViewport: Equatable {
 
 struct AssetLocationMapView: View {
     static let height: CGFloat = 240
-    @Environment(\.assetLocations) private var locations
-    @Environment(\.colorScheme) private var colorScheme
     let coordinate: PlaceCoordinate
     let place: PlaceLocation?
     let viewportSize: CGSize
-    let isSelected: Bool
     let interactionEnabled: Bool
     var standalone = false
     var interactionBottomInset: CGFloat = 0
     var interactionRegionChanged: (CGRect?) -> Void = { _ in }
     @State private var position = MapPosition(scroll: .zero, global: .zero)
     @State private var failed = false
-    @State private var retry = 0
 
     private var viewport: AssetMapViewport {
         AssetMapViewport(frame: position.scroll, size: viewportSize, bottomInset: interactionBottomInset)
     }
 
-    private var styleURL: URL? {
-        if let styles = locations?.mapStyles, styles.enabled, !failed {
-            return colorScheme == .dark ? styles.dark : styles.light
-        }
-        return OfflineAtlas.styleURL
-    }
+    private var styleURL: URL? { failed ? nil : OfflineAtlas.styleURL }
 
     private var interactionFrame: CGRect? {
         interactionEnabled && (standalone || viewport.fullyVisible) && styleURL != nil
@@ -75,7 +66,7 @@ struct AssetLocationMapView: View {
                     Image(systemName: "map")
                     Text(L10n.string(failed ? "Map Unavailable" : "Asset Location")).font(.subheadline)
                     if failed {
-                        Button("Try Again") { retry &+= 1 }
+                        Button("Try Again") { failed = false }
                     }
                 }
             }
@@ -104,18 +95,6 @@ struct AssetLocationMapView: View {
         } action: { position = $0 }
         .onChange(of: interactionFrame, initial: true) { _, frame in interactionRegionChanged(frame) }
         .onDisappear { interactionRegionChanged(nil) }
-        .task(id: "\(isSelected)|\(locations?.mapEndpoint?.absoluteString ?? "")|\(retry)") {
-            // Validate the shared style once through the selected Info page.
-            // Neighbor pages can render the same cached configuration.
-            guard isSelected, let locations else { return }
-            failed = false
-            do { try await locations.loadMapStyles() }
-            catch {
-                if !Task.isCancelled, locations.mapStyles == nil {
-                    failed = true
-                }
-            }
-        }
         .accessibilityIdentifier("asset-viewer-map")
     }
 }

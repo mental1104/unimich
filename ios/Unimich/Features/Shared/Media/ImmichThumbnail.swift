@@ -464,20 +464,19 @@ nonisolated enum TimelineThumbhashPreview {
         return false
     }
 
-    /// 缓存未命中时才订阅。地址若在旧请求执行期间就已就绪，立即用当前策略重建请求。
+    /// 只在缺图时跟踪本地库存。已复用的单元格不能接收上一项的同步结果。
     private func recoverCacheMiss(owner: UUID) {
         guard generation == owner, canLoad, finished, lastResponse == nil,
               var value = configuration, let (media, descriptor) = value.recovery,
               media.pipeline === value.pipeline else { return }
-        let endpoint = withObservationTracking {
-            // 有可用预览时保留画面，由列表统一说明 TLS 失败。
-            retryButton.isHidden = media.secureRouteFailed && (layer.contents != nil || imageView.image != nil)
-            return media.activeAPIURL
+        retryButton.isHidden = true
+        let request = withObservationTracking {
+            _ = media.thumbnailInventoryRevision
+            return media.imageRequest(for: descriptor, priority: value.request?.priority ?? .high)
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.recoverCacheMiss(owner: owner) }
         }
-        guard endpoint != nil, let request = media.imageRequest(for: descriptor, priority: value.request?.priority ?? .high),
-              !request.options.contains(.returnCacheDataDontLoad) else { return }
+        guard let request, !request.options.contains(.returnCacheDataDontLoad) else { return }
         value.request = request
         configure(value)
     }

@@ -145,9 +145,8 @@ struct MediaOfflineThumbnailTests {
         let loader = OfflineThumbnailLoader(data: jpeg())
         let media = serverCacheClient(loader: loader)
         media.configure(session: session, activeEndpoint: session.apiURL)
-        let request = try #require(media.imageRequest(for: descriptor))
         let pipeline = try #require(media.pipeline)
-        _ = try await pipeline.imageTask(with: request).response
+        await media.fetchReadyThumbnail(id: descriptor.assetID, updatedAt: descriptor.updatedAt)
         #expect(loader.loadCount == 1)
         let cache = try #require(pipeline.configuration.dataCache as? MediaDiskCache)
         cache.flush()
@@ -286,7 +285,7 @@ struct MediaOfflineThumbnailTests {
     }
 
     @Test(arguments: [true, false])
-    func visibleGridRecoversWithoutScrollingWhenRouteArrives(reused: Bool) async throws {
+    func visibleGridRecoversOnlyWhenLocalThumbnailArrives(reused: Bool) async throws {
         let session = makeSession(), descriptor = thumbnail()
         let loader = OfflineThumbnailLoader(data: jpeg())
         let media = serverCacheClient(loader: loader)
@@ -299,11 +298,10 @@ struct MediaOfflineThumbnailTests {
         root.view.addSubview(view)
         defer { view.cancel(); window.isHidden = true; media.clearAll() }
         var delivered = 0, misses = 0
-        media.thumbnailRouteNeeded = { misses += 1 }
         view.configure(.init(assetID: descriptor.assetID, request: media.imageRequest(for: descriptor),
                              pipeline: pipeline, contentMode: .fill, cornerRadius: 0, imageScale: 1, placeholder: nil,
                              didLoad: { _, _ in delivered += 1 },
-                             didFail: { media.recordThumbnailUICompletion(.failure($0), descriptor: descriptor) },
+                             didFail: { misses += 1; media.recordThumbnailUICompletion(.failure($0), descriptor: descriptor) },
                              engine: media.thumbnailEngine, recovery: (media, descriptor)))
         for _ in 0 ..< 150 where misses == 0 {
             try await Task.sleep(for: .milliseconds(10))
@@ -314,16 +312,24 @@ struct MediaOfflineThumbnailTests {
             view.cancelGridThumbnailTask(clearImage: true)
         }
         media.updateRoute(session.apiURL)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(delivered == 0 && loader.loadCount == 0)
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appending(path: LibraryThumbnailCache.displayThumbnailFilename(assetID: descriptor.assetID, updatedAt: descriptor.updatedAt))
+        try jpeg().write(to: file)
+        media.registerWarmedThumbnails([.init(assetID: descriptor.assetID, sourceRevision: descriptor.updatedAt.ISO8601Format(), fileURL: file)])
         for _ in 0 ..< 150 where !reused && delivered == 0 {
             try await Task.sleep(for: .milliseconds(10))
         }
         await Task.yield()
         #expect(delivered == (reused ? 0 : 1))
-        #expect(loader.loadCount == (reused ? 0 : 1))
+        #expect(loader.loadCount == 0)
         #expect(!view.diagnosticShowsRetry)
     }
 
-    @Test func cacheMissWaitsForRouteAndThenAllowsTheSameImageToLoad() async throws {
+    @Test func cacheMissStaysLocalUntilThumbnailSync() async throws {
         let session = makeSession()
         let descriptor = thumbnail()
         let loader = OfflineThumbnailLoader(data: jpeg())
@@ -339,9 +345,10 @@ struct MediaOfflineThumbnailTests {
         let online = try #require(media.imageRequest(for: descriptor))
         #expect(online.imageID == offline.imageID)
         #expect(online.url == offline.url)
-        // NukeUI observes options, so a validated identical URL retries the miss.
-        #expect(online.options != offline.options)
-        #expect(!online.options.contains(.returnCacheDataDontLoad))
+        #expect(online.options.contains(.returnCacheDataDontLoad))
+        try await expectCacheMiss(online, pipeline: pipeline)
+        #expect(loader.loadCount == 0)
+        await media.fetchReadyThumbnail(id: descriptor.assetID, updatedAt: descriptor.updatedAt)
         let response = try await pipeline.imageTask(with: online).response
         #expect(response.image.size.width > 0)
         #expect(loader.loadCount == 1)

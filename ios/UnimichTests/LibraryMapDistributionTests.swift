@@ -3,6 +3,17 @@ import Testing
 @testable import Unimich
 
 struct LibraryMapDistributionTests {
+    @Test @MainActor func bundledStyleDoesNotReferenceNetworkResources() throws {
+        let style = try #require(OfflineAtlas.styleURL)
+        let cities = try #require(OfflineAtlas.boundaries)
+        #expect(style.isFileURL && cities.isFileURL)
+        let json = try JSONSerialization.jsonObject(with: Data(contentsOf: style))
+        let root = try #require(json as? [String: Any])
+        let sources = try #require(root["sources"] as? [String: Any])
+        #expect(sources.isEmpty)
+        for key in ["sprite", "glyphs", "imports"] { #expect(root[key] == nil) }
+    }
+
     private func point(_ id: String, _ lat: Double, _ lon: Double) throws -> LibraryMapPoint {
         try .init(id: id, revision: .distantPast, coordinate: #require(PlaceCoordinate(latitude: lat, longitude: lon)), place: nil)
     }

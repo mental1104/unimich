@@ -270,6 +270,21 @@ final class SearchAcceptanceUITests: XCTestCase {
         capture("library-collections-english", app: app)
     }
 
+    @MainActor func testConnectionPageWaitsForExplicitCheck() {
+        let app = launchProfile(language: "en")
+        XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 15))
+        let wide = app.buttons["sidebar-account"].exists
+        app.buttons[wide ? "sidebar-account" : "account-button"].firstMatch.tap()
+        let entry = app.buttons["Server & Connection"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        entry.tap()
+        let check = element("connection-check-latency", in: app)
+        XCTAssertTrue(check.waitForExistence(timeout: 5))
+        XCTAssertTrue(check.isEnabled)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Response time:")).firstMatch.exists)
+        capture("connection-manual-only", app: app)
+    }
+
     @MainActor func testChineseProfileAndExplicitEnglishSwitch() {
         let suite = "profile-language-ui-" + UUID().uuidString
         let app = launchProfile(language: "zh-Hans", preferencesSuite: suite)

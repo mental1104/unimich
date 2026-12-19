@@ -29,9 +29,9 @@ class UnimichIOSBuildTests < Minitest::Test
       File.write(ENV.fetch('MOCK_CALLS') + '.started', Process.pid.to_s) if ARGV[0] == 'build-for-testing'
       sleep ENV.fetch('MOCK_BUILD_SECONDS', '0').to_f if ARGV[0] == 'build-for-testing'
       sleep ENV.fetch('MOCK_TEST_SECONDS', '0').to_f if ARGV[0] == 'test-without-building'
-      if dd
+      if ARGV[0] == 'build-for-testing'
         FileUtils.mkdir_p(File.join(dd, 'Build/Products'))
-        File.write(File.join(dd, 'Build/Products/Unimich_fixture.xctestrun'), 'synthetic manifest')
+        File.write(File.join(dd, "Build/Products/#{option.call('-scheme')}_fixture.xctestrun"), 'synthetic manifest')
         File.write(File.join(dd, 'reuse.o'), 'synthetic object')
       end
       result = option.call('-resultBundlePath'); FileUtils.mkdir_p(result) if result
@@ -120,6 +120,30 @@ class UnimichIOSBuildTests < Minitest::Test
     run_build('test-built', '--session', 'finished')
     refute File.exist?(marker)
     assert_equal 1, builds.length
+  end
+
+  def test_switching_back_to_old_source_cannot_reuse_an_overwritten_app
+    run_build('build', '--session', 'a')
+    source = File.join(@root, 'ios/Unimich/App.swift')
+    old = File.read(source)
+    File.write(source, 'changed synthetic source')
+    run_build('build', '--session', 'a', '--only-testing', 'UnimichUITests/Example')
+    File.write(source, old)
+    assert_raises(RuntimeError) { run_build('test-built', '--session', 'a') }
+  end
+
+  def test_ui_filters_use_the_ui_scheme_and_separate_manifest
+    run_build('build', '--session', 'a')
+    ui = ['--session', 'a', '--only-testing', 'UnimichUITests/SearchAcceptanceUITests/testConnectionPageWaitsForExplicitCheck']
+    assert_raises(RuntimeError) { run_build('test-built', *ui) }
+    run_build('test', *ui)
+    assert_includes builds.last['args'], 'UnimichSearchUI'
+    assert_includes calls.last['args'], File.join(builds.last['dd'], 'Build/Products/UnimichSearchUI_fixture.xctestrun')
+    run_build('test-built', '--session', 'a')
+    assert_includes calls.last['args'], File.join(builds.first['dd'], 'Build/Products/Unimich_fixture.xctestrun')
+    assert_equal 2, builds.length
+    run_build('test-built', *ui, '--only-testing', 'UnimichTests/First')
+    assert_includes calls.last['args'], '-only-testing:UnimichTests/First'
   end
 
   def test_unchanged_tests_reuse_products_and_filters_do_not_limit_the_build

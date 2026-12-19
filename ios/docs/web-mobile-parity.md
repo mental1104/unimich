@@ -27,7 +27,7 @@
 | --- | --- | --- |
 | 账号、设置、同步和备份 | 隔离账号索引、保存同步进度、切换账号取消工作 | 登录、权限、MobilePresence、同步发现、媒体匹配、上传和失败重试 |
 | 照片、视频、Live Photo、存储状态 | 设备相册、已确认的 Photos 身份、缓存详情和位置。详情以 permitsCloudInfo 判断远端资格 | 仅云端资源的媒体读取、详情、地图和构图。系统 iCloud 照片下载、打开原片和显式管理操作应单独看待 |
-| 地点和城市 | 默认内置中国市界，按本机索引的坐标聚合。地址或地图选区可进入城市足迹。境外按已有地名归组，附近按距离跨界查找 | 用户启用在线底图后可加载服务端样式和瓦片。离线包不含街道、卫星和世界行政区 |
+| 地点和城市 | 默认内置中国市界，按本机索引的坐标聚合。地址或地图选区可进入城市足迹。境外按已有地名归组，附近按距离跨界查找 | 地图、地点封面和详情均只读内置底图，旧的在线偏好不再生效。离线包不含街道、卫星和世界行政区 |
 | 人物 | 头像缓存、可见名单、关系证据、路径、共同联系人和照片引用。全局列表按连接数排序，每页绘制十人及页内边，路径跨页 | 绑定本人、保存确认、排除和重置写回已有偏好。人物管理、隐藏和合并保持在线 |
 | 探索 | 主题、故事、漫游和封面取自本机。主题和图谱照片再次核验时间线归属、代际、可见性与回收站状态 | 同步轮取最多六个主题首页和三个故事起点。主动切换可加载完整云端分页，未同步资源可能没有预览 |
 | 搜索和标签 | 默认本机 SQLite，地点、人物任一或全部、相机、标签和已有条件可组合。文字匹配已保存字段 | 云端语义搜索与以图搜图需切换来源。预设管理、标签管理与手动重建使用服务器 |
@@ -51,7 +51,7 @@
 | P0 favorites、archive、trash、folders | LibraryCollectionTimeline 和索引目录，旧入口存在缺失时回源风险 | 批量归档、恢复、权限确认、队列重启和冲突 |
 | P1 tags | LibraryTagDirectory 和 AssetTagStore，照片标签已支持本地编辑 | tag-duplicates、tag-usage、tag-rules 来源、合并、规则预览、候选审核与进度 |
 | P1 people、graph、manage | PeopleGraph 和 PeopleManagementStore，已同步关系可浏览，管理需在线 | 偏好、路径证据、隐藏、合并、分组和批量回写 |
-| P1 map、places、explore、memories | LibraryPlacesMap、ExploreTopicsView、ExploreStoriesView、LibraryMemoriesView，已有部分快照 | 城市筛选、地图样式瓦片与字形联网、漫游续页、回忆缺失 |
+| P1 map、places、explore、memories | LibraryPlacesMap、ExploreTopicsView、ExploreStoriesView、LibraryMemoriesView，已有部分快照 | 城市筛选、境外与街道底图缺口、漫游续页、回忆缺失 |
 | P1 photography、photo-edit-advice、studio、查看器 | PhotographyTopics、AdviceView、StudioView、NativeStackManagementStore，分析和编辑仍涉及远端 | 构图和器材统计、纠正、复盘、版本树、crop-version、NEF 云端配方与 video-speech 字幕定位 |
 | P1 pending、utilities 及子页 | OrganizationStores，部分整理入口依赖在线查询 | 重复、大文件、地理修正、媒体 AI 复核、待整理撤销 |
 | P1 partners、sharing、shared-links、share、s | PartnerSharingStore、AlbumSharingStore、LibrarySharedLinksView，有目录快照与在线读写 | 权限撤回、访客链接、修改过期时间和接收端，禁止离线绕过鉴权 |
@@ -85,4 +85,12 @@ Mac mini、Node 26.13.1，在 ios/ 执行 `node Scripts/benchmark-smart-page.mjs
 - P0 智能相簿本地规则三页 203 项同时间资产无重复，更新代际后旧游标失效。成员快照及普通搜索的 OFFSET 仍需单独优化。
 - P0 预取、P1 目录头像使用已激活路由的注入式 Nuke 加载器验证，缓存缺失不触发该加载器。PhotoKit 驱动验证本机图、视频及 Live 静态帧不允许网络。真实 iCloud 状态、显式云端打开与未同步头像待补。
 - 设置页取消自动循环测速，手动测试去重、两路并发、取消及代际验证通过。账户头像更新移入索引同步。
-- 普通可见网格的旧测试仍会验证路由到达后可下载，不能据此宣称全程离线。下一步核对可见项、关联证据、地图、详情、暂停与重连。
+- 本轮未覆盖可见网格、关联核验、地图、详情、暂停与重连。
+
+
+### 2026-12-19 可见缩略图与地图
+
+- P0 网格、封面和胶片带使用 thumbnail 请求时只读本机。已激活的路由仅提供缓存身份。缺少来源证据时查询本地关联与来源记录，严格模式保持占位。托管缩略图入库后，可见空白格按库存变化重试。
+- 独立同步请求可以核验来源并下载缩略图。来源核验中的同步任务与浏览任务使用独立身份，已确认本机来源会阻止旧的远端结果发布。同步暂停期间是否仍有 WebSocket 事件启动同步，尚待整体核验。
+- P1 地图、地点封面、城市足迹与照片位置使用内置中国市界。没有街道、卫星或境外行政区，不能据此推断逆地理编码或地图 SDK 运行时零联网。
+- iPhone 17e 与 iPad Pro 13 M5 模拟器 iOS 27.2 各 67 项单测和 1 项合成账号连接页面测试通过。可见请求缺少来源证据时不访问核验服务或图片加载器，独立同步核验与过期响应丢弃测试通过。截图归档于 20261219-localfirst。以上不含后续批次续传改动。

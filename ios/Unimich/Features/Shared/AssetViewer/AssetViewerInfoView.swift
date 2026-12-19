@@ -362,7 +362,7 @@ struct AssetViewerInfoView: View {
                         .sheet(item: $cityAnchor) { anchor in CityJournal(media: media, anchor: anchor) }
                         if showsMap, let coordinate {
                             AssetLocationMapView(coordinate: coordinate, place: place, viewportSize: viewportSize,
-                                                 isSelected: mapIsSelected, interactionEnabled: mapInteractionEnabled,
+                                                 interactionEnabled: mapInteractionEnabled,
                                                  interactionBottomInset: bottomContentInset,
                                                  interactionRegionChanged: mapInteractionRegionChanged)
                                 .environment(\.assetLocations, media.permitsCloudInfo(asset) ? locations : nil)

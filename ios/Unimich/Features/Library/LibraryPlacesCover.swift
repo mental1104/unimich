@@ -3,7 +3,7 @@ import Observation
 import UIKit
 
 @MainActor @Observable
-final class LibraryPlacesCover {
+final class LibraryPlacesCover: NSObject, MLNMapSnapshotterDelegate {
     private(set) var image: UIImage?
     private(set) var hasGeotags: Bool?
     @ObservationIgnored private var snapshotter: MLNMapSnapshotter?
@@ -18,7 +18,7 @@ final class LibraryPlacesCover {
         let scale: CGFloat
     }
 
-    func prepare(store: SQLiteLibraryIndexStore, scope: MediaAccountScope, locations: AssetLocationStore, dark: Bool, scale: CGFloat) async {
+    func prepare(store: SQLiteLibraryIndexStore, scope: MediaAccountScope, scale: CGFloat) async {
         guard let coordinates = try? await store.libraryPlacesCoverCoordinates(scope: scope), !Task.isCancelled else { return }
         hasGeotags = !coordinates.isEmpty
         guard !coordinates.isEmpty else {
@@ -27,15 +27,8 @@ final class LibraryPlacesCover {
             image = nil
             return
         }
-        try? await locations.loadMapStyles()
-        guard !Task.isCancelled, let styles = locations.mapStyles else { return }
-        guard styles.enabled else {
-            stop()
-            rendered = nil
-            image = nil
-            return
-        }
-        let request = Request(scope: scope, coordinates: coordinates, style: dark ? styles.dark : styles.light, scale: scale)
+        guard let style = OfflineAtlas.styleURL else { return }
+        let request = Request(scope: scope, coordinates: coordinates, style: style, scale: scale)
         guard request != pending else { return }
         stop()
         guard request != rendered, let bounds = LibraryPlacesMapBounds.fitting(coordinates, minimumSpan: 0.12, paddingFraction: 0.14) else { return }
@@ -51,6 +44,7 @@ final class LibraryPlacesCover {
         let renderer = MLNMapSnapshotter(options: options)
         let id = UUID()
         snapshotID = id
+        renderer.delegate = self
         snapshotter = renderer
         pending = request
         startRendering(renderer, coordinates: coordinates, size: size, id: id, request: request)
@@ -73,6 +67,11 @@ final class LibraryPlacesCover {
                 }
             }
         })
+    }
+
+    func mapSnapshotter(_ snapshotter: MLNMapSnapshotter, didFinishLoading style: MLNStyle) {
+        guard snapshotter === self.snapshotter else { return }
+        OfflineAtlas.install(in: style)
     }
 
     func stop() {

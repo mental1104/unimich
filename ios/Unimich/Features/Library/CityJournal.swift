@@ -54,7 +54,7 @@ struct CityJournal: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
-                    AssetLocationMapView(coordinate: anchor.coordinate, place: nil, viewportSize: .zero, isSelected: true,
+                    AssetLocationMapView(coordinate: anchor.coordinate, place: nil, viewportSize: .zero,
                                          interactionEnabled: true, standalone: true)
                         .environment(\.assetLocations, nil)
                     Text(title).font(.largeTitle.bold()).accessibilityIdentifier("city-title")

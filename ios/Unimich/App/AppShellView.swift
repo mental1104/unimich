@@ -14,7 +14,6 @@ private final class AlbumsOverviewState {
 
 struct AppShellView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var exportScenePhase
 
     let session: AccountSession
@@ -729,12 +728,11 @@ struct AppShellView: View {
                 await libraryOpening.refreshIncompleteTakenCover(media: media, scale: scale)
             }
             .task(id: libraryPlacesCoverRequest) {
-                guard let request = libraryPlacesCoverRequest, let sessionController, let scale = openingWindow?.traitCollection.displayScale else {
+                guard libraryPlacesCoverRequest != nil, let sessionController, let scale = openingWindow?.traitCollection.displayScale else {
                     libraryOpening.placesCover.stop()
                     return
                 }
-                await libraryOpening.placesCover.prepare(store: sessionController.libraryIndexStore, scope: MediaAccountScope(session: session),
-                                                         locations: sessionController.locations, dark: request.dark, scale: scale)
+                await libraryOpening.placesCover.prepare(store: sessionController.libraryIndexStore, scope: MediaAccountScope(session: session), scale: scale)
             }
             .task(id: libraryDestinationRequest) {
                 guard libraryDestinationRequest.isActive else {
@@ -1106,15 +1104,13 @@ struct AppShellView: View {
     private struct LibraryPlacesCoverRequest: Equatable {
         let indexUpdatedAt: Date?
         let metadataUpdatedAt: Date?
-        let endpoint: URL?
-        let styles: AssetMapStyles?
-        let dark: Bool
+        let scope: MediaAccountScope
     }
 
     private var libraryPlacesCoverRequest: LibraryPlacesCoverRequest? {
-        guard let sessionController, mayWarmLibraryCovers else { return nil }
+        guard sessionController != nil, mayWarmLibraryCovers else { return nil }
         return .init(indexUpdatedAt: libraryIndex.lastUpdatedAt, metadataUpdatedAt: libraryIndex.thumbnailWarmingLastUpdatedAt,
-                     endpoint: libraryReaderEndpoint, styles: sessionController.locations.mapStyles, dark: colorScheme == .dark)
+                     scope: MediaAccountScope(session: session))
     }
 
     private var libraryDestinationRequest: LibraryDestinationRequest {

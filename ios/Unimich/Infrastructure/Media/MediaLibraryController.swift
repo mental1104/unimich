@@ -51,7 +51,6 @@ final class MediaLibraryController {
     private(set) var activeAPIURL: URL?
     var secureRouteFailed = false
     @ObservationIgnored var retryThumbnailRoute: (() async -> Void)?
-    @ObservationIgnored var thumbnailRouteNeeded: (() -> Void)?
     /// 登录会话代际不随同账号的地址重检变化；账号、凭证或登出会退休旧查看器。
     private(set) var playbackSessionGeneration = UUID()
     @ObservationIgnored let thumbnailEngine = ThumbnailEngine()
@@ -225,9 +224,6 @@ final class MediaLibraryController {
                 }
             } else {
                 error is CancellationError || (error as NSError).code == NSURLErrorCancelled ? "cancelled" : "other"
-            }
-            if category == "cacheMiss", activeAPIURL == nil {
-                thumbnailRouteNeeded?()
             }
             recordThumbnailRoute("ui.failure." + category, descriptor: descriptor)
             if category != "cancelled" {
@@ -594,11 +590,18 @@ final class MediaLibraryController {
 
     /// 就绪事件只预取服务端缩略图，沿用网格缓存与当前会话的鉴权。
     func fetchReadyThumbnail(id: String, updatedAt: Date) async {
+        guard !Task.isCancelled, let pipeline,
+              let request = thumbnailSyncRequest(id: id, updatedAt: updatedAt) else { return }
+        _ = try? await thumbnailEngine.response(for: request, pipeline: pipeline, priority: .low, speculative: true, diagnosticAssetID: id)
+    }
+
+    /// 仅供独立同步使用。来源核验与下载共用同步授权，浏览请求不能复用在途核验。
+    func thumbnailSyncRequest(id: String, updatedAt: Date) -> ImageRequest? {
+        guard activeAPIURL != nil else { return nil }
         let descriptor = MediaRequestDescriptor(assetID: id, updatedAt: updatedAt, derivative: .thumbnail,
                                                 targetPixels: .init(width: 256, height: 256))
-        guard !Task.isCancelled, let pipeline,
-              let request = imageRequest(for: descriptor, priority: .low, useSavedPhotos: false, useLocalPhotos: false) else { return }
-        _ = try? await thumbnailEngine.response(for: request, pipeline: pipeline, priority: .low, speculative: true, diagnosticAssetID: id)
+        return makeImageRequest(for: descriptor, priority: .low, useSavedPhotos: false, useLocalPhotos: false,
+                                bypassConfirmedPhotoPolicy: false, syncThumbnail: true)
     }
 
     /// descriptor固定资源/规格，priority为当前界面优先级，useSavedPhotos允许复用同模式离线回执。
@@ -660,7 +663,7 @@ final class MediaLibraryController {
     /// Only the guarded preferred-source reader may create an explicit Immich fallback.
     private func makeImageRequest(for descriptor: MediaRequestDescriptor, priority: ImageRequest.Priority,
                                   useSavedPhotos: Bool, useLocalPhotos: Bool,
-                                  bypassConfirmedPhotoPolicy: Bool, isSpeculative: Bool = false) -> ImageRequest?
+                                  bypassConfirmedPhotoPolicy: Bool, isSpeculative: Bool = false, syncThumbnail: Bool = false) -> ImageRequest?
     {
         if let item = deviceGallery.item(assetID: descriptor.assetID, revision: descriptor.updatedAt) {
             return deviceGalleryImageRequest(item, descriptor: descriptor, priority: priority)
@@ -727,7 +730,7 @@ final class MediaLibraryController {
            !localMediaMatches.permitsImmichFallback(assetID: descriptor.assetID, revision: descriptor.updatedAt) {
             return nil
         }
-        if preferPhotos, let local = localPhotoImageRequest(for: descriptor, priority: priority, useSavedPhotos: useSavedPhotos, isSpeculative: isSpeculative) {
+        if preferPhotos, let local = localPhotoImageRequest(for: descriptor, priority: priority, useSavedPhotos: useSavedPhotos, isSpeculative: isSpeculative, syncThumbnail: syncThumbnail) {
             return local
         }
         var trace: TimelineContentTrace?
@@ -786,7 +789,7 @@ final class MediaLibraryController {
         if isSpeculative {
             return cacheOnlyDisplayRequest(for: descriptor, scope: scope, priority: priority)
         }
-        let isCacheOnly = activeAPIURL == nil
+        let isCacheOnly = activeAPIURL == nil || (descriptor.derivative == .thumbnail && !syncThumbnail)
         guard !isCacheOnly || descriptor.derivative == .thumbnail,
               let url = Self.mediaURL(for: descriptor, apiURL: activeAPIURL ?? session.apiURL)
         else { return nil }
@@ -807,7 +810,7 @@ final class MediaLibraryController {
         if isCacheOnly {
             // A saved URL supplies request identity, not permission to connect.
             // Nuke checks both cache layers before rejecting a cache-only miss.
-            // Removing this option on route activation also reloads LazyImage.
+            // 缩略图只由独立同步请求下载，路由恢复不会提升界面请求的权限。
             request.options.insert(.returnCacheDataDontLoad)
         }
         request.priority = priority
@@ -926,7 +929,7 @@ final class MediaLibraryController {
 
     /// descriptor限定展示版本/规格；已确认Photos对象使用唯一展示来源，原图需详情入口显式请求。
     private func localPhotoImageRequest(for descriptor: MediaRequestDescriptor, priority: ImageRequest.Priority,
-                                        useSavedPhotos: Bool, viewerOriginal: Bool = false, isSpeculative: Bool = false) -> ImageRequest?
+                                        useSavedPhotos: Bool, viewerOriginal: Bool = false, isSpeculative: Bool = false, syncThumbnail: Bool = false) -> ImageRequest?
     {
         guard !localMediaMatches.browsesWithoutPhotoLibrary else { return nil }
         let descriptor = descriptor.bucketedThumbnail
@@ -944,7 +947,7 @@ final class MediaLibraryController {
         let accountGeneration = management.generation
         if isSpeculative, association == nil { return nil }
         let fallback = isSpeculative ? nil : makeImageRequest(for: descriptor, priority: priority, useSavedPhotos: useSavedPhotos,
-                                        useLocalPhotos: false, bypassConfirmedPhotoPolicy: true)
+                                        useLocalPhotos: false, bypassConfirmedPhotoPolicy: true, syncThumbnail: syncThumbnail)
         let fallbackPipeline = photoFallbackPipeline(for: pipeline)
         // 端点代际变化后生成新请求身份，让视图和Nuke重新执行当前上下文，不能合并到已失效的旧读取。
         let localKey = association.map { "\($0.localIdentity.localIdentifier)|\($0.localIdentity.modificationDate?.timeIntervalSinceReferenceDate ?? 0)" } ?? "resolve-visible"
@@ -973,10 +976,10 @@ final class MediaLibraryController {
             // decoded/disk caches with visible loads without occupying their loading slots.
             recordThumbnailRoute("prefetch.photosEnabled", descriptor: descriptor)
         }
-        return ImageRequest(id: id, image: { [weak self] in
+        return ImageRequest(id: syncThumbnail ? id + "|sync" : id, image: { [weak self] in
             guard let self else { throw CancellationError() }
             return try await readPreferredPhotoImage(association, descriptor: descriptor, scope: scope,
-                                                     accountGeneration: accountGeneration, fallback: fallback, pipeline: fallbackPipeline)
+                                                     accountGeneration: accountGeneration, fallback: fallback, pipeline: fallbackPipeline, syncThumbnail: syncThumbnail)
         }, priority: priority, options: options)
     }
 
@@ -999,7 +1002,7 @@ final class MediaLibraryController {
     }
 
     private func readPreferredPhotoImage(_ saved: LocalMediaAssociation?, descriptor: MediaRequestDescriptor, scope: MediaAccountScope,
-                                         accountGeneration: UUID, fallback: ImageRequest?, pipeline: ImagePipeline) async throws -> ImageContainer
+                                         accountGeneration: UUID, fallback: ImageRequest?, pipeline: ImagePipeline, syncThumbnail: Bool) async throws -> ImageContainer
     {
         try validateLocalMediaContext(scope: scope, accountGeneration: accountGeneration)
         recordThumbnailRoute(saved == nil ? "request.noSavedAssociation" : "request.savedAssociation", descriptor: descriptor)
@@ -1007,7 +1010,8 @@ final class MediaLibraryController {
         let association: LocalMediaAssociation? = if let saved {
             saved
         } else {
-            try await localMediaMatches.resolveDisplayAssociation(assetID: descriptor.assetID, revision: descriptor.updatedAt, using: management)
+            try await localMediaMatches.resolveDisplayAssociation(assetID: descriptor.assetID, revision: descriptor.updatedAt,
+                                                                      using: management, localOnly: descriptor.derivative == .thumbnail && !syncThumbnail)
         }
         try validateLocalMediaContext(scope: scope, accountGeneration: accountGeneration)
         if let association {

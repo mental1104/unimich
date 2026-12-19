@@ -87,10 +87,26 @@ import UIKit
         #expect(changes.count == 2)
     }
 
-    @Test(.timeLimit(.minutes(1))) func strictServerOnlyEvidenceActuallyLoadsImmichThumbnailThroughNuke() async throws {
+    @Test func visibleThumbnailWithoutSourceEvidenceStaysLocal() async throws {
         let fixture = try await routingFixture(strictPhotoSourcePolicy: true, hasAssociation: false)
         defer { fixture.close() }
         let request = try #require(fixture.media.imageRequest(for: fixture.descriptor(.thumbnail)))
+        let pipeline = try #require(fixture.media.pipeline)
+        do {
+            _ = try await pipeline.imageTask(with: request).response
+            Issue.record("Missing source evidence must leave the thumbnail pending.")
+        } catch {
+            let failure = try #require(error as? ImagePipeline.Error)
+            #expect(failure.dataLoadingError is LocalPhotoDisplayEvidencePending)
+        }
+        #expect(fixture.evidenceServer?.requests.isEmpty == true)
+        #expect(fixture.loader.requests.isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func strictServerOnlyEvidenceActuallyLoadsImmichThumbnailThroughNuke() async throws {
+        let fixture = try await routingFixture(strictPhotoSourcePolicy: true, hasAssociation: false)
+        defer { fixture.close() }
+        let request = try #require(fixture.media.thumbnailSyncRequest(id: fixture.assetID, updatedAt: routingRevision))
         let pipeline = try #require(fixture.media.pipeline)
         let response = try await pipeline.imageTask(with: request).response
         #expect(response.image.size == CGSize(width: 11, height: 7))
@@ -111,7 +127,7 @@ import UIKit
         let fixture = try await routingFixture(strictPhotoSourcePolicy: true, hasAssociation: false, holdRemote: true)
         defer { fixture.close() }
         let gate = try #require(fixture.remoteGate)
-        let request = try #require(fixture.media.imageRequest(for: fixture.descriptor(.thumbnail)))
+        let request = try #require(fixture.media.thumbnailSyncRequest(id: fixture.assetID, updatedAt: routingRevision))
         let pipeline = try #require(fixture.media.pipeline)
         let imageTask = pipeline.imageTask(with: request)
         let pending = Task { try await imageTask.response }
@@ -286,7 +302,7 @@ import UIKit
 
     /// 超过Nuke槽位的请求都必须结束：对象存在但不可读全部明确失败；对象缺失才可完成鉴权回源。
     @Test(.timeLimit(.minutes(1)), arguments: [true, false])
-    func concurrentLocalMissesCannotDeadlockRemoteFallback(_ photosObjectExists: Bool) async throws {
+    func concurrentThumbnailMissesDoNotDeadlockOrDownload(_ photosObjectExists: Bool) async throws {
         let fixture = try await routingFixture(localImage: false, photosObjectExists: photosObjectExists)
         defer { fixture.close() }
         let pipeline = try #require(fixture.media.pipeline)
@@ -302,8 +318,14 @@ import UIKit
                     if photosObjectExists {
                         await routingExpectUnavailable(request, pipeline: pipeline)
                     } else {
-                        let response = try await pipeline.imageTask(with: request).response
-                        #expect(response.image.size == CGSize(width: 11, height: 7))
+                        do {
+                            _ = try await pipeline.imageTask(with: request).response
+                            Issue.record("Missing thumbnail unexpectedly loaded")
+                        } catch {
+                            let failure = try #require(error as? ImagePipeline.Error)
+                            let nested = try #require(failure.dataLoadingError as? ImagePipeline.Error)
+                            guard case .dataMissingInCache = nested else { throw nested }
+                        }
                     }
                     return 1
                 }
@@ -315,7 +337,7 @@ import UIKit
             return count
         }
         #expect(count == 8)
-        #expect(fixture.loader.requests.isEmpty == photosObjectExists)
+        #expect(fixture.loader.requests.isEmpty)
     }
 
     /// 三种展示规格都优先当前本机图；已存在的普通远端内存图不能让请求跳过本机关联。

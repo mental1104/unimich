@@ -182,11 +182,6 @@ final class AppSessionController {
             guard let self, isAppInForeground, routeStatus != .checking, media.secureRouteFailed else { return }
             await reevaluateRoute(trigger: .recovery)
         }
-        media.thumbnailRouteNeeded = { [weak self] in
-            guard let self, isAppInForeground, !isRestoringSession, routeStatus != .checking else { return }
-            startNetworkMonitoring()
-            scheduleRouteRecovery()
-        }
         photos.olderWindowRequested = { [weak self] in await self?.extendWindow(.photos) }
         videos.olderWindowRequested = { [weak self] in await self?.extendWindow(.videos) }
         photos.openingHistoryRequested = { [weak self] in

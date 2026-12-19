@@ -26,13 +26,15 @@ class UnimichIOSBuild
     raise 'Invalid session ID.' unless @options[:session].match?(/\A[A-Za-z0-9._-]{1,100}\z/) && !%w[. ..].include?(@options[:session])
     raise 'Invalid platform.' unless %w[simulator device].include?(@options[:platform])
     raise 'Invalid job count.' unless @options[:jobs].match?(/\A[1-8]\z/)
+    targets = @options[:only].map { |filter| filter.split('/').first }.uniq
+    @scheme = targets.include?('UnimichUITests') ? 'UnimichSearchUI' : 'Unimich'
     @cache = File.join(@repo, '.cache/ios')
     @session = File.join(@cache, 'sessions', @options[:session])
     @platform = File.join(@session, @options[:platform])
     @dd = File.join(@platform, 'DerivedData')
     @packages = File.join(@session, 'SourcePackages')
     @shared = File.join(@cache, 'shared')
-    @receipt = File.join(@platform, 'build.json')
+    @receipt = File.join(@platform, @scheme == 'Unimich' ? 'build.json' : 'build-ui.json')
     @held = []
     # linked worktree 共享主仓库的调度锁，避免跨工作区重复安装同一设备。
     common, _, status = Open3.capture3({ 'SDKROOT' => nil }, 'git', '-C', @repo, 'rev-parse', '--git-common-dir')
@@ -131,9 +133,13 @@ class UnimichIOSBuild
     if File.exist?(@dd) && old != @compat
       puts 'Cleaning incompatible previous build products.'
       FileUtils.rm_rf(@dd)
-      FileUtils.rm_f(@receipt)
+      FileUtils.rm_f(receipts)
     end
     write_json(File.join(@platform, 'compatibility.json'), @compat)
+  end
+
+  def receipts
+    %w[build.json build-ui.json].map { |name| File.join(@platform, name) }
   end
 
   def reusable?
@@ -143,8 +149,11 @@ class UnimichIOSBuild
 
   def build
     before = source_digest
-    FileUtils.rm_f(@receipt)
-    args = ['xcodebuild', 'build-for-testing', '-project', 'Unimich.xcodeproj', '-scheme', 'Unimich',
+    # 两个方案共用应用二进制。即使编译中断，也不能在切回旧源码后复用被覆盖的产物。
+    receipts.each do |path|
+      FileUtils.rm_f(path) if path == @receipt || read_json(path)&.fetch('source', nil) != before
+    end
+    args = ['xcodebuild', 'build-for-testing', '-project', 'Unimich.xcodeproj', '-scheme', @scheme,
             '-configuration', 'Debug', '-destination', build_destination, '-jobs', @options[:jobs],
             '-derivedDataPath', @dd, '-clonedSourcePackagesDirPath', @packages,
             '-packageCachePath', File.join(@shared, 'PackageCache'), '-disableAutomaticPackageResolution',
@@ -152,7 +161,7 @@ class UnimichIOSBuild
     # 保留 Xcode 默认的模拟器本地签名，登录会话需要钥匙串权限。
     with_slot { execute(args, File.join(@platform, 'build.log')) }
     raise 'Source changed during compilation. Rerun using an isolated worktree.' unless before == source_digest
-    manifests = Dir.glob(File.join(@dd, 'Build/Products/*.xctestrun'))
+    manifests = Dir.glob(File.join(@dd, "Build/Products/#{@scheme}_*.xctestrun"))
     raise 'Expected one test manifest.' unless manifests.length == 1
     write_json(@receipt, { 'source' => before, 'compatibility' => @compat, 'manifest' => manifests.first })
   end
@@ -208,7 +217,7 @@ class UnimichIOSBuild
     FileUtils.mkdir_p(results)
     result = File.join(results, Time.now.utc.strftime('%Y%m%dT%H%M%S.%6N') + "-#{Process.pid}.xcresult")
     destination = "platform=#{@options[:platform] == 'device' ? 'iOS' : 'iOS Simulator'},id=#{device}"
-    args = ['xcodebuild', 'test-without-building', '-xctestrun', read_json(@receipt).fetch('manifest'),
+    args = ['xcodebuild', 'test-without-building', '-derivedDataPath', @dd, '-xctestrun', read_json(@receipt).fetch('manifest'),
             '-destination', destination, '-parallel-testing-enabled', 'NO', '-resultBundlePath', result]
     args.concat(@options[:only].map { |name| "-only-testing:#{name}" })
     begin

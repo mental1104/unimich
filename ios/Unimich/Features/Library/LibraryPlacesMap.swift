@@ -20,8 +20,6 @@ struct LibraryPlacesMapSource {
 }
 
 struct LibraryPlacesMap: View {
-    @Environment(\.assetLocations) private var locations
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let source: LibraryPlacesMapSource?
     let place: TimelinePlace?
@@ -56,13 +54,7 @@ struct LibraryPlacesMap: View {
         mode == .photos || mode == .counts || (mode == .heat && (viewport?.zoom ?? 0) >= 13)
     }
 
-    @AppStorage("map-use-online-base") private var online = false
-
-    private var styleURL: URL? {
-        if !online || failed || locations?.mapStyles == nil { return OfflineAtlas.styleURL }
-        guard let styles = locations?.mapStyles, styles.enabled else { return nil }
-        return colorScheme == .dark ? styles.dark : styles.light
-    }
+    private var styleURL: URL? { OfflineAtlas.styleURL }
 
     var body: some View {
         ZStack {
@@ -71,7 +63,7 @@ struct LibraryPlacesMap: View {
                 NativeLibraryPlacesMap(styleURL: styleURL, snapshot: snapshot, place: place, animated: !reduceMotion,
                                        mode: mode, cityFocus: cityFocus, cities: cityMode ? distribution : nil, onGroup: onGroup,
                                        cameraChanged: { viewport = $0 },
-                                       didLoadStyle: { if styleURL != OfflineAtlas.styleURL { failed = false } }, didFail: { failed = true },
+                                       didFail: { failed = true },
                                        visible: { visibleArea = $0 }, tapped: { onArea?($0, false) })
                     .id(styleURL)
             }
@@ -86,14 +78,11 @@ struct LibraryPlacesMap: View {
                     }
                 }
             }
-            if failed || (online && locations?.mapStyles?.enabled == false) {
+            if failed || styleURL == nil {
                 Text("Map Unavailable")
                     .font(.caption)
                     .padding(8)
                     .background(.regularMaterial, in: .capsule)
-                    .allowsHitTesting(false)
-            } else if styleURL == nil {
-                ProgressView().accessibilityLabel("Loading map")
                     .allowsHitTesting(false)
             } else if let snapshot, let place, snapshot.coordinates[place]?.isEmpty != false {
                 Text("No cached locations for this place")
@@ -196,33 +185,12 @@ struct LibraryPlacesMap: View {
                 }
             }
         }
-        .overlay(alignment: .topTrailing) {
-            Button {
-                failed = false
-                online.toggle()
-            } label: {
-                Label(online ? studio("在线底图", "Online") : studio("离线市界", "Offline"),
-                      systemImage: online ? "globe" : "map")
-                    .font(.caption.bold()).padding(10).background(.regularMaterial, in: Capsule())
-            }.padding(8).accessibilityIdentifier("map-base")
-        }
         .overlay(alignment: .bottomLeading) {
             if styleURL == OfflineAtlas.styleURL {
                 Button("CTAmap 2.0") { showsAttribution = true }
                     .font(.caption2).padding(5).background(.regularMaterial, in: Capsule()).padding(5)
             }
         }
-        .task(id: online ? locations?.mapEndpoint : nil) {
-            guard online else { return }
-            do {
-                try await locations?.loadMapStyles()
-            } catch {
-                if !Task.isCancelled, styleURL == nil {
-                    failed = true
-                }
-            }
-        }
-        .onChange(of: online) { failed = false }
     }
 
     private func cityLabels(_ data: LibraryCityDistribution, _ viewport: LibraryMapViewport) -> [LibraryMapGroup] {
@@ -297,7 +265,6 @@ private struct NativeLibraryPlacesMap: UIViewRepresentable {
     let cities: LibraryCityDistribution?
     let onGroup: (LibraryMapGroup) -> Void
     let cameraChanged: (LibraryMapViewport) -> Void
-    let didLoadStyle: () -> Void
     let didFail: () -> Void
     let visible: (LibraryMapArea) -> Void
     let tapped: (LibraryMapArea) -> Void
@@ -433,7 +400,6 @@ private struct NativeLibraryPlacesMap: UIViewRepresentable {
             placeHeat = detail
             installedSnapshotID = nil
             updateContent(in: view, forceLayers: true)
-            Task { @MainActor [weak self] in self?.value?.didLoadStyle() }
         }
 
         func mapViewDidFinishRenderingMap(_ view: MLNMapView, fullyRendered _: Bool) {

@@ -884,7 +884,7 @@ struct UnimichTests {
 
         #expect(controller.media.activeAPIURL == AccountSession.fixture.apiURL)
         #expect(controller.locations.mapEndpoint == AccountSession.fixture.apiURL)
-        #expect(controller.media.imageRequest(for: descriptor)?.options.contains(.returnCacheDataDontLoad) == false)
+        #expect(controller.media.imageRequest(for: descriptor)?.options.contains(.returnCacheDataDontLoad) == true)
     }
 
     @Test @MainActor func signOutDuringParallelRestorationRejectsLateValidation() async {
@@ -1118,7 +1118,7 @@ struct UnimichTests {
     }
 
     /// 缺失本机缓存回退到已编辑展示缩略图；精确检查两个参数，不能退回旧未编辑响应。
-    @Test @MainActor func missingIndexedThumbnailFallsBackToActiveRoute() throws {
+    @Test @MainActor func missingIndexedThumbnailRetainsAuthenticatedIdentityWithoutLoading() throws {
         let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         let endpoint = try url("http://immich.local/api")
         media.configure(session: .fixture, activeEndpoint: endpoint)
@@ -1141,6 +1141,7 @@ struct UnimichTests {
 
         let request = try #require(media.imageRequest(for: descriptor))
 
+        #expect(request.options.contains(.returnCacheDataDontLoad))
         #expect(request.url?.path == "/api/assets/missing-local-asset/thumbnail")
         let query = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems } ?? []
         #expect(query.count == 2)

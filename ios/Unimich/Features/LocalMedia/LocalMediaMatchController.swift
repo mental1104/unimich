@@ -1667,7 +1667,7 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
         }
     }
 
-    func resolveDisplayAssociation(assetID: String, revision: Date, using manager: LibraryManagementController) async throws -> LocalMediaAssociation? {
+    func resolveDisplayAssociation(assetID: String, revision: Date, using manager: LibraryManagementController, localOnly: Bool = false) async throws -> LocalMediaAssociation? {
         if requiresConfirmedPhotoSource {
             guard sourcePolicyReady, enabled, self.manager === manager, let scope,
                   managerGeneration == manager.generation, let id = UUID(uuidString: assetID),
@@ -1722,6 +1722,8 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
         if let saved = association(assetID: assetID, revision: revision) {
             return saved
         }
+        // 缓存缺失不加入在途联网核验，也不主动向服务器核验。
+        if localOnly { return nil }
         guard enabled, self.manager === manager, let scope, manager.backupScope == scope else { return nil }
         let key = "\(generation)|\(scope.cacheNamespace)|\(assetID.lowercased())|\(revision.timeIntervalSince1970)"
         if let pending = sharedDisplayLookups[key] {
