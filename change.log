@@ -1,3 +1,7 @@
+2026-12-19 | 标签管理默认显示短名称并按需展开详情
+- 基于 dev 92a4988e9，沿用官方 v3.4.2 基线，未同步上游。Web 的 TagCatalog.svelte、tag-catalog.ts 提取末级名称，仅同名时显示父路径。汇总直接关联素材和相簿数量，按一级分类筛选，展开后显示全路径、来源、相簿链接和编辑入口。保留完整路径搜索和导航，未改 API、SDK、数据库、富化或智能相簿规则。
+- Web 3.4.2 隔离构建，类型、Svelte、ESLint 与 Chromium 模拟接口测试通过，覆盖分类边界、同名标签、详情、编辑、富化注册和窄屏展示。NAS Web 静态文件校验、健康和入口检查通过。生产登录账号及原生客户端未验证。若出现路径或显示异常，核验版本后恢复 NAS tag-view-1219/previous.tar.gz 并重启 API 服务。
+
 2026-12-19 | 标签管理注册富化规则和独立匹配
 - 基于 dev 747ce8c67 隔离构建，保留官方 v3.4.2 基线，本轮未同步上游。server/internal 的 tag_enrichment 和 tags 扩展 Fork 私有 /api/fork/tag-rules 与管理员进度接口，复用智能相簿条件编译器。webui 的 TagCatalog、TagRules 和 SavedSearchEditor 支持已有标签选择、预览、注册、复制、暂停、重跑和删除。未改官方 API、OpenAPI、SDK 或智能相簿读写路径。
 - 经授权应用 server/db/maintenance/tag-enrichment.sql，仅新增 fork_tag_rule、fork_tag_match。QueueGraph 在元数据后展示条件分支。API 后台轮询，按规则加行锁，以规则和素材去重，仅匹配本人时间线，默认限注册后入库。两分钟增量、每日核对，失败不推进水位，连续三次失败等待重试。暂停保留结果，删除级联清理派生记录，不修改正式标签。

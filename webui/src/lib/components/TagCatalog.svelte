@@ -6,7 +6,7 @@
   import { tagCatalog } from '#lib/utils/tag-catalog.ts';
   import type { TagResponseDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
-  import { mdiAutoFix, mdiMagnify, mdiPencilOutline, mdiTagOutline } from '@mdi/js';
+  import { mdiAutoFix, mdiChevronDown, mdiMagnify, mdiPencilOutline, mdiTagOutline } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import TagRules from './TagRules.svelte';
 
@@ -28,7 +28,14 @@
     source = $state(''),
     tab = $state('all'),
     order = $state('count');
+  let category = $state('');
+  let expanded = $state('');
   const rows = $derived(tagCatalog(tags, catalog.data, usage.data));
+  const categories = $derived(
+    [...new Set(rows.filter((r) => r.parent).map((r) => r.parent.split('/', 1)[0]))].sort((a, b) =>
+      a.localeCompare(b, 'zh'),
+    ),
+  );
   const concepts = $derived((usage.data ?? []).filter((s) => s.concept));
   const groups = $derived([...new Set(rows.flatMap((r) => r.groups))].sort((a, b) => a.localeCompare(b, 'zh')));
   const needle = $derived(query.trim().toLowerCase());
@@ -39,6 +46,7 @@
       .filter(
         (r) =>
           r.search.includes(needle) &&
+          (!category || r.tag.value === category || r.tag.value.startsWith(category + '/')) &&
           (!group || r.groups.includes(group)) &&
           (!source || r.sources.some((s) => s.source === source)) &&
           (tab === 'all' || (catalog.isSuccess && (tab === 'linked' ? r.refs.length > 0 : r.refs.length === 0))),
@@ -49,7 +57,9 @@
             ? b.total - a.total
             : order === 'recent'
               ? b.tag.createdAt.localeCompare(a.tag.createdAt)
-              : 0) || a.tag.value.localeCompare(b.tag.value, 'zh'),
+              : 0) ||
+          a.name.localeCompare(b.name, 'zh') ||
+          a.tag.value.localeCompare(b.tag.value, 'zh'),
       ),
   );
   const matches = $derived(
@@ -79,6 +89,8 @@
           tab = id;
           source = '';
           group = '';
+          category = '';
+          expanded = '';
         }}>{title} <span class="ml-1 text-xs tabular-nums">{count}</span></button
       >
     {/each}
@@ -95,8 +107,11 @@
         /></label
       >
       {#if !automatic}
+        {#if categories.length}<select aria-label="标签分类" bind:value={category}
+            ><option value="">全部分类</option>{#each categories as c (c)}<option value={c}>{c}</option>{/each}</select
+          >{/if}
         <select aria-label="智能相簿分组" bind:value={group}
-          ><option value="">全部分组</option>{#each groups as g (g)}<option value={g}>{g}</option>{/each}</select
+          ><option value="">相簿分组</option>{#each groups as g (g)}<option value={g}>{g}</option>{/each}</select
         >
       {/if}
       <select aria-label="标签来源" bind:value={source}
@@ -121,18 +136,18 @@
         }}>部分统计不可用，点击重试</button
       >
     {/if}
-    <p class="mb-3 text-xs opacity-70">
-      {automatic
-        ? '仅统计本人时间线中未经人工干预的正式命中。点击查看综合搜索结果。'
-        : '仅统计本人时间线直接关联的素材。分组来自智能相簿，未被引用的标签仍可能关联素材。'}
-    </p>
-    {#if query || group || source}<div class="my-3 flex items-center gap-4">
+    {#if automatic}<p class="mb-3 text-xs opacity-70">
+        仅统计本人时间线中未经人工干预的正式命中。点击查看综合搜索结果。
+      </p>{/if}
+    {#if query || group || source || category}<div class="my-3 flex items-center gap-4">
         <span>匹配 {automatic ? matches.length : filtered.length} 项</span><button
           class="text-primary"
           type="button"
           onclick={() => {
             query = '';
             group = '';
+            category = '';
+            expanded = '';
             source = '';
           }}>清除筛选</button
         >
@@ -150,36 +165,71 @@
         {:else}<p>{usage.isPending ? '正在加载…' : usage.isError ? '无法读取识别结果' : '没有匹配的识别词'}</p>{/each}
       </div>
     {:else}
+      <div class="tag-row text-xs opacity-70">
+        <span>标签名称</span><span class="text-right" title="本人时间线中直接关联的素材">素材</span><span
+          class="text-right">智能相簿</span
+        ><span></span>
+      </div>
       {#each filtered as row (row.tag.id)}
-        <div
-          class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 border-b border-current/10 px-2 py-3 hover:bg-primary/5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem_2rem]"
-        >
-          <a class="flex items-center gap-2 font-medium hover:text-primary" href={Route.tags({ path: row.tag.value })}
-            ><span style:color={row.tag.color ?? 'var(--color-primary)'}><Icon icon={mdiTagOutline} size="19" /></span
-            ><span class="break-all">{row.tag.value}</span></a
-          >
-          <div class="col-span-3 row-start-2 flex flex-wrap gap-1 text-xs md:col-span-1 md:row-start-auto">
-            {#each row.refs as ref (ref.id)}
-              <a
-                class="rounded-lg bg-primary/10 px-2 py-1 text-primary hover:underline"
-                href={Route.savedSearches({ ruleId: ref.id })}
-                >{catalog.data?.folders.find((f) => f.id === ref.folderId)?.name ?? '未分组'} · {ref.name}</a
+        {const open = $derived(expanded === row.tag.id)}
+        <div class="border-b border-current/10">
+          <div class="tag-row hover:bg-primary/5">
+            <a
+              class="flex min-w-0 items-center gap-2 font-medium hover:text-primary"
+              title={row.tag.value}
+              href={Route.tags({ path: row.tag.value })}
+            >
+              <span class="shrink-0" style:color={row.tag.color ?? 'var(--color-primary)'}
+                ><Icon icon={mdiTagOutline} size="18" /></span
               >
-            {:else}<span class="opacity-60">{catalog.isSuccess ? '无智能相簿引用' : '—'}</span>{/each}
+              <span class="min-w-0 wrap-break-word"
+                >{row.name}{#if row.duplicate && row.parent}<span class="block text-xs font-normal opacity-65"
+                    >{row.parent}</span
+                  >{/if}</span
+              ></a
+            >
+            <span class="text-right font-medium tabular-nums">{usage.isSuccess ? row.total.toLocaleString() : '—'}</span
+            >
+            <span class="text-right tabular-nums opacity-75">{catalog.isSuccess ? row.refs.length : '—'}</span>
+            <button
+              class="flex items-center justify-end gap-1 rounded-lg py-2 text-primary hover:bg-primary/10"
+              type="button"
+              aria-expanded={open}
+              aria-label={'详情 ' + row.tag.value}
+              onclick={() => (expanded = open ? '' : row.tag.id)}
+              >{open ? '收起' : '详情'}<span class:rotate-180={open}><Icon icon={mdiChevronDown} size="16" /></span
+              ></button
+            >
           </div>
-          <div class="text-right tabular-nums">
-            {#each row.sources as item (item.source)}<div>
-                <span class="mr-2 text-xs opacity-65">{labels[item.source] ?? item.source}</span><strong
-                  >{item.count.toLocaleString()}</strong
+          {#if open}
+            <div class="mb-2 grid gap-3 rounded-xl bg-current/5 px-4 py-3 text-sm">
+              <div class="flex items-center gap-3">
+                <span class="break-all">{row.tag.value}</span>
+                <button
+                  type="button"
+                  class="ml-auto flex shrink-0 items-center gap-1 text-primary"
+                  aria-label={'编辑 ' + row.tag.value}
+                  onclick={() => edit(row.tag.value)}><Icon icon={mdiPencilOutline} size="16" />编辑</button
                 >
-              </div>{:else}{usage.isSuccess ? '0' : '—'}{/each}
-          </div>
-          <button
-            type="button"
-            class="rounded-full p-2 hover:bg-primary/10"
-            aria-label={'编辑 ' + row.tag.value}
-            onclick={() => edit(row.tag.value)}><Icon icon={mdiPencilOutline} size="17" /></button
-          >
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="opacity-70">智能相簿</span>
+                {#each row.refs as ref (ref.id)}
+                  <a
+                    class="rounded-lg bg-primary/10 px-2 py-1 text-primary hover:underline"
+                    href={Route.savedSearches({ ruleId: ref.id })}
+                    >{catalog.data?.folders.find((f) => f.id === ref.folderId)?.name ?? '未分组'} · {ref.name}</a
+                  >
+                {:else}{catalog.isSuccess ? '未被引用' : '—'}{/each}
+              </div>
+              <div class="flex flex-wrap gap-x-4 gap-y-1">
+                <span class="opacity-70">时间线直接关联</span>
+                {#each row.sources as item (item.source)}<span
+                    >{labels[item.source] ?? item.source} {item.count.toLocaleString()}</span
+                  >{:else}{usage.isSuccess ? '无' : '—'}{/each}
+              </div>
+            </div>
+          {/if}
         </div>
       {:else}<p class="py-8 text-center opacity-70">
           {catalog.isPending || usage.isPending ? '正在加载…' : '没有符合条件的标签'}
@@ -189,6 +239,14 @@
 </div>
 
 <style>
+  .tag-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(3.5rem, 12vw, 8rem) clamp(4rem, 12vw, 8rem) 4rem;
+    align-items: center;
+    column-gap: clamp(0.25rem, 2vw, 1.5rem);
+    padding: 0.4rem 0.5rem;
+  }
+
   select {
     border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
     border-radius: 12px;

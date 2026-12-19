@@ -19,12 +19,25 @@ export function tagCatalog(tags: TagResponseDto[], catalog?: SearchPresetCatalog
   for (const row of usage ?? []) {
     if (!row.concept) counts.set(row.id, [...(counts.get(row.id) ?? []), row]);
   }
-  return tags.map((tag) => {
+  // 只有同名标签需要同时展示父路径。按完整目录边界筛选，避免混入同前缀的分类。
+  const names = tags.map(({ value }) => value.split('/').at(-1) ?? value);
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const name of names) {
+    if (seen.has(name)) duplicates.add(name);
+    seen.add(name);
+  }
+  return tags.map((tag, index) => {
+    const name = names[index];
+    const parent = tag.value.slice(0, Math.max(0, tag.value.lastIndexOf('/')));
     const refs = references.get(tag.id) ?? [];
     const groups = [...new Set(refs.map((r) => folders.get(r.folderId ?? '') ?? '未分组'))];
     const sources = counts.get(tag.id) ?? [];
     return {
       tag,
+      name,
+      parent,
+      duplicate: duplicates.has(name),
       refs,
       groups,
       sources,
