@@ -1,5 +1,4 @@
 local files = import 'LrFileUtils'
-local paths = import 'LrPathUtils'
 local tasks = import 'LrTasks'
 
 local function decode(body)
@@ -63,6 +62,17 @@ local function save(path, data)
     assert(files.move(tmp, path), 'Cannot save ' .. path)
 end
 
+local function stableSettings(photo)
+    local last = json(photo:getDevelopSettings())
+    for i=1,12 do
+        tasks.sleep(0.25)
+        local current = json(photo:getDevelopSettings())
+        if last == current then return current end
+        last = current
+    end
+    error('Lightroom develop settings did not stabilize')
+end
+
 local function poll(cat, session, root, originals, read, validID, write, render)
     local pending = root .. session .. '.annual'
     local edit = read(pending)
@@ -88,11 +98,12 @@ local function poll(cat, session, root, originals, read, validID, write, render)
                 local label = 'Unimich ' .. edit
                 write(cat, function() assert(photo:createDevelopSnapshot(label .. ' before', false)) end)
                 write(cat, function() photo:applyDevelopSettings(settings, label, true) end)
-                tasks.yield()
+                local actual = stableSettings(photo)
                 write(cat, function() assert(photo:createDevelopSnapshot(label, false)) end)
-                local actual = json(photo:getDevelopSettings())
+                assert(actual == json(photo:getDevelopSettings()), 'Settings changed during snapshot')
                 save(dir .. 'develop.json', actual)
-                render(photo, dir .. 'result.jpg')
+                local retry = render(photo, dir .. 'result.jpg')
+                if retry then save(dir .. 'retry.txt', retry) end
                 assert(actual == json(photo:getDevelopSettings()), 'Settings changed during export')
                 save(dir .. 'done', edit)
             end)

@@ -27,11 +27,11 @@ function cat:setSelectedPhotos(first,list) assert(first==list[1]); selected=list
 function cat:getTargetPhoto() return selected[1] end
 function cat:getTargetPhotos() return selected end
 local files = {
-    createAllDirectories=function() end, exists=function() return 'file' end,
+    createAllDirectories=function() end, exists=function(p) if disk[p] or p:find('Originals') then return 'file' end end,
     delete=function(path) disk[path]=nil end,
     move=function(a,b) assert(not disk[b]); disk[b]=assert(disk[a]); disk[a]=nil; return true end,
 }
-local warning
+local warning, failures
 local sdk = {
     LrApplication={activeCatalog=function() return cat end}, LrFileUtils=files,
     LrPathUtils={getStandardFilePath=function() return '/test' end,parent=function(p) return p:match('(.+)/') end},
@@ -42,6 +42,10 @@ local sdk = {
         local path=opts.exportSettings.LR_export_destinationPathPrefix..'/test.jpg'
         assert(opts.photosToExport[1]==selected[1] and opts.exportSettings.LR_format=='JPEG')
         return {renditions=function() return ipairs({{waitForRender=function()
+            if failures and failures > 0 then
+                failures=failures-1
+                return false,'SDK error '..failures
+            end
             disk[path]='rendered'
             return true,path
         end}}) end}
@@ -100,7 +104,9 @@ local function annual(edit, catalog)
 end
 local bad=annual(id,'/other.lrcat')
 assert(disk[bad..'error']:find('mismatch') and not next(snapshots))
+failures=1
 local d=annual(token,cat:getPath())
+assert(disk[d..'retry.txt']:find('SDK error 0'))
 assert(disk[d..'done']==token,disk[d..'error'])
 assert(disk[d..'result.jpg']=='rendered')
 assert(disk[d..'develop.json']=='{"Exposure2012":0.5,"a":[true,"\\u0022"],"b":""}')
@@ -109,3 +115,8 @@ assert(snapshots['Unimich '..token..' before']~=settings)
 annual(token,cat:getPath())
 assert(not disk[d..'error'])
 print('Annual snapshot, export, repeat and catalog guard checks passed')
+
+failures=2
+local failed=annual('00000000-0000-4000-8000-000000000003',cat:getPath())
+assert(not disk[failed..'done'] and disk[failed..'error']:find('SDK error 1.*retry:.*SDK error 0'))
+print('Transient and persistent export failure checks passed')

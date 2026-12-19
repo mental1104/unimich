@@ -112,7 +112,7 @@ local function source(photo)
     return site, id
 end
 
-render = function(photo, destination)
+render = function(photo, destination, previousError)
     local site, id = source(photo)
     local token = uuid.generateUUID()
     local dir = destination and paths.parent(destination) .. '/' .. token or root .. token
@@ -128,10 +128,18 @@ render = function(photo, destination)
     }
     for _, rendition in session:renditions() do
         local ok, path = rendition:waitForRender()
-        assert(ok and paths.parent(path) == dir, '渲染失败。')
+        if not ok then
+            local reason = 'Lightroom render failed (' .. id .. ', ' .. token .. '): ' .. tostring(path)
+            if destination and not previousError and not files.exists(destination) then
+                tasks.sleep(2)
+                return render(photo, destination, reason)
+            end
+            error(previousError and previousError .. ' / retry: ' .. reason or reason)
+        end
+        assert(path and paths.parent(path) == dir, 'Unexpected render path: ' .. tostring(path))
         assert(files.move(path, destination or root .. site .. '_' .. id .. '_' .. token .. '.jpg'))
         files.delete(dir)
-        return
+        return previousError
     end
     error('没有渲染结果。')
 end
