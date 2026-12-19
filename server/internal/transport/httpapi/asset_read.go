@@ -174,6 +174,7 @@ func assetDTO(row domain.AssetDetail, actor domain.Actor) assetResponse {
 // assetReadRoutes 在 router 注册详情和实际文件读取，HEAD 沿用同一鉴权与定位逻辑。
 func (s *Server) assetReadRoutes(router chi.Router) {
 	s.route(router, "GET", "/api/assets/{id}", "asset.read", false, s.assetDetail)
+	s.route(router, "GET", "/api/fork/assets/{id}/captions", "asset.read", false, s.assetCaptions)
 	for _, method := range []string{"GET", "HEAD"} {
 		s.route(router, method, "/api/assets/{id}/original", "asset.download", false, s.assetOriginal)
 		s.route(router, method, "/api/assets/{id}/thumbnail", "asset.view", false, s.assetThumbnail)
@@ -375,4 +376,21 @@ func mediaRedirect(w http.ResponseWriter, r *http.Request, location string) {
 	if r.Method != "HEAD" {
 		_, _ = io.WriteString(w, "Found. Redirecting to "+location)
 	}
+}
+
+func (s *Server) assetCaptions(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	w.Header().Set("Cache-Control", "private, no-store")
+	id, err := tagID(r)
+	if err != nil {
+		return err
+	}
+	cues, err := s.assetRead.Captions(r.Context(), actor, id)
+	if err != nil {
+		return err
+	}
+	if cues == nil {
+		cues = []domain.SpeechMatch{}
+	}
+	writeJSON(w, 200, cues)
+	return nil
 }

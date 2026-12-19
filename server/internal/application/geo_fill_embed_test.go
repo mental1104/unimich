@@ -12,6 +12,7 @@ import (
 
 // 未提供的接口应永远不会在拒绝或重放时调用，例如版本发布和打开共享文件。
 type geoEmbedProbe struct {
+	ports.AssetReadStore
 	ports.AssetUpdateStore
 	ports.PhotoEditCommitStore
 	ports.GeoFillOriginalStore

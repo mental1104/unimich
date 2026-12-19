@@ -125,3 +125,18 @@ func (s *AssetRead) File(ctx context.Context, actor domain.Actor, id, kind strin
 	}
 	return MediaDownload{Stream: stream, Stat: stat, Name: name, ContentType: domain.MediaMIME(path)}, nil
 }
+
+// Captions 与详情共用可读范围，不向公开链接提供转写文本。
+func (s *AssetRead) Captions(ctx context.Context, actor domain.Actor, id string) ([]domain.SpeechMatch, error) {
+	if actor.SharedLink != nil {
+		return nil, fault(domain.Invalid, "Not found or no asset.read access")
+	}
+	allowed, err := s.allowed(ctx, actor, id)
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		return nil, fault(domain.Invalid, "Not found or no asset.read access")
+	}
+	return s.store.AssetCaptions(ctx, id)
+}

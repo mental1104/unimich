@@ -52,3 +52,26 @@ func (s *MediaStore) SpeechMatches(ctx context.Context, user string, elevated bo
 	}
 	return out, rows.Err()
 }
+
+// AssetCaptions 只读取当前内容版本已发布的时间轴，未安装字幕索引时仍可播放。
+func (s *MediaStore) AssetCaptions(ctx context.Context, id string) ([]domain.SpeechMatch, error) {
+	if !s.speechIndexed {
+		return nil, nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT c.ordinal,c."startMs",c."endMs",c.text
+ FROM fork_video_transcript_current t JOIN fork_video_transcript_cue c ON c."transcriptId"=t."transcriptId"
+ WHERE t."assetId"=$1 ORDER BY c.ordinal`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var cues []domain.SpeechMatch
+	for rows.Next() {
+		var c domain.SpeechMatch
+		if err := rows.Scan(&c.Ordinal, &c.StartMS, &c.EndMS, &c.Text); err != nil {
+			return nil, err
+		}
+		cues = append(cues, c)
+	}
+	return cues, rows.Err()
+}

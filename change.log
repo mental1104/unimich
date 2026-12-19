@@ -1,3 +1,8 @@
+2026-12-19 | Web 视频详情同步显示已生成的字幕
+- Go 基于 dev f3f53d859 加本轮改动，Web 快进到 2f9be0673 后重新构建，沿用官方 v3.4.2，未同步上游。AssetRead 增加 GET /api/fork/assets/{id}/captions，沿用 asset.read 和详情权限，排除公开链接。postgres 只读当前版本已发布的毫秒时间轴。VideoNativeViewer 将字幕送入原生 TextTrack，默认开启，可用 CC 切换，换片取消请求并清空旧轨。保留搜索定位与原片、HLS 选择，无迁移、SDK、原片或原生客户端改动。
+- Mac 交叉编译 linux/amd64，隔离 Linux 与 PostgreSQL 17 验证权限、版本筛选、空结果、排序及统一搜索单测，Go vet 通过。Web 3.4.2 构建、改动文件 ESLint、Prettier、Chromium 组件 11 项通过。临时补齐路由类型目录后 svelte-check 仍有未改动测试 4 错误、155 警告。合成 MP4、模拟 API 的跳转与空档、原片与悬停测试在本地和线上资源各 2 项通过。真实登录图库、Safari、HLS 字幕实播、投屏、全景专用播放器及原生端未验证。
+- NAS captions-1219-r1 镜像、二进制、Web 43c07483dcab 清单、健康、匿名字幕 401 和回退包核验通过。异常可用 captions1219/previous.tar.gz 恢复 Web，并按 previous.yml 回切 expand-1219-r1，保留后续并行更新。回收 1.18 GB API 传输包、临时镜像与布局、测试二进制及 35 MB Web 包，BuildKit 残留导出为 0，内置盘余约 17 GiB。
+
 2026-12-19 | 城市地图默认隐藏照片和视频合计不足十项的城市
 - 基于 dev f3f53d859，沿用官方 v3.4.2，未同步上游。Web CityMapLayer 按当前筛选下已定位的照片与视频合计数筛选城市着色、边界、标注、排名与点亮总数，图例起点随之切换。城市面板可临时显示不足十项的城市，增加英、简中和繁中提示。保留 Fork 城市归属、未匹配统计、全部原始标记与其他地图模式，无 API、SDK、数据库或原生端变动。
 - Mac Web 3.4.2 构建、改动文件 ESLint 和 Prettier 通过。Chromium 模拟接口 city-map 与 map-selection 本地及 NAS 线上资源各 8 项通过，覆盖合计 9 和 10 项、全部隐藏后恢复、城市点选、缩放和切换模式。临时补齐路由类型目录后 svelte-check 有未改动测试 4 个类型错误及 155 个警告。未验证真实图库与原生客户端。

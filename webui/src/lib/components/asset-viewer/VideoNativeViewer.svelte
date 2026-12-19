@@ -8,6 +8,7 @@
   import { mediaCapabilitiesManager } from '#lib/managers/media-capabilities-manager.svelte.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
+  import { fetchVideoCaptions } from '#lib/queries/video-speech.query.ts';
   import { autoPlayVideo, lang, loopVideo as loopVideoPreference } from '#lib/stores/preferences.store.ts';
   import { getAssetHlsSessionUrl, getAssetHlsUrl, getAssetMediaUrl, getAssetPlaybackUrl } from '#lib/utils.ts';
   import { takeSpeechSeek } from '#lib/utils/speech-seek.ts';
@@ -18,6 +19,8 @@
     mdiCheck,
     mdiChevronLeft,
     mdiChevronRight,
+    mdiClosedCaption,
+    mdiClosedCaptionOutline,
     mdiFullscreen,
     mdiFullscreenExit,
     mdiPause,
@@ -89,6 +92,56 @@
   let videoPlayer: HTMLVideoElement | undefined = $state();
   let isLoading = $state(true);
   let hasLoadedMetadata = $state(false);
+  // addTextTrack 创建的轨道跟随视频元素，复用播放器时先清空上一条视频的字幕。
+  const tracks = new WeakMap<HTMLVideoElement, TextTrack>();
+  let captionsEnabled = $state(true);
+  let captionTrack = $state<TextTrack>();
+
+  $effect(() => {
+    if (!hasLoadedMetadata || !videoPlayer || assetId !== asset.id || authManager.isSharedLink) return;
+    const video = isHlsElement(videoPlayer) ? videoPlayer.nativeEl : videoPlayer;
+    if (!video) return;
+    const controller = new AbortController();
+    const label = $t('media_chrome.captions');
+    function clearTrack() {
+      const track = tracks.get(video);
+      if (!track) return;
+      track.mode = 'hidden';
+      for (const cue of Array.from(track.cues ?? [])) track.removeCue(cue);
+      track.mode = 'disabled';
+    }
+    void fetchVideoCaptions(assetId, controller.signal)
+      .then((cues) => {
+        if (controller.signal.aborted || cues.length === 0) return;
+        const track = tracks.get(video) ?? video.addTextTrack('captions', label);
+        tracks.set(video, track);
+        track.mode = 'hidden';
+        for (const { startMs, endMs, text } of cues) {
+          if (startMs < 0 || endMs <= startMs || !text.trim()) {
+            continue;
+          }
+
+          // WebVTT 会解析标签和时间标记，转写内容只按纯文本展示。
+          const cue = new VTTCue(startMs / 1000, endMs / 1000, text.replaceAll('&', '&amp;').replaceAll('<', '&lt;'));
+          cue.line = -4;
+          track.addCue(cue);
+        }
+        if (track.cues?.length) captionTrack = track;
+      })
+      .catch(() => {
+        // 字幕不可用不影响视频播放。
+        clearTrack();
+      });
+    return () => {
+      controller.abort();
+      clearTrack();
+      captionTrack = undefined;
+    };
+  });
+
+  $effect(() => {
+    if (captionTrack) captionTrack.mode = captionsEnabled ? 'showing' : 'disabled';
+  });
   let motionVideoInfo: { id: string; fileSize: number | null | undefined } | undefined = $state();
   let originalFailedFor: string | undefined = $state();
   const playbackInfoReady = $derived(
@@ -538,6 +591,18 @@
             {/if}
 
             <span class="grow"></span>
+            {#if captionTrack}
+              <button
+                type="button"
+                class="shrink-0 rounded-full p-2 hover:bg-white/20"
+                aria-label={$t('media_chrome.captions')}
+                aria-pressed={captionsEnabled}
+                title={$t(captionsEnabled ? 'media_chrome.disable_captions' : 'media_chrome.enable_captions')}
+                onclick={() => (captionsEnabled = !captionsEnabled)}
+              >
+                <Icon icon={captionsEnabled ? mdiClosedCaption : mdiClosedCaptionOutline} />
+              </button>
+            {/if}
 
             <div
               class="volume-wrapper shrink-0 rounded-full bg-light-100/0 transition-colors duration-400 hover:bg-light-100"

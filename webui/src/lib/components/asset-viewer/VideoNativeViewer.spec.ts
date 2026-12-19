@@ -1,3 +1,4 @@
+import { fetchVideoCaptions } from '#lib/queries/video-speech.query.ts';
 import { factory } from '#test/common/factories.ts';
 import { getAssetInfo } from '@immich/sdk';
 import { render } from 'vitest-browser-svelte';
@@ -11,6 +12,7 @@ vi.mock('#lib/managers/media-capabilities-manager.svelte.ts', () => ({
   mediaCapabilitiesManager: { efficientLevels: vi.fn() },
 }));
 vi.mock('hls-video-element', () => ({}));
+vi.mock('#lib/queries/video-speech.query.ts', () => ({ fetchVideoCaptions: vi.fn().mockResolvedValue([]) }));
 // 将媒体控件替换为空实现，让测试只观察原片和 HLS 的选择。
 vi.mock('media-chrome/media-volume-range', () => ({}));
 vi.mock('media-chrome/media-controller', () => ({}));
@@ -21,9 +23,38 @@ vi.mock('@immich/sdk', async (importOriginal) => ({
 }));
 
 describe('VideoNativeViewer small video playback', () => {
+  it('shows timed captions as text and lets the viewer disable them', async () => {
+    vi.mocked(fetchVideoCaptions).mockResolvedValueOnce([
+      { ordinal: 1, startMs: 1230, endMs: 4200, text: '<b>hello</b> & world' },
+      { ordinal: 2, startMs: 4000, endMs: 3999, text: 'invalid' },
+    ]);
+    const { baseElement } = await mount();
+    await vi.waitFor(() => expect(baseElement.querySelector('video')).not.toBeNull());
+    const video = baseElement.querySelector('video')!;
+    video.dispatchEvent(new Event('loadedmetadata'));
+    await vi.waitFor(() => expect(video.textTracks[0]?.mode).toBe('showing'));
+    const track = video.textTracks[0];
+    expect(track.cues).toHaveLength(1);
+    const cue = track.cues![0] as VTTCue;
+    expect([cue.startTime, cue.endTime, cue.getCueAsHTML().textContent]).toEqual([1.23, 4.2, '<b>hello</b> & world']);
+    baseElement.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')!.click();
+    await vi.waitFor(() => expect(track.mode).toBe('disabled'));
+  });
+
+  it('keeps playback available when captions fail', async () => {
+    vi.mocked(fetchVideoCaptions).mockRejectedValueOnce(new Error('offline'));
+    const { baseElement } = await mount();
+    await vi.waitFor(() => expect(baseElement.querySelector('video')).not.toBeNull());
+    const video = baseElement.querySelector('video')!;
+    video.dispatchEvent(new Event('loadedmetadata'));
+    await vi.waitFor(() => expect(fetchVideoCaptions).toHaveBeenCalled());
+    expect(video.textTracks).toHaveLength(0);
+    expect(baseElement.querySelector('[role="alert"]')).toBeNull();
+  });
   beforeEach(() => {
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
     vi.mocked(getAssetInfo).mockReset();
+    vi.mocked(fetchVideoCaptions).mockClear();
   });
 
   afterEach(() => {

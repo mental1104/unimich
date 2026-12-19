@@ -460,6 +460,57 @@ test.describe('panorama video', () => {
     });
   }
 
+  test('tracks captions through seeking and silent gaps', async ({ page, data, context }) => {
+    const asset = factory.asset({ ownerId: data.user.id, type: AssetTypeEnum.Video, originalFileName: 'regular.mp4' });
+    data.addAssets(asset);
+    // Chromium 需要 Range 响应才能对合成视频执行真实跳转。
+    await context.route('**/api/assets/' + asset.id + '/original**', (route) => {
+      const start = Number(
+        route
+          .request()
+          .headers()
+          .range?.match(/bytes=(\d+)-/)?.[1] ?? 0,
+      );
+      return route.fulfill({
+        status: 206,
+        contentType: 'video/mp4',
+        body: video.subarray(start),
+        headers: {
+          'Accept-Ranges': 'bytes',
+          'Content-Range': 'bytes ' + start + '-' + (video.length - 1) + '/' + video.length,
+        },
+      });
+    });
+    await context.route('**/api/fork/assets/' + asset.id + '/captions', (route) =>
+      route.fulfill({
+        json: [
+          { ordinal: 1, startMs: 100, endMs: 900, text: '第一句' },
+          { ordinal: 2, startMs: 1500, endMs: 2600, text: '第二句' },
+        ],
+      }),
+    );
+    await page.goto(Route.viewAsset({ id: asset.id }));
+    const player = page.locator('video[slot="media"]');
+    await expect(page.getByRole('button', { name: 'media_chrome.captions' })).toHaveAttribute('aria-pressed', 'true');
+    for (const [time, expected] of [
+      [1.7, '第二句'],
+      [1.2, ''],
+      [0.3, '第一句'],
+    ] as const) {
+      await player.evaluate((el: HTMLVideoElement, seconds) => {
+        el.pause();
+        el.currentTime = seconds;
+      }, time);
+      await expect
+        .poll(() =>
+          player.evaluate(
+            (el: HTMLVideoElement) => (el.textTracks[0].activeCues?.[0] as VTTCue | undefined)?.text ?? '',
+          ),
+        )
+        .toBe(expected);
+    }
+  });
+
   /** 大视频详情直接请求未编辑原片，悬浮仍走预览接口。 */
   test('uses original video by default in details and preview on hover', async ({ page, data, api, app }) => {
     const asset = factory.asset({

@@ -84,6 +84,7 @@ var ErrMediaDuplicate = errors.New("media checksum already exists")
 
 // AssetReadStore 定义只读资产查询与资源权限，不把管理员权限当全局媒体访问许可。
 type AssetReadStore interface {
+	AssetCaptions(ctx context.Context, id string) ([]domain.SpeechMatch, error)
 	// CanReadMedia 在 ctx 下检查 userID 对 id 的 owner/album/partner 范围，elevated 只影响 owner 的锁定资产。
 	CanReadMedia(ctx context.Context, userID, id string, elevated bool) (bool, error)
 	// AssetDetail 在 ctx 下加载 id；viewerID 控制人物命名版本，tasks 控制账本加载，调用者必须已鉴权。

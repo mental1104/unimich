@@ -69,6 +69,7 @@ export class MockNetwork extends Dispatcher {
     await this.route(customCssPattern, (route) => route.fulfill({ body: '', contentType: 'text/css' }));
     await this.route(mapStylePattern, (route) => route.fulfill({ json: emptyMapStyle }));
     await this.route(apiPattern, (route, request) => this.handle(route, request));
+    await this.route(/\/api\/fork\/assets\/[^/]+\/captions$/, (route) => route.fulfill({ json: [] }));
   }
 
   async teardown() {

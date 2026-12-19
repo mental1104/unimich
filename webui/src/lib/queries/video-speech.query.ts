@@ -29,3 +29,16 @@ export const getSpeechQuery = () =>
     },
     retry: false,
   });
+
+export async function fetchVideoCaptions(
+  id: string,
+  signal: AbortSignal,
+): Promise<import('./unified-search.query.ts').SpeechMatches['cues']> {
+  const response = await fetch(getBaseUrl() + '/fork/assets/' + encodeURIComponent(id) + '/captions', {
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+  });
+  if (!response.ok) throw new Error('Video captions unavailable');
+  return response.json();
+}
