@@ -121,6 +121,8 @@ func (s *MediaStore) TagRuleProgress(ctx context.Context) (domain.TagRuleProgres
 
 // 与人物图谱相同的后台运行方式。无规则时只看小表，不扫描图库。
 func (s *MediaStore) StartTagEnrichment(ctx context.Context) {
+	s.discovery = make(chan discoveryRequest, 2)
+	go s.discoveryLoop(ctx)
 	go func() {
 		delay := time.Second
 		for {

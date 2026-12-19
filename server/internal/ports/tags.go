@@ -7,6 +7,7 @@ import (
 
 // TagStore 提供原标签树、闭包和媒体关联，不执行文件写入；ctx 取消须停止数据库操作。
 type TagStore interface {
+	DiscoverTags(context.Context, string) (domain.TagDiscovery, error)
 	TagRules
 	TagUsage(ctx context.Context, owner string) ([]domain.TagUsage, error)
 	// OwnedTagIDs 返回 userID 拥有的 ids 子集，空列表不查询。

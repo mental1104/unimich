@@ -43,3 +43,27 @@ func TestTagUsageHTTP(t *testing.T) {
 		}
 	}
 }
+
+func (f *usageRecorder) DiscoverTags(_ context.Context, owner string) (domain.TagDiscovery, error) {
+	f.owner = owner
+	return domain.TagDiscovery{}, nil
+}
+
+func TestDiscoverTagsHTTP(t *testing.T) {
+	f := &exploreRecorder{}
+	store := &usageRecorder{}
+	s := Server{identity: application.NewIdentity(f, nil, nil, nil), tags: application.NewTags(store, nil, nil, nil)}
+	r := chi.NewRouter()
+	s.tagRoutes(r)
+	f.permissions = []string{"tag.read", "asset.read", "asset.statistics", "userPreference.read"}
+	for _, status := range []int{403, 200} {
+		req := httptest.NewRequest("POST", "/api/fork/tags/discover?owner=other", nil)
+		req.Header.Set("x-api-key", "test")
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != status || status == 403 && store.owner != "" || status == 200 && (store.owner != "owner" || w.Header().Get("Cache-Control") != "private, no-store") {
+			t.Fatal(w.Code, store.owner)
+		}
+		f.permissions = append(f.permissions, "asset.view")
+	}
+}

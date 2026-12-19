@@ -307,3 +307,7 @@ func (s *Tags) RuleResults(ctx context.Context, a domain.Actor, id, after string
 func (s *Tags) RuleProgress(ctx context.Context) (domain.TagRuleProgress, error) {
 	return s.store.TagRuleProgress(ctx)
 }
+
+func (s *Tags) Discover(ctx context.Context, a domain.Actor) (domain.TagDiscovery, error) {
+	return s.store.DiscoverTags(ctx, a.User.ID)
+}

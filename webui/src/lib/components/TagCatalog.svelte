@@ -9,6 +9,7 @@
   import { Icon } from '@immich/ui';
   import { mdiAutoFix, mdiChevronDown, mdiMagnify, mdiPencilOutline, mdiTagOutline } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
+  import TagDiscovery from './TagDiscovery.svelte';
   import TagDuplicates from './TagDuplicates.svelte';
   import TagOrigin from './TagOrigin.svelte';
   import TagRules from './TagRules.svelte';
@@ -90,6 +91,7 @@
     ['linked', '智能相簿引用', catalog.isSuccess ? linked : '—'],
     ['free', '未被引用', catalog.isSuccess ? tags.length - linked : '—'],
     ['auto', '自动识别 · DAG', usage.isSuccess ? concepts.length + incubated.length : '—'],
+    ['discovery', 'DAG 发现', ''],
     ['duplicates', '重复与冗余', ''],
     ['rules', '富化规则', ''],
   ] as const);
@@ -114,7 +116,7 @@
       >
     {/each}
   </div>
-  {#if tab === 'duplicates'}<TagDuplicates
+  {#if tab === 'discovery'}<TagDiscovery />{:else if tab === 'duplicates'}<TagDuplicates
       {tags}
       albums={catalog.data?.presets}
       failed={catalog.isError}

@@ -15,6 +15,7 @@ var tagColorPattern = regexp.MustCompile(`^#?([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9
 // tagRoutes 注册原十个契约入口，API Key scope 与资源所有权分别检查。
 func (s *Server) tagRoutes(r chi.Router) {
 	s.enrichmentRoutes(r)
+	s.route(r, "POST", "/api/fork/tags/discover", "tag.read", false, s.discoverTags)
 	s.route(r, "GET", "/api/fork/tags/usage", "tag.read", false, s.tagUsage)
 	s.route(r, "POST", "/api/tags", "tag.create", false, s.createTag)
 	s.route(r, "GET", "/api/tags", "tag.read", false, s.listTags)
@@ -284,5 +285,20 @@ func (s *Server) tagUsage(w http.ResponseWriter, r *http.Request, actor domain.A
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	writeJSON(w, 200, usage)
+	return nil
+}
+
+func (s *Server) discoverTags(w http.ResponseWriter, r *http.Request, a domain.Actor) error {
+	for _, permission := range []string{"asset.read", "asset.view", "asset.statistics", "userPreference.read"} {
+		if e := s.identity.Authorize(a, permission, false); e != nil {
+			return e
+		}
+	}
+	result, e := s.tags.Discover(r.Context(), a)
+	if e != nil {
+		return e
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeJSON(w, 200, result)
 	return nil
 }
