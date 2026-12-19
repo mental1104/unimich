@@ -212,7 +212,8 @@ test('filters regular and smart albums by media and restores empty albums', asyn
   const bar = page.getByRole('group', { name: 'media_type', exact: true });
   const cards = page.locator('[data-group-album-id]');
   await expect(cards).toHaveCount(5);
-  expect(calls).toBe(0);
+  await expect(cards.filter({ hasText: 'Movies' }).getByTestId('album-total')).toHaveText('1');
+  expect(calls).toBe(1);
   await bar.getByText('videos', { exact: true }).click();
   await expect(cards).toHaveCount(3);
   await expect(cards.filter({ hasText: 'Clips' })).toHaveCount(1);

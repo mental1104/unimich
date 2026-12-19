@@ -148,6 +148,7 @@ export const createHandlers = (data: MockData): Handlers => {
       return { status: 204 };
     },
 
+    searchAssetStatistics: () => ({ json: { total: 0 } }),
     searchAssets: ({ body }) => ({ json: data.searchAssets(body) }),
 
     getAllSharedLinks: () => ({ json: data.sharedLinkList() }),

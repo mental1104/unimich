@@ -1,7 +1,9 @@
 <script lang="ts">
+  import AlbumCountBadge from '#lib/components/album-page/AlbumCountBadge.svelte';
   import AlbumShareBadge from '#lib/components/album-page/AlbumShareBadge.svelte';
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
+  import { getSmartAlbumCountQuery } from '#lib/queries/album-sort.query.ts';
   import { queryClient } from '#lib/queries/client.ts';
   import {
     getSearchPresetCoverQuery,
@@ -79,6 +81,10 @@
     () => ({ ...getSearchPresetCoverQuery(preset), enabled: visible }),
     () => queryClient,
   );
+  const total = createQuery(
+    () => ({ ...getSmartAlbumCountQuery(preset), enabled: visible && !list }),
+    () => queryClient,
+  );
   const coverId = $derived(cover.data);
 </script>
 
@@ -144,7 +150,7 @@
         </p>{/if}
     </div>
   </a>
-  <div class="absolute inset-e-2 top-2">
+  <div class="absolute inset-e-2 top-2 flex items-start gap-1">
     {#if selecting}<Checkbox
         id={'select-smart-' + preset.id}
         checked={selected}
@@ -159,6 +165,7 @@
           {items}
         />
       </div>{/if}
+    {#if !list && total.data !== undefined}<AlbumCountBadge count={total.data} />{/if}
   </div>
   {#if cover.isError}<button
       type="button"

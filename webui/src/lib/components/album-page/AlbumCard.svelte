@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AlbumCountBadge from '#lib/components/album-page/AlbumCountBadge.svelte';
   import AlbumCover from '#lib/components/album-page/AlbumCover.svelte';
   import AlbumShareBadge from '#lib/components/album-page/AlbumShareBadge.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -38,22 +39,25 @@
     : 'p-5'}"
   data-testid="album-card"
 >
-  {#if contextMenuItems}
-    <div
-      id="icon-{album.id}"
-      class="absolute inset-e-6 top-6 opacity-0 group-hover:opacity-100 focus-within:opacity-100"
-      data-testid="context-button-parent"
-    >
-      <ContextMenuButton
-        translations={{ open_menu: $t('show_album_options') }}
-        position="top-left"
-        variant="filled"
-        class="icon-white-drop-shadow"
-        items={contextMenuItems}
-      />
-    </div>
-  {/if}
+  <div class="absolute flex items-start gap-1 {compact ? 'inset-e-2 top-2' : 'inset-e-6 top-6'}">
+    {#if contextMenuItems}
+      <div
+        id="icon-{album.id}"
+        class="opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+        data-testid="context-button-parent"
+      >
+        <ContextMenuButton
+          translations={{ open_menu: $t('show_album_options') }}
+          position="top-left"
+          variant="filled"
+          class="icon-white-drop-shadow"
+          items={contextMenuItems}
+        />
+      </div>
+    {/if}
 
+    <AlbumCountBadge count={album.assetCount} />
+  </div>
   <AlbumCover {album} {preload} class="transition-all duration-300 hover:shadow-lg" />
 
   <div

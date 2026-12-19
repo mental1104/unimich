@@ -5,6 +5,7 @@ import { cancelUnifiedSearch, fetchUnifiedSearch, unifiedTextQuery } from '#lib/
 import { AlbumSortBy } from '#lib/stores/preferences.store.ts';
 import type { DirectoryAlbum } from '#lib/utils/album-directory.ts';
 import type { SmartAlbum } from '#lib/utils/album-utils.ts';
+import { ExecutorQueue } from '#lib/utils/executor-queue.ts';
 import { AssetVisibility, searchAssetStatistics, searchAssets, type AssetTypeEnum } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
@@ -49,7 +50,7 @@ async function rankedValue(query: SearchTerms, sort: string, signal: AbortSignal
 }
 
 async function metric(
-  album: SmartAlbum,
+  album: Pick<SmartAlbum, 'preset'>,
   sort: string,
   signal: AbortSignal,
   excludedPeople: string[],
@@ -78,6 +79,23 @@ async function metric(
   };
   const result = await searchAssets({ metadataSearchDto }, { signal });
   return Date.parse(result.assets.items[0]?.fileCreatedAt ?? '');
+}
+
+const countQueue = new ExecutorQueue({ concurrency: 3 });
+
+// 只按相册本身的规则统计，浏览时的星级和媒体筛选不改变封面总数。
+export function getSmartAlbumCountQuery(preset: SmartAlbum['preset']) {
+  const excludedPeople = personExclusionIds();
+  return queryOptions({
+    queryKey: ['smart-album-count', preset.id, preset.conditions, excludedPeople],
+    staleTime: 30_000,
+    retry: false,
+    queryFn: ({ signal }) =>
+      countQueue.addTask(() => {
+        signal.throwIfAborted();
+        return metric({ preset }, AlbumSortBy.ItemCount, signal, excludedPeople);
+      }),
+  });
 }
 
 export function getAlbumSortQuery(albums: SmartAlbum[], sort: string) {
