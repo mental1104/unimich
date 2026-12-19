@@ -75,7 +75,7 @@ func TestTagEnrichment(t *testing.T) {
 		t.Fatal(r)
 	}
 	other := "c81e728d-9d4c-2f63-af06-7f89cc14862c"
-	ids, e := s.TagRuleResults(ctx, other, r.ID, "")
+	ids, e := s.TagRuleResults(ctx, other, r.ID, "", false)
 	check(e)
 	if len(ids) != 0 || s.ChangeTagRule(ctx, other, r.ID, "delete") == nil {
 		t.Fatal("owner isolation")
@@ -110,4 +110,41 @@ func TestTagEnrichment(t *testing.T) {
 	if n != 1 {
 		t.Fatal(n)
 	}
+	exec(`ALTER TABLE tag_asset ADD PRIMARY KEY ("assetId","tagId");
+ CREATE TABLE fork_asset_tag_source("assetId" uuid,"tagId" uuid,source text,FOREIGN KEY("assetId","tagId") REFERENCES tag_asset ON DELETE CASCADE);
+ INSERT INTO tag VALUES(md5('6')::uuid,md5('1')::uuid)`)
+	d.AutoTag = true
+	d.Exclusive = true
+	d.Conditions = []byte(`{"anyOf":[{"mediaType":"image"},{"mediaType":"video"}]}`)
+	save()
+	first := list()
+	d.TagID = "1679091c-5a88-0faf-6fb5-e6087eb1b2dc"
+	d.Name = "B"
+	d.Conditions = []byte(`{"isFavorite":true}`)
+	save()
+	exec(`INSERT INTO asset(id,"ownerId",visibility,type,"isFavorite") SELECT md5(n::text)::uuid,md5(case when n=10 then '2' else '1' end)::uuid,case when n=11 then 'locked' else 'timeline' end,case when n=7 then 'VIDEO' else 'IMAGE' end,n=8 FROM generate_series(7,11)n;
+ INSERT INTO asset_job_status SELECT id,now() FROM asset WHERE id<>md5('9')::uuid AND id NOT IN (SELECT "assetId" FROM asset_job_status);
+ UPDATE asset_job_status SET "metadataExtractedAt"=now()`)
+	run()
+	count := func(want int) {
+		t.Helper()
+		check(p.QueryRow(ctx, `SELECT count(*) FROM fork_asset_tag_source WHERE source='rule'`).Scan(&n))
+		if n != want {
+			t.Fatalf("got %d links, expected %d", n, want)
+		}
+	}
+	count(1)
+	review, e := s.TagRuleResults(ctx, owner, first.ID, "", true)
+	check(e)
+	if len(review) != 1 || review[0] != "c9f0f895-fb98-ab91-59f5-1fd0297e236d" {
+		t.Fatal(review)
+	}
+	exec(`INSERT INTO asset_job_status VALUES(md5('9')::uuid,now());UPDATE fork_tag_rule SET due=now()`)
+	run()
+	count(2)
+	exec(`DELETE FROM tag_asset WHERE "assetId"=md5('7')::uuid;UPDATE fork_tag_rule SET due=now(),sweep=NULL`)
+	run()
+	count(1)
+	check(s.ChangeTagRule(ctx, owner, first.ID, "delete"))
+	count(1)
 }

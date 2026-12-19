@@ -24,6 +24,21 @@
   let draft = $state<Pick<Draft, 'conditions' | 'name'>>();
   let target = $state('');
   let history = $state(false);
+  let autoTag = $state(false);
+  let exclusive = $state(false);
+  let search = $state('');
+  let filter = $state('');
+  const visible = $derived(
+    (rules.data ?? []).filter((r) => {
+      const path = tags.find((t) => t.id === r.tagId)?.value ?? '';
+      if (filter === 'review' && (!r.autoTag || r.matches <= r.tagged)) return false;
+      if (filter === 'paused' && r.enabled && r.failures < 3) return false;
+      if (filter === 'auto' && !r.autoTag) return false;
+      return (r.name + ' ' + path + ' ' + JSON.stringify(r.conditions))
+        .toLowerCase()
+        .includes(search.trim().toLowerCase());
+    }),
+  );
   let preview = $state<Preview>();
   let busy = $state(false);
   let error = $state('');
@@ -40,6 +55,8 @@
         if (rule) {
           target = tags.find((t) => t.id === rule.tagId)?.value ?? '';
           history = false;
+          autoTag = rule.autoTag ?? false;
+          exclusive = rule.exclusive ?? false;
         }
         draft = { name, conditions };
         preview = undefined;
@@ -63,13 +80,17 @@
   function submit(save: boolean) {
     return perform(async () => {
       if (!draft || !tag || (save && !preview)) return;
-      const result = await submitRule({ ...draft, tagId: tag.id, history }, save ? preview?.revision : undefined);
+      const result = await submitRule(
+        { ...draft, tagId: tag.id, history, autoTag, exclusive: autoTag && exclusive },
+        save ? preview?.revision : undefined,
+      );
       if (!save) {
         preview = result;
         return;
       }
       draft = undefined;
       target = '';
+      autoTag = exclusive = false;
       history = false;
       preview = undefined;
       await rules.refetch();
@@ -91,7 +112,7 @@
         matches = [];
         return;
       }
-      const page = await ruleMatches(id, append ? matches.at(-1) : '');
+      const page = await ruleMatches(id, append ? matches.at(-1) : '', filter === 'review');
       opened = id;
       more = page.length === 60;
       matches = append ? [...matches, ...page] : page;
@@ -116,9 +137,10 @@
 
 <fieldset disabled={busy} class="my-5 flex min-w-0 flex-col gap-4">
   <div class="flex flex-col gap-4 rounded-2xl border border-current/10 p-5">
-    <h2 class="text-lg font-semibold">注册富化规则</h2>
+    <h2 class="text-lg font-semibold">设置自动打标</h2>
     <p class="opacity-75">
-      元数据提取完成后，按条件匹配自己时间线上的素材。结果只在规则下展示，不写入正式标签，也不改变智能相簿。
+      元数据就绪后由 DAG
+      匹配照片和视频。观察模式只记录命中。自动打标仅写入注册后新入库的素材，暂停和删除都保留已写入的标签。
     </p>
     <div class="flex flex-wrap items-center gap-3">
       <button type="button" onclick={() => edit()}>{draft ? '修改条件' : '设置匹配条件'}</button>
@@ -146,10 +168,23 @@
     <label class="flex items-center gap-2"
       ><input
         type="checkbox"
-        bind:checked={history}
-        onchange={() => (preview = undefined)}
-      />包含历史素材（默认仅处理注册后入库的素材）</label
+        bind:checked={autoTag}
+        onchange={() => {
+          history = false;
+          preview = undefined;
+        }}
+      />自动打标 · 仅新增</label
     >
+    {#if autoTag}<label class="flex items-center gap-2"
+        ><input type="checkbox" bind:checked={exclusive} onchange={() => (preview = undefined)} />作品互斥 ·
+        同时命中多个作品时留待复核</label
+      >{:else}<label class="flex items-center gap-2"
+        ><input
+          type="checkbox"
+          bind:checked={history}
+          onchange={() => (preview = undefined)}
+        />包含历史素材（默认仅处理注册后入库的素材）</label
+      >{/if}
     {#if preview}
       <div class="rounded-xl bg-current/5 p-3" aria-live="polite">
         <p class="mb-2">
@@ -173,11 +208,35 @@
     </div>
   </div>
   {#if error}<p role="alert" class="text-red-500">{error}</p>{/if}
-  <h2 class="font-semibold">我的规则 · {rules.data?.length ?? 0}</h2>
+  <h2 class="font-semibold">我的规则 · {visible.length} / {rules.data?.length ?? 0}</h2>
+  <div class="flex flex-wrap gap-3">
+    <input
+      type="search"
+      aria-label="搜索规则"
+      placeholder="搜索标签、规则、文件名前缀或目录"
+      class="min-w-48 flex-1 rounded-xl border border-current/20 bg-transparent px-3 py-2"
+      bind:value={search}
+    />
+    <select
+      aria-label="规则状态"
+      class="rounded-xl border border-current/20 bg-transparent p-2"
+      bind:value={filter}
+      onchange={() => {
+        opened = '';
+        matches = [];
+      }}
+    >
+      <option value="">全部规则</option><option value="auto">自动打标</option><option value="review">待复核</option
+      ><option value="paused">暂停或失败</option>
+    </select>
+  </div>
+  {#if filter === 'review'}<p>
+      命中但没有正式标签的素材包括作品冲突和已手动移除的标签。点击缩略图可在详情中确认标签。
+    </p>{/if}
   {#if rules.isError}<p role="alert">无法读取规则，请稍后刷新。</p>
   {:else if rules.isPending}正在加载…
   {:else}
-    {#each rules.data ?? [] as rule (rule.id)}
+    {#each visible as rule (rule.id)}
       <section class="flex flex-col gap-3 rounded-xl border border-current/10 p-4">
         <div class="flex flex-wrap items-center gap-2">
           {#if rule.dagNode === 'enrichment' && rule.matches > 0}<TagOrigin />{/if}<strong>{rule.name}</strong> → {tags.find(
@@ -185,7 +244,7 @@
           )?.value ?? '标签已移除'}
         </div>
         <p class="opacity-75">
-          {rule.enabled
+          {rule.autoTag ? '自动打标' : '观察'}{rule.exclusive ? ' · 作品互斥' : ''} · {rule.enabled
             ? rule.failures >= 3
               ? '执行失败，等待重试'
               : rule.failures
@@ -197,9 +256,22 @@
             ? ' · 上次检查 ' + new Date(rule.checked).toLocaleString()
             : ''}
         </p>
+        {#if rule.autoTag}<p>
+            已带标签 {rule.tagged} · 待复核 {rule.matches - rule.tagged} · 从 {new Date(rule.created).toLocaleString()} 起入库
+          </p>{/if}
+        <details>
+          <summary class="cursor-pointer">查看匹配条件</summary>
+          <pre class="mt-2 whitespace-pre-wrap break-all rounded-lg bg-current/5 p-3 text-xs">{JSON.stringify(
+              rule.conditions,
+              null,
+              2,
+            )}</pre>
+        </details>
         <div class="flex flex-wrap gap-2">
           <button type="button" onclick={() => show(rule.id)}
-            >{opened === rule.id ? '收起' : '查看匹配'} · {rule.matches}</button
+            >{opened === rule.id ? '收起' : filter === 'review' ? '查看待复核' : '查看匹配'} · {filter === 'review'
+              ? rule.matches - rule.tagged
+              : rule.matches}</button
           >
           <button type="button" onclick={() => edit(rule)}>查看条件并复制</button>
           <button type="button" onclick={() => change(rule, rule.enabled ? 'pause' : 'resume')}
@@ -213,7 +285,7 @@
           {#if more}<button type="button" onclick={() => show(rule.id, true)}>加载更多</button>{/if}
         {/if}
       </section>
-    {:else}<p class="opacity-70">尚未注册规则。</p>{/each}
+    {:else}<p class="opacity-70">没有符合条件的规则。</p>{/each}
   {/if}
 </fieldset>
 

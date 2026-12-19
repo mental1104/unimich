@@ -55,3 +55,48 @@ test('富化规则预览与注册分离，切换历史范围后需要重新预�
   await click('暂停');
   await expect(page.getByText(/已暂停/)).toBeVisible();
 });
+
+test('自动打标只接收新增，按前缀查找规则并单独复核缺少标签的命中', async ({ page, context, api, data }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  const time = '2026-12-01T00:00:00Z';
+  data.addTags([{ id: '1', name: '测试', value: '测试', createdAt: time, updatedAt: time }]);
+  for (const path of ['tags/usage', 'album-categories', 'search-presets/catalog']) {
+    await context.route('**/api/fork/' + path, (r) =>
+      r.fulfill({ json: path === 'tags/usage' ? [] : { categories: [], groups: [], folders: [], presets: [] } }),
+    );
+  }
+  await context.route('**/api/fork/tag-rules', (r) =>
+    r.fulfill({
+      json: [
+        {
+          id: 'r',
+          tagId: '1',
+          conditions: { fileName: { operator: 'startsWith', values: ['01234_'] } },
+          name: '测试游戏',
+          history: false,
+          autoTag: true,
+          exclusive: true,
+          created: time,
+          matches: 6,
+          tagged: 5,
+          enabled: true,
+          failures: 0,
+        },
+      ],
+    }),
+  );
+  await context.route('**/api/fork/tag-rules/r/matches**', (r) => r.fulfill({ json: [] }));
+  await page.goto(Route.tags());
+  await page.getByRole('button', { name: '富化规则', exact: true }).click();
+  await page.getByLabel(/包含历史素材/).check();
+  await page.getByLabel('自动打标 · 仅新增').check();
+  await expect(page.getByLabel(/包含历史素材/)).toHaveCount(0);
+  await page.getByLabel('搜索规则').fill('abc');
+  await expect(page.getByText('测试游戏')).toHaveCount(0);
+  await page.getByLabel('搜索规则').fill('01234_');
+  await expect(page.getByText('测试游戏')).toBeVisible();
+  await page.getByLabel('规则状态').selectOption('review');
+  const req = page.waitForRequest('**/matches?after=&pending=true');
+  await page.getByRole('button', { name: '查看待复核 · 1' }).click();
+  await req;
+});

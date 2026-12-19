@@ -44,6 +44,6 @@ type TagRules interface {
 	ListTagRules(context.Context, string) ([]domain.TagRule, error)
 	PreviewTagRule(context.Context, string, domain.TagRuleDraft, bool) (domain.TagRulePreview, error)
 	ChangeTagRule(context.Context, string, string, string) error
-	TagRuleResults(context.Context, string, string, string) ([]string, error)
+	TagRuleResults(context.Context, string, string, string, bool) ([]string, error)
 	TagRuleProgress(context.Context) (domain.TagRuleProgress, error)
 }

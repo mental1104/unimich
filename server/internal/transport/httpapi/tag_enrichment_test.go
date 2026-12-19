@@ -43,6 +43,9 @@ func TestTagEnrichmentHTTP(t *testing.T) {
 		{nil, body, "/preview", 401}, {perms[:4], body, "/preview", 403}, {perms, body, "", 403},
 		{perms, strings.Replace(body, "eccb", "1234", 1), "/preview", 400},
 		{perms, strings.Replace(body, `"mediaType":"image"`, `"anyOf":[{"isArchive":true}]`, 1), "/preview", 400},
+		{perms, strings.Replace(body, `"name"`, `"autoTag":true,"history":true,"name"`, 1), "/preview", 400},
+		{perms, strings.Replace(body, `"name"`, `"autoTag":true,"name"`, 1), "/preview", 403},
+		{append(perms, "tag.asset"), strings.Replace(body, `"name"`, `"autoTag":true,"name"`, 1), "/preview", 200},
 		{perms, body, "/preview", 200},
 	} {
 		f.permissions = tc.permissions
@@ -56,7 +59,7 @@ func TestTagEnrichmentHTTP(t *testing.T) {
 			t.Fatal(tc, w.Code, w.Body.String())
 		}
 	}
-	if store.calls != 1 {
+	if store.calls != 2 {
 		t.Fatal(store.calls)
 	}
 }

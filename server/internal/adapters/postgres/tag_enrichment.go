@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"strings"
@@ -27,6 +28,17 @@ func (s *MediaStore) enrichmentFilter(owner string, raw []byte) (searchSQL, erro
 
 func (s *MediaStore) PreviewTagRule(ctx context.Context, owner string, d domain.TagRuleDraft, save bool) (domain.TagRulePreview, error) {
 	var v domain.TagRulePreview
+	raw := d.Conditions
+	if d.AutoTag {
+		if d.History {
+			return v, &domain.Fault{Kind: domain.Invalid, Message: "Automatic tagging requires new assets"}
+		}
+		var err error
+		raw, err = json.Marshal(autoFilter{Auto: true, Exclusive: d.Exclusive, Filter: d.Conditions})
+		if err != nil {
+			return v, err
+		}
+	}
 	b, e := s.enrichmentFilter(owner, d.Conditions)
 	if e != nil {
 		return v, e
@@ -45,7 +57,7 @@ func (s *MediaStore) PreviewTagRule(ctx context.Context, owner string, d domain.
  WHERE `+enrichmentVisible+` AND `+strings.Join(b.conditions, " AND ")+`)
  SELECT count(*),count(*) FILTER(WHERE existing),
  ARRAY(SELECT id::text FROM hits ORDER BY taken DESC,id LIMIT 12),
- encode(sha256(convert_to(concat_ws('|',$1::uuid,`+tag+`::uuid,`+b.bind(d.Conditions)+`::jsonb,`+b.bind(d.History)+`::boolean,
+ encode(sha256(convert_to(concat_ws('|',$1::uuid,`+tag+`::uuid,`+b.bind(raw)+`::jsonb,`+b.bind(d.History)+`::boolean,
  string_agg(id::text,',' ORDER BY id)),'UTF8')),'hex') FROM hits`, b.args...).Scan(&v.Count, &v.Existing, &v.Samples, &v.Revision)
 	if e != nil || !save {
 		return v, e
@@ -54,7 +66,7 @@ func (s *MediaStore) PreviewTagRule(ctx context.Context, owner string, d domain.
 		return v, &domain.Fault{Kind: domain.Conflict, Message: "Preview changed"}
 	}
 	result, e := tx.Exec(ctx, `INSERT INTO fork_tag_rule(owner,tag,name,conditions,history,created)
- SELECT $1,id,$3,$4,$5,clock_timestamp() FROM tag WHERE id=$2 AND "userId"=$1 ON CONFLICT DO NOTHING`, owner, d.TagID, d.Name, d.Conditions, d.History)
+ SELECT $1,id,$3,$4,$5,clock_timestamp() FROM tag WHERE id=$2 AND "userId"=$1 ON CONFLICT DO NOTHING`, owner, d.TagID, d.Name, raw, d.History)
 	if e != nil {
 		return v, e
 	}
@@ -65,7 +77,9 @@ func (s *MediaStore) PreviewTagRule(ctx context.Context, owner string, d domain.
 }
 
 func (s *MediaStore) ListTagRules(ctx context.Context, owner string) ([]domain.TagRule, error) {
-	rows, e := s.pool.Query(ctx, `SELECT r.id::text,r.name,r.tag::text,r.conditions,r.history,r.enabled,r.checked,r.failures,
+	rows, e := s.pool.Query(ctx, `SELECT r.id::text,r.name,r.tag::text,coalesce(r.conditions->'filter',r.conditions),r.created,
+ coalesce(r.conditions->>'autoTag'='true',false),coalesce(r.conditions->>'exclusive'='true',false),r.history,r.enabled,r.checked,r.failures,
+ (SELECT count(*) FROM fork_tag_match m JOIN tag_asset ta ON ta."tagId"=r.tag AND ta."assetId"=m.asset JOIN asset ON asset.id=m.asset JOIN asset_job_status j ON j."assetId"=asset.id WHERE m.rule=r.id AND `+enrichmentVisible+`),
  (SELECT count(*) FROM fork_tag_match m JOIN asset ON asset.id=m.asset JOIN asset_job_status j ON j."assetId"=asset.id
  WHERE m.rule=r.id AND `+enrichmentVisible+`) FROM fork_tag_rule r WHERE r.owner=$1 ORDER BY r.created DESC,r.id`, owner)
 	if e != nil {
@@ -75,10 +89,10 @@ func (s *MediaStore) ListTagRules(ctx context.Context, owner string) ([]domain.T
 	out := []domain.TagRule{}
 	for rows.Next() {
 		var v domain.TagRule
-		if e = rows.Scan(&v.ID, &v.Name, &v.TagID, &v.Conditions, &v.History, &v.Enabled, &v.Checked, &v.Failures, &v.Matches); e != nil {
+		if e = rows.Scan(&v.ID, &v.Name, &v.TagID, &v.Conditions, &v.Created, &v.AutoTag, &v.Exclusive, &v.History, &v.Enabled, &v.Checked, &v.Failures, &v.Tagged, &v.Matches); e != nil {
 			return nil, e
 		}
-		// 注册与预览不代表已孵化，实际匹配独立于 tag_asset。
+		// 已手动移除或互斥冲突的命中仍可复核。
 		if v.Matches > 0 {
 			v.DAGNode = "enrichment"
 		}
@@ -86,10 +100,10 @@ func (s *MediaStore) ListTagRules(ctx context.Context, owner string) ([]domain.T
 	}
 	return out, rows.Err()
 }
-func (s *MediaStore) TagRuleResults(ctx context.Context, owner, id, after string) ([]string, error) {
+func (s *MediaStore) TagRuleResults(ctx context.Context, owner, id, after string, pending bool) ([]string, error) {
 	rows, e := s.pool.Query(ctx, `SELECT asset.id::text FROM fork_tag_match m JOIN fork_tag_rule r ON r.id=m.rule
  JOIN asset ON asset.id=m.asset JOIN asset_job_status j ON j."assetId"=asset.id
- WHERE r.owner=$1 AND r.id=$2 AND ($3::text='' OR asset.id>NULLIF($3::text,'')::uuid) AND `+enrichmentVisible+` ORDER BY asset.id LIMIT 60`, owner, id, after)
+ WHERE r.owner=$1 AND r.id=$2 AND (NOT $4::boolean OR NOT EXISTS(SELECT 1 FROM tag_asset ta WHERE ta."tagId"=r.tag AND ta."assetId"=asset.id)) AND ($3::text='' OR asset.id>NULLIF($3::text,'')::uuid) AND `+enrichmentVisible+` ORDER BY asset.id LIMIT 60`, owner, id, after, pending)
 	if e != nil {
 		return nil, e
 	}
@@ -169,7 +183,14 @@ func (s *MediaStore) enrichNext(ctx context.Context) (bool, error) {
 	if e != nil {
 		return true, e
 	}
-	e = s.enrichBatch(ctx, sub, id, owner, raw)
+	var mode autoFilter
+	if e = json.Unmarshal(raw, &mode); e == nil {
+		if mode.Auto {
+			e = s.applyAutoTags(ctx, sub, owner, &id)
+		} else {
+			e = s.enrichBatch(ctx, sub, id, owner, raw)
+		}
+	}
 	if e != nil {
 		if rollback := sub.Rollback(ctx); rollback != nil {
 			return true, rollback

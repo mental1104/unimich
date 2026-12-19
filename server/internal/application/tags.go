@@ -301,8 +301,8 @@ func (s *Tags) PreviewRule(ctx context.Context, a domain.Actor, d domain.TagRule
 func (s *Tags) ChangeRule(ctx context.Context, a domain.Actor, id, action string) error {
 	return s.store.ChangeTagRule(ctx, a.User.ID, id, action)
 }
-func (s *Tags) RuleResults(ctx context.Context, a domain.Actor, id, after string) ([]string, error) {
-	return s.store.TagRuleResults(ctx, a.User.ID, id, after)
+func (s *Tags) RuleResults(ctx context.Context, a domain.Actor, id, after string, pending bool) ([]string, error) {
+	return s.store.TagRuleResults(ctx, a.User.ID, id, after, pending)
 }
 func (s *Tags) RuleProgress(ctx context.Context) (domain.TagRuleProgress, error) {
 	return s.store.TagRuleProgress(ctx)

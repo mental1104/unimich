@@ -6,6 +6,8 @@ import (
 )
 
 type TagRuleDraft struct {
+	AutoTag    bool            `json:"autoTag,omitempty"`
+	Exclusive  bool            `json:"exclusive,omitempty"`
 	Name       string          `json:"name"`
 	TagID      string          `json:"tagId"`
 	Conditions json.RawMessage `json:"conditions"`
@@ -13,7 +15,9 @@ type TagRuleDraft struct {
 	Preview    string          `json:"preview,omitempty"`
 }
 type TagRule struct {
-	DAGNode string `json:"dagNode,omitempty"`
+	Tagged  int64     `json:"tagged"`
+	Created time.Time `json:"created"`
+	DAGNode string    `json:"dagNode,omitempty"`
 	TagRuleDraft
 	ID       string     `json:"id"`
 	Enabled  bool       `json:"enabled"`

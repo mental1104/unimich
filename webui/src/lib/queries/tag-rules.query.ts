@@ -2,7 +2,14 @@ import type { SearchPresetConditions } from '#lib/utils/search-presets.ts';
 import { getBaseUrl } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
-export type Draft = { name: string; tagId: string; conditions: SearchPresetConditions; history: boolean };
+export type Draft = {
+  name: string;
+  tagId: string;
+  conditions: SearchPresetConditions;
+  history: boolean;
+  autoTag?: boolean;
+  exclusive?: boolean;
+};
 export type Rule = Draft & {
   dagNode?: 'enrichment';
   id: string;
@@ -10,6 +17,8 @@ export type Rule = Draft & {
   checked: string | null;
   failures: number;
   matches: number;
+  tagged: number;
+  created: string;
 };
 export type Preview = { count: number; existing: number; samples: string[]; revision: string };
 export type RuleProgress = { total: number; enabled: number; failed: number; due: number; last: string | null };
@@ -51,5 +60,5 @@ export const changeRule = (id: string, action: 'pause' | 'resume' | 'retry' | 'd
   request<void>(base + '/' + id + (action === 'delete' ? '' : '/' + action), {
     method: action === 'delete' ? 'DELETE' : 'POST',
   });
-export const ruleMatches = (id: string, after = '') =>
-  request<string[]>(base + '/' + id + '/matches?after=' + encodeURIComponent(after));
+export const ruleMatches = (id: string, after = '', pending = false) =>
+  request<string[]>(base + '/' + id + '/matches?after=' + encodeURIComponent(after) + (pending ? '&pending=true' : ''));

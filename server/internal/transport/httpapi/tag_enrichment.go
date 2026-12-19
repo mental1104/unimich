@@ -80,7 +80,7 @@ func (s *Server) enrichment(w http.ResponseWriter, r *http.Request, a domain.Act
 		if after != "" && !validID(after) {
 			return invalidBody()
 		}
-		v, e := s.tags.RuleResults(ctx, a, id, after)
+		v, e := s.tags.RuleResults(ctx, a, id, after, r.URL.Query().Get("pending") == "true")
 		if e != nil {
 			return e
 		}
@@ -93,6 +93,17 @@ func (s *Server) enrichment(w http.ResponseWriter, r *http.Request, a domain.Act
 			cmd = "delete"
 		} else if !oneOf(cmd, "pause", "resume", "retry") {
 			return invalidBody()
+		}
+		if err := s.identity.Authorize(a, "tag.asset", false); err != nil {
+			rules, e := s.tags.Rules(ctx, a)
+			if e != nil {
+				return e
+			}
+			for _, rule := range rules {
+				if strings.EqualFold(rule.ID, id) && rule.AutoTag {
+					return err
+				}
+			}
 		}
 		if e := s.tags.ChangeRule(ctx, a, id, cmd); e != nil {
 			return e
@@ -110,6 +121,14 @@ func (s *Server) enrichment(w http.ResponseWriter, r *http.Request, a domain.Act
 	save := !strings.HasSuffix(r.URL.Path, "/preview")
 	if d.Name == "" || utf8.RuneCountInString(d.Name) > 100 || !validID(d.TagID) || save && len(d.Preview) != 64 {
 		return invalidBody()
+	}
+	if (d.AutoTag && d.History) || (d.Exclusive && !d.AutoTag) {
+		return invalidBody()
+	}
+	if d.AutoTag {
+		if err := s.identity.Authorize(a, "tag.asset", false); err != nil {
+			return err
+		}
 	}
 	if _, err := SmartShareFilter(d.Conditions); err != nil || !enrichmentFields(d.Conditions) {
 		return invalidBody()

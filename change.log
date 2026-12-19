@@ -1,3 +1,9 @@
+2026-12-19 | 标签管理与仅新增的 DAG 自动打标
+- 从 dev a9b82ef0d 开发，未同步上游。对照官方 v3.4.2 tag.repository.ts 和 tag.service.ts，保留 Fork 的元数据富化节点、标签来源与观察模式。Go postgres/tag_auto.go、tag_enrichment.go 和标签域、端口、应用及 HTTP 层支持按账号汇总候选、入库下界、互斥复核、手动移除后同规则不补写。沿用现有关系表，无迁移，正式模式禁止历史范围，不改原件和侧车文件。
+- Web TagRules、tag-rules.query 和中型测试覆盖规则搜索、自动与观察模式、待复核分页。自定义 /api/fork/tag-rules 增加可选字段和 pending 参数，正式操作检查 tag.asset。官方 OpenAPI 和 SDK 未收录该自定义接口，未修改官方契约和原生客户端。
+- Linux 隔离 PostgreSQL 17 的 TestTagEnrichment、权限及过滤测试、额外批量样例及失败恢复、go vet、Web 构建与 Playwright Chromium 模拟接口 5 项通过。ESLint 有一条类排序提示。全量 Svelte 检查仍有搜索管理器和照片、视频页面测试的 4 个既有错误，与前次日志相同，本次文件无诊断。未验证真实账户新增上传、Safari 或原生客户端。
+- Mac 构建 a9b82ef0d 加本轮修改，NAS linux/amd64 autotag-1219-r1 配置摘要 a2d66362cce1，Web 入口 8eba731e1732。生产健康、入口、匿名 401、自动规则多轮执行和既有标签关系不变已核验。回退先停用自动规则再恢复旧 API 和 Web，旧实现不识别正式模式条件封装。保留历史命中和已写入标签，不批量撤销。
+
 2026-12-19 | Unimich API 直方图与 Grafana 性能看板
 - 基于 dev 7f2f16cc1，沿用官方 v3.4.2，未同步上游。参考上游 telemetry.repository.ts 和 docker/prometheus.yml。Go app/run、observability/http、http_metrics 和 go.mod/sum 复用 Chi 路由模板、响应与取消分类，接入 Prometheus Go 客户端独立注册表。可选 Bearer 保护的 GET /metrics 与业务端口共用，未配置保持原行为。无业务 API、数据库、SDK、Web 或原生修改，官方客户端及原生未验证。
 - docker/monitoring 保存采集任务、看板和部署说明。Mac mini 内置盘构建 linux/amd64，NAS apimon-1219-r1 摘要 7e462cfd123c，健康、二进制、入口、匿名指标与业务 401 通过。Mac observability 包通过，app 原生编译依赖 Linux 系统调用，改用 Linux 交叉编译、隔离容器定向观测测试和 go vet 通过，app 定向模式无匹配用例。测试覆盖令牌、方法、流式分类、5xx 和敏感标签排除。
