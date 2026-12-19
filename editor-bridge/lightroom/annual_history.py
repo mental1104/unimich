@@ -3,7 +3,7 @@ import math
 import re
 import uuid
 
-LABELS = dict(ColorGradeMidtoneHue='中间调色相', ColorGradeMidtoneSat='中间调饱和度',
+LABELS = dict(AutoLateralCA='自动去色差', EnableMaskGroupBasedCorrections='局部蒙版', ColorGradeMidtoneHue='中间调色相', ColorGradeMidtoneSat='中间调饱和度',
               GrainAmount='颗粒数量', GrainSize='颗粒大小', GrainFrequency='颗粒粗糙度', SplitToningBalance='色彩平衡',
               Exposure2012='曝光', Contrast2012='对比度', Highlights2012='高光',
               Shadows2012='阴影', Whites2012='白色色阶', Blacks2012='黑色色阶',
@@ -17,6 +17,8 @@ for channel, name in zip('Red Orange Yellow Green Aqua Blue Purple Magenta'.spli
     for kind, label in [('Hue', '色相'), ('Saturation', '饱和度'), ('Luminance', '明亮度')]:
         LABELS[kind+'Adjustment'+channel] = ('洋红' if name == '洋' else name)+'色'+label
 CROP = ('CropLeft', 'CropTop', 'CropRight', 'CropBottom')
+LOCAL_LABELS = dict(CurveRefineSaturation='曲线饱和度微调', Sharpness='锐化', LuminanceNoise='明亮度降噪',
+                    Moire='摩尔纹', Defringe='去边', Hue='色相', ToningHue='着色色相', ToningSaturation='着色饱和度')
 
 
 def preferred(candidates):
@@ -29,18 +31,57 @@ def preferred(candidates):
                                      r['fileSizeInByte']))
 
 
-def number(v):
+def number(v, *, exact=False):
     if isinstance(v, bool):
         return '开' if v else '关'
     if not isinstance(v, (float, int)) or not math.isfinite(v):
         raise ValueError('Invalid Lightroom value')
-    return f'{v:.6g}'
+    return str(v) if exact else f'{v:.6g}'
+
+
+def mask_text(mask):
+    kind = mask['What']
+    if kind == 'Mask/CircularGradient':
+        name = '径向渐变'
+        fields = [('Left', '左'), ('Top', '上'), ('Right', '右'), ('Bottom', '下'),
+                  ('Angle', '角度'), ('Flipped', '翻转'), ('Midpoint', '中点'), ('Roundness', '圆度')]
+    elif kind == 'Mask/Gradient':
+        name = '线性渐变'
+        fields = [('FullX', '全效 X'), ('FullY', '全效 Y'), ('ZeroX', '零效 X'), ('ZeroY', '零效 Y')]
+    else:
+        name = mask.get('MaskName') or kind
+        fields = []
+    fields.append(('Feather', '羽化'))
+    parts = [label+' '+number(mask[key], exact=True) for key, label in fields if key in mask]
+    if mask.get('MaskActive') is False:
+        parts.append('已停用')
+    if mask.get('MaskInverted'):
+        parts.append('已反相')
+    return name + ('（'+'、'.join(parts)+'）' if parts else '')
+
+
+def correction_text(group, index):
+    name = group.get('CorrectionName') or f'蒙版组 {index}'
+    parts = [mask_text(mask) for mask in group['CorrectionMasks']]
+    if group.get('CorrectionActive') is False:
+        parts.append('已停用')
+    if 'CorrectionAmount' in group:
+        parts.append('组强度 '+number(group['CorrectionAmount'], exact=True))
+    for key, value in group.items():
+        if key.startswith('Local') and value != 0:
+            field = key[5:]
+            label = LOCAL_LABELS.get(field, LABELS.get(field, key))
+            parts.append('局部'+label+' '+number(value, exact=True))
+    return '「'+name+'」'+'、'.join(parts)
 
 
 def settings_text(values):
     parts = []
     for k, v in values.items():
-        if k not in CROP:
+        if k == 'MaskGroupBasedCorrections':
+            groups = [correction_text(group, i) for i, group in enumerate(v, 1)]
+            parts.append('蒙版组（SDK 原始坐标与参数）'+'，'.join(groups) if groups else '无蒙版组')
+        elif k not in CROP:
             parts.append(LABELS.get(k, k)+' '+number(v)+(' EV' if k == 'Exposure2012' else ''))
     edges = [name+' '+number(values[k]*100)+'%' for name, k in zip('左上右下', CROP) if k in values]
     if edges:

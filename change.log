@@ -1,3 +1,7 @@
+2026-12-19 | 让 Lightroom 成片说明保留局部光影操作
+- 基于 dev 536789ea6，沿用 Immich v3.4.2 及 Remmich 86410ce84。选片器年度历史按 SDK 批次记录径向与线性渐变的位置、羽化、强度和局部调整值，同时保留完整结构与身份信息供恢复。局部曝光保留 SDK 数值，不换算为全局 EV。
+- 历史及提交测试共 10 项通过。真实 NEF 三组蒙版经 Lightroom 恢复与重导后参数一致，解码像素每通道差异最大 4 级。无需修改 API、数据库或移动客户端。回退时保留已有描述和工程数据，旧格式化程序不能处理含蒙版的新记录。其他形状仅记录类型及局部参数，未验证 AI 蒙版恢复。
+
 2026-12-19 | LrC 成片筛选兼容年度回传
 - 基于 dev 4a7f70061，沿用 Immich v3.4.2 与 Remmich 86410ce84。Fork 筛选继续识别旧版 other 与 Lightroom Classic，新增年度选片器 lightroom 与 LR 编辑 UUID、摘要的组合。仅匹配同账号已提交的成片图片，保留原片、描述、版本树及去重凭据，不改 API 或表结构。
 - Linux amd64 隔离 PostgreSQL 17 验证 EditorResultMembership、PhotoVersionsOverThree、EditorResultPreset 和 VersionCountPreset，go vet 通过。部署 lrcmarker-1219-r1 后健康检查通过，按线上相簿条件只读核对已验收的年度成片无缺失。尚未在用户登录界面验收。
