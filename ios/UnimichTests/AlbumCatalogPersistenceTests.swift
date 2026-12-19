@@ -5,6 +5,7 @@ import Testing
 
 private actor RecordingAlbumIndexSource: AlbumReading, TimelineReading {
     private let source: PreviewAlbumReader
+    private(set) var directoryRequests = 0
     private(set) var bucketRequests = 0
     private var changedAlbumID: String?
     @MainActor init() {
@@ -12,6 +13,7 @@ private actor RecordingAlbumIndexSource: AlbumReading, TimelineReading {
     }
 
     func albums() async throws -> [AlbumSummary] {
+        directoryRequests += 1
         var albums = try await source.albums()
         if let index = albums.firstIndex(where: { $0.id == changedAlbumID }) {
             albums[index].lastModifiedAssetTimestamp = Date(timeIntervalSince1970: 2_000_000_000)
@@ -67,6 +69,49 @@ struct AlbumCatalogPersistenceTests {
         #expect(await controller.priorityIDs(account: scope, run: 3).isEmpty)
         controller.clear()
         #expect(await controller.priorityIDs(account: scope, run: 4).isEmpty)
+    }
+
+    @Test func automaticDirectoryResumesOnceAndRespectsPauseAndClear() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let scope = MediaAccountScope(session: .fixture)
+        let db = SQLiteLibraryIndexStore(databaseURL: directory.appending(path: "index.sqlite3"))
+        try await db.prepare(scope: scope)
+        let source = RecordingAlbumIndexSource()
+        let suite = "album-index-tests-\(UUID().uuidString)"
+        let preferences = try #require(UserDefaults(suiteName: suite))
+        defer { preferences.removePersistentDomain(forName: suite) }
+        let controller = AlbumIndexController(source: source, store: db, transfers: nil, preferences: preferences)
+        controller.configure(scope: scope)
+        var conditions = LibraryCacheResourceConditions(lowPowerMode: false, thermalState: .serious)
+        controller.resourceConditions = { conditions }
+        controller.start()
+        controller.start()
+        #expect(await controller.finish() == false)
+        #expect(await source.directoryRequests == 0)
+        conditions = .init(lowPowerMode: true, thermalState: .nominal)
+        controller.resourceConditionsChanged()
+        #expect(!controller.isRunning)
+        conditions.lowPowerMode = false
+        controller.resourceConditionsChanged()
+        controller.resourceConditionsChanged()
+        #expect(await controller.finish())
+        #expect(await source.directoryRequests == 1)
+        controller.start(refreshDirectory: true)
+        conditions.thermalState = .critical
+        controller.resourceConditionsChanged()
+        #expect(!controller.isRunning)
+        controller.clear()
+        controller.configure(scope: scope)
+        conditions.thermalState = .nominal
+        controller.resourceConditionsChanged()
+        #expect(!controller.isRunning)
+        conditions.thermalState = .serious
+        controller.start(refreshDirectory: true)
+        controller.pause()
+        conditions.thermalState = .nominal
+        controller.resourceConditionsChanged()
+        #expect(controller.isPaused && !controller.isRunning)
     }
 
     @Test func indexReusesOldUnchangedCatalogsAndRefreshesChangedAlbumsOrRebuild() async throws {

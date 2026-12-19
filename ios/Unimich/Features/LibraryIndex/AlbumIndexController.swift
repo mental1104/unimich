@@ -165,11 +165,32 @@ final class AlbumIndexController {
         preferences.set(rule.id, forKey: "album-thumbnail-priority-" + account.cacheNamespace)
     }
 
+    @ObservationIgnored var resourceConditions: () -> LibraryCacheResourceConditions = { .current }
+    @ObservationIgnored private var automaticTask = false
+    @ObservationIgnored private var deferredRebuild: Bool?
+
+    func resourceConditionsChanged() {
+        if resourceConditions().waitReason != nil {
+            guard automaticTask, task != nil else { return }
+            suspend()
+            // Resume the existing pass without clearing its accepted pages.
+            deferredRebuild = false
+        } else if let deferredRebuild {
+            start(rebuild: deferredRebuild, refreshDirectory: true)
+        }
+    }
+
     func start(automatic: Bool = true, rebuild: Bool = false, refreshDirectory: Bool = false) {
         guard let scope, let source, task == nil, !isPaused else { return }
         if automatic, !refreshDirectory, !rebuild, status == .upToDate, let lastUpdatedAt, Date().timeIntervalSince(lastUpdatedAt) < 900 {
             return
         }
+        if automatic, resourceConditions().waitReason != nil {
+            deferredRebuild = rebuild || deferredRebuild == true
+            return
+        }
+        deferredRebuild = nil
+        automaticTask = automatic
         generation &+= 1
         let request = generation
         status = .indexing
@@ -475,6 +496,8 @@ final class AlbumIndexController {
     }
 
     func suspend() {
+        deferredRebuild = nil
+        automaticTask = false
         completedElapsed = elapsed(at: .now)
         startedAt = nil
         generation &+= 1
@@ -508,7 +531,7 @@ final class AlbumIndexController {
 
     func finish() async -> Bool {
         await task?.value
-        return !Task.isCancelled && (source == nil || isPaused || status == .upToDate)
+        return !Task.isCancelled && deferredRebuild == nil && (source == nil || isPaused || status == .upToDate)
     }
 
     func removePreferences(namespace: String) {

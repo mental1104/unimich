@@ -64,6 +64,41 @@ struct LibraryIndexSynchronizationTests {
         #expect(!result.isComplete)
     }
 
+    @Test @MainActor func heatDefersHistoricalPagesUntilActiveRecovery() async throws {
+        let fixture = try IndexFixture()
+        let suite = "BackgroundSync-\(UUID().uuidString)"
+        let preferences = try #require(UserDefaults(suiteName: suite))
+        defer { fixture.cleanup(); preferences.removePersistentDomain(forName: suite) }
+        AccountCachePreferences(enabled: false).save(to: preferences, scope: Self.scope)
+        let buckets = ["2026-10-01", "2026-09-01", "2026-08-01", "2026-07-01"]
+        let source = IndexSource(buckets: Dictionary(uniqueKeysWithValues: buckets.map {
+            ($0, [Self.asset(id: $0, bucket: $0)])
+        }))
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let details = AssetDetailFixtureSource()
+        var conditions = LibraryCacheResourceConditions(lowPowerMode: false, thermalState: .serious)
+        let controller = LibraryIndexController(source: source, store: store, assetDetails: details,
+                                                cacheRootURL: fixture.cacheURL, resourceConditions: { conditions }, preferences: preferences)
+        controller.start(session: .fixture, endpoint: AccountSession.fixture.apiURL, automatic: true)
+        // The first account restore migrates thumbnail preferences. Isolate the index after adoption.
+        controller.setThumbnailWarmingEnabled(false)
+        #expect(await controller.finishBackgroundSync() == false)
+        let incomplete = try #require(try await store.snapshot(scope: Self.scope))
+        #expect(incomplete.assets.count == 2)
+        #expect(incomplete.syncState.historicalCursor != nil)
+        #expect(!controller.hasActiveSyncWork)
+        conditions.thermalState = .nominal
+        controller.resourceConditionsChanged(isAppActive: false)
+        #expect(!controller.hasActiveSyncWork)
+        controller.resourceConditionsChanged(isAppActive: true)
+        #expect(controller.hasActiveSyncWork)
+        #expect(await controller.finishBackgroundSync())
+        #expect(await details.requestedIDs.isEmpty)
+        let completed = try #require(try await store.snapshot(scope: Self.scope))
+        #expect(completed.assets.count == 4)
+        #expect(completed.syncState.historicalCursor == nil)
+    }
+
     @Test @MainActor func shortRefreshLeavesHistoryAndThumbnailWorkForProcessing() async throws {
         let fixture = try IndexFixture()
         let suite = "BackgroundSync-\(UUID().uuidString)"

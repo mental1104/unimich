@@ -74,6 +74,21 @@ final class LibraryCollectionIndexController {
         }
     }
 
+    @ObservationIgnored var resourceConditions: () -> LibraryCacheResourceConditions = { .current }
+    @ObservationIgnored private var automaticTask = false
+    @ObservationIgnored private var deferredRebuild: Bool?
+
+    func resourceConditionsChanged() {
+        if resourceConditions().waitReason != nil {
+            guard automaticTask, task != nil else { return }
+            suspend()
+            // Resume the existing pass without clearing its accepted pages.
+            deferredRebuild = false
+        } else if let deferredRebuild {
+            start(rebuild: deferredRebuild)
+        }
+    }
+
     func start(automatic: Bool = true, rebuild: Bool = false) {
         guard let source, let scope, task == nil, !isPaused else { return }
         if automatic, let recent = lastAttempt ?? (pass == nil ? lastSyncedAt : nil),
@@ -81,6 +96,12 @@ final class LibraryCollectionIndexController {
         {
             return
         }
+        if automatic, resourceConditions().waitReason != nil {
+            deferredRebuild = rebuild || deferredRebuild == true
+            return
+        }
+        deferredRebuild = nil
+        automaticTask = automatic
         lastAttempt = .now
         if rebuild || pass == nil {
             pass = Pass(rebuild: rebuild)
@@ -98,7 +119,7 @@ final class LibraryCollectionIndexController {
     }
 
     func pause() {
-        guard let scope, isRunning else { return }
+        guard let scope, isRunning || deferredRebuild != nil else { return }
         isPaused = true
         defaults.set(true, forKey: key("pause", scope))
         suspend()
@@ -112,6 +133,8 @@ final class LibraryCollectionIndexController {
     }
 
     func suspend() {
+        deferredRebuild = nil
+        automaticTask = false
         runID = UUID()
         task?.cancel()
         task = nil
@@ -128,7 +151,7 @@ final class LibraryCollectionIndexController {
 
     func finish() async -> Bool {
         await task?.value
-        return !Task.isCancelled && (source == nil || isPaused || status == .upToDate)
+        return !Task.isCancelled && deferredRebuild == nil && (source == nil || isPaused || status == .upToDate)
     }
 
     func clear() {

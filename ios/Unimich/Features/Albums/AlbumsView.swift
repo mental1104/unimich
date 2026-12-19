@@ -456,7 +456,6 @@ struct AlbumsView: View {
         }
         .onChange(of: media.management.revision) { _, _ in
             if tabSelectionState.selection == .albums {
-                index?.albumIndex.start(refreshDirectory: true)
                 Task { await refreshDirectory() }
             }
         }

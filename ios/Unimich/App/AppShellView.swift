@@ -707,9 +707,6 @@ struct AppShellView: View {
             .task(id: libraryCoverRequest) {
                 guard libraryCoverRequest.isActive, let source = sessionController?.timeline, let window = openingWindow else { return }
                 await libraryOpening.prepareCovers(source: source, media: media, viewport: .init(window: window), camera: libraryCameraMetadata)
-                if !Task.isCancelled, libraryCoverRequest.endpoint != nil {
-                    libraryIndex.collections.start()
-                }
             }
             .task(id: libraryPath.isEmpty && mayWarmLibraryCovers ? libraryIndex.collections.publicationRevision : nil) {
                 guard libraryPath.isEmpty, libraryIndex.collections.publicationRevision > 0, mayWarmLibraryCovers,
@@ -744,10 +741,6 @@ struct AppShellView: View {
                 if let source = sessionController?.timeline {
                     await libraryOpening.prepareDestinations(source: source, media: media, viewport: viewport, camera: libraryCameraMetadata)
                 }
-            }
-            .onChange(of: libraryIndex.lastUpdatedAt) {
-                guard libraryCoverEndpoint != nil else { return }
-                libraryIndex.collections.start()
             }
             .onChange(of: mayWarmLibraryCovers, initial: true) { _, active in
                 if active {

@@ -175,6 +175,7 @@ final class LibraryIndexController {
     @ObservationIgnored private var deferredBootstrapPublication: DeferredBootstrapPublication?
     private var indexOperation = IndexOperation.sync
     private var indexPaused = false
+    private var historyWaitingForResources = false
     private var indexContinuationPending = false
     private let preferences: UserDefaults
     private var lastSuccessfulSyncAt: Date?
@@ -228,6 +229,8 @@ final class LibraryIndexController {
             guard let self, scope == account else { return }
             assetsChanged(ids: [], months: months)
         }
+        collections.resourceConditions = resourceConditions
+        albumIndex.resourceConditions = resourceConditions
         collections.localSearch = media?.localSearch
         media?.localSearch.albumEdits = media?.management.albumEdits
         albumIndex.localSearch = media?.localSearch
@@ -731,13 +734,18 @@ final class LibraryIndexController {
             + Int(components.attoseconds / 1_000_000_000_000_000)
     }
 
+    private func startAutomaticDirectories() {
+        albumIndex.start()
+        if !backgroundRefreshOnly { collections.start() }
+    }
+
     func start(session: AccountSession, endpoint: URL, automatic: Bool = false) {
         let nextScope = MediaAccountScope(session: session)
         adoptScope(nextScope)
         if let manager = media?.management, manager.savedAccountScope == nextScope { manager.albumEdits.resume(manager) }
         let timelineWorkActive = task != nil || warmingTask != nil
         if scope == nextScope, self.endpoint == endpoint, accessToken == session.accessToken, timelineWorkActive {
-            albumIndex.start()
+            startAutomaticDirectories()
             return
         }
         if scope == nextScope, !timelineWorkActive, automatic, status == .upToDate,
@@ -745,7 +753,7 @@ final class LibraryIndexController {
         {
             self.endpoint = endpoint
             accessToken = session.accessToken
-            albumIndex.start()
+            startAutomaticDirectories()
             if !backgroundRefreshOnly, thumbnailWarmingEnabled || pendingThumbnailRequest?.manual == true, !thumbnailWarmingPaused,
                thumbnailWarmingCachedCount < indexedAssetCount
             {
@@ -761,11 +769,12 @@ final class LibraryIndexController {
             refreshStoredAccounts()
         }
         run(fullReconciliation: false)
-        albumIndex.start()
+        startAutomaticDirectories()
     }
 
     func pause() {
-        guard let scope, status == .indexing else { return }
+        guard let scope, status == .indexing || historyWaitingForResources else { return }
+        historyWaitingForResources = false
         indexPaused = true
         media?.cancelProfileSync()
         runID &+= 1
@@ -849,8 +858,9 @@ final class LibraryIndexController {
     /// partnerTimelineRefresh只调度有限的读取核对，默认false保留原调用；持久policy凭据承担重启恢复，不重发PUT。
     /// manager只验证账号/路由生命周期，索引仍由既有source/store与单一run写入，不建立第二个索引worker。
     func syncNow(metadataDates: [AssetMetadataDateProjection], partnerTimelineRefresh: Bool = false, manager: LibraryManagementController) {
-        if partnerTimelineRefresh, manager.backupScope == scope, manager.client?.apiURL == endpoint {
-            pendingPartnerTimelineRefresh = true
+        if let scope, manager.backupScope == scope, manager.client?.apiURL == endpoint {
+            albumIndex.start(refreshDirectory: true)
+            if partnerTimelineRefresh { pendingPartnerTimelineRefresh = true }
         }
         guard !metadataDates.isEmpty else { syncNow(); return }
         guard let scope, manager.backupScope == scope, manager.client?.apiURL == endpoint else { return }
@@ -1257,6 +1267,7 @@ final class LibraryIndexController {
 
     /// 停止当前网络run及日期意图；cancelBootstrapCatalogs为true时也取消分组构建，保留已接受数据供离线使用。
     private func suspend(cancelBootstrapCatalogs: Bool) {
+        historyWaitingForResources = false
         media?.cancelProfileSync()
         albumIndex.suspend()
         collections.suspend()
@@ -1470,6 +1481,7 @@ final class LibraryIndexController {
     /// resumedElapsed沿用暂停前计时；在途新增需求仅补一轮，已消费失败不自动循环，伙伴持久凭据供下次重读恢复。
     private func run(fullReconciliation: Bool, restartTransferPass: Bool = false, resumedElapsed: TimeInterval? = nil) {
         guard let scope, task == nil, !indexPaused else { return }
+        historyWaitingForResources = false
         let metadataDates = Array(pendingMetadataDates.values)
         pendingMetadataDates.removeAll()
         pendingPartnerTimelineRefresh = false
@@ -1576,12 +1588,21 @@ final class LibraryIndexController {
                     }
                     while result.hasMoreHistory, !pendingAssetRefresh, result.deferredBucketReadCount == 0, !Task.isCancelled, !refreshOnly {
                         // 近期照片已可浏览。温度升高时在持久检查点之间退让，不中断事务。
-                        let conditions = resourceConditions()
-                        if conditions.thermalState != .nominal || conditions.lowPowerMode {
-                            try await Task.sleep(for: .seconds(conditions.waitReason == nil ? 2 : 10))
-                            guard currentRunID == runID, !pendingAssetRefresh else { break }
+                        if resourceConditions().thermalState == .fair {
+                            try await Task.sleep(for: .seconds(2))
                         }
                         await Task.yield()
+                        guard currentRunID == runID, !Task.isCancelled else { return }
+                        guard !pendingAssetRefresh else { break }
+                        if resourceConditions().waitReason != nil, pendingMetadataDates.isEmpty, !pendingPartnerTimelineRefresh {
+                            publish(result, force: true)
+                            completedElapsed = Date().timeIntervalSince(runStartedAt)
+                            historyWaitingForResources = true
+                            indexContinuationPending = true
+                            status = .idle
+                            task = nil
+                            return
+                        }
                         result = try await synchronizer.resumeHistorical(scope: scope, progress: progress)
                         try await validateDateContext?()
                         guard currentRunID == runID else { return }
@@ -1818,6 +1839,12 @@ final class LibraryIndexController {
 
     func resourceConditionsChanged(isAppActive: Bool) {
         guard isAppActive else { return }
+        if historyWaitingForResources, !backgroundRefreshOnly, !indexPaused, endpoint != nil,
+           resourceConditions().waitReason == nil {
+            run(fullReconciliation: false)
+        }
+        albumIndex.resourceConditionsChanged()
+        if !backgroundRefreshOnly { collections.resourceConditionsChanged() }
         if resourceConditions().waitReason != nil {
             stopPlaceWork()
         } else {
