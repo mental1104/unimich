@@ -50,7 +50,7 @@
   import { parseUtcDate } from '#lib/utils/date-time.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { pageReturn } from '#lib/utils/page-return.ts';
-  import { applyPhotoChanges, onPhotoChanges } from '#lib/utils/photo-refresh.svelte.ts';
+  import { applyPhotoChanges, onPhotoChanges, ratingRemovals } from '#lib/utils/photo-refresh.svelte.ts';
   import { pixelSizeLabel } from '#lib/utils/pixel-sizes.ts';
   import { portraitLabels } from '#lib/utils/search-presets.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
@@ -122,6 +122,7 @@
   const returnToSource = embedded ? undefined : pageReturn(() => Route.explore());
 
   let nextPage = $state(1);
+  let pageSize = 0;
   let speech = $state<Record<string, SpeechMatches>>({});
   let speechTerms = $state<Parameters<typeof fetchUnifiedSearch>[0]>();
   let unifiedCursor: string | undefined;
@@ -360,6 +361,29 @@
 
   onPhotoChanges((changes) => {
     applyPhotoChanges(allSearchResultAssets, changes);
+    const required = terms.rating === undefined ? terms.filter?.rating?.eq : terms.rating;
+    const removed =
+      embedded &&
+      !collection &&
+      terms.forkAlbumBrowse &&
+      ratingRemovals(changes, terms.forkAlbumBrowse.ratings, required);
+    if (removed) {
+      if (removed.length === 0) return;
+      for (const id of removed) assetMultiSelectManager.removeAssetFromMultiselectGroup(id);
+      removeSearchAssets(removed);
+      // 页码分页的边界随移除前移，从首个不完整页补齐，已有 ID 在追加时去重。
+      if (nextPage && pageSize) {
+        if (isLoading) {
+          generation++;
+          searchAbort.abort();
+          searchAbort = new AbortController();
+          isLoading = false;
+        }
+        nextPage = Math.floor(allSearchResultAssets.length / pageSize) + 1;
+        return loadNextPage();
+      }
+      return;
+    }
     // 待整理还取决于已保存搜索的排除规则，需重新计算范围与总数。
     for (const { rating, isFavorite, dateChanged } of changes.values()) {
       if (dateChanged) return onSearchQueryUpdate();
@@ -399,6 +423,7 @@
     searchExpired = false;
     assetMultiSelectManager.clear();
     nextPage = 1;
+    pageSize = 0;
     speech = {};
     speechTerms = undefined;
     searchResultAssets = [];
@@ -517,7 +542,10 @@
             handlePromiseError(loadNextPage());
           }, 750);
         }
-      } else nextPage = 'nextPage' in assets ? Number(assets.nextPage) || 0 : 0;
+      } else {
+        nextPage = 'nextPage' in assets ? Number(assets.nextPage) || 0 : 0;
+        if (nextPage && assets.items.length > 0) pageSize = assets.items.length;
+      }
       if (
         (members || collection?.explore) &&
         nextPage &&

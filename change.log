@@ -1,3 +1,8 @@
+2026-12-19 | 相簿评分后保留浏览位置
+- 基于 dev 50fe52d5f，沿用官方 v3.4.2，未同步上游。Fork Web Timeline、SearchResults 和 photo-refresh 在仅修改评分时原位更新普通及智能相簿，按当前星级筛选和固定评分移除不符合的照片。智能相簿按页码补齐前移的分页边界。保留混合编辑刷新和大图退出后处理。无 API、数据库、SDK 或原生端改动。
+- Web 3.4.2 隔离生产构建、ESLint、Prettier 通过。新增 rating-scroll.spec.ts，Chromium 模拟 300 张照片，普通相簿和两页智能相簿中段右键评五星、一星，验证偏移、过滤和补页，本地及 NAS 静态资源均通过。扩展回归 33/35，旧空相簿排序控件断言改用非空隔离样本通过，重复上次评分菜单用例间歇超时。隔离校正 rootDirs 后 tsc 仍报 search-manager.svelte.spec.ts 两处 MediaType 错误，排除此文件的 Svelte 检查另报 photos 和 videos 的 page.spec.ts 类型错误。真实账号、原生端及大图操作未验证。
+- NAS 入口 81d2e9f49835、健康、ping、未登录相簿 401 和回退包校验通过。异常时恢复 web-rating-scroll-20261219/previous.tar.gz 并重启原 API 容器。清理本轮约 219 MiB 隔离副本和 34 MiB 传输包，保留共享缓存、摘要及验证记录。
+
 2026-12-19 | 语音识别对局部音轨损坏增加有限容错
 - 基于 dev 3a6aa5c2f，提交前已快进至 68a79a8f0，沿用官方 v3.4.2，未同步上游。server/cmd/video-speech/recognize.go、recovery.go 和 recovery_test.go 保留严格解码、无音轨判定及原重试机制。严格解码失败时另行提取，按时间戳补静音，原始解码时长偏差须不超过 2% 且不超过 500 毫秒，补齐后另限 50 毫秒，无法核对时长仍走失败流程。原片、模型、API、数据库结构及客户端不变。
 - Go 语音包竞态测试、vet、Linux amd64 构建和 NAS 容器正常音频、短缺口恢复、长缺口拒绝测试通过。一次性重跑仅选择指定的当前失败版本，复核 noSpeech 已入库。语音容器核验新二进制摘要，Windows 4 路恢复，失败数归零。已移除临时测试和重跑程序。未验证全库及客户端，缺失声音不可还原。如有误判，暂停批次并恢复 speech-recovery-1219/speech.old，重启语音容器后续跑，保留已发布结果。

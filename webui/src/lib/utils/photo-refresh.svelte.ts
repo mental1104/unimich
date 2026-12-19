@@ -42,3 +42,16 @@ export function leavesPhotoFilter(changes: Map<string, PhotoChange>, ratings?: s
   }
   return false;
 }
+
+// 仅评分时可直接判定哪些照片离开相簿筛选。混合编辑仍交给原查询处理。
+export function ratingRemovals(changes: Map<string, PhotoChange>, ratings?: string, required?: number | null) {
+  const allowed = ratings?.split(',');
+  const removed: string[] = [];
+  for (const [id, { rating, dateChanged, isFavorite }] of changes) {
+    if (rating === undefined || dateChanged || isFavorite !== undefined) return;
+    if ((required === undefined || rating === required) && (!allowed || allowed.includes(String(rating ?? 0))))
+      continue;
+    removed.push(id);
+  }
+  return removed;
+}

@@ -26,7 +26,7 @@
   import { keyboardManager } from '#lib/stores/keyboard-manager.svelte.ts';
   import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { isAssetViewerRoute, navigate } from '#lib/utils/navigation.ts';
-  import { leavesPhotoFilter, onPhotoChanges } from '#lib/utils/photo-refresh.svelte.ts';
+  import { leavesPhotoFilter, onPhotoChanges, ratingRemovals } from '#lib/utils/photo-refresh.svelte.ts';
   import { getTimes, type ScrubberListener } from '#lib/utils/timeline-util.ts';
   import { type AlbumResponseDto, type PersonResponseDto, type UserResponseDto } from '@immich/sdk';
   import { DateTime } from 'luxon';
@@ -115,6 +115,12 @@
       });
     }
     if (!options || !leavesPhotoFilter(changes, options.albumRatings ?? options.ratings, options.isFavorite)) return;
+    const removed = options.albumId && ratingRemovals(changes, options.albumRatings ?? options.ratings);
+    if (removed) {
+      for (const id of removed) assetInteraction.removeAssetFromMultiselectGroup(id);
+      timelineManager.removeAssets(removed);
+      return;
+    }
     for (const id of changes.keys()) assetInteraction.removeAssetFromMultiselectGroup(id);
     await timelineManager.updateOptions(options, true);
   });
