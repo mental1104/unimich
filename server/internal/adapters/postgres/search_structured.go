@@ -81,7 +81,7 @@ func structuredSearchConditions(userID string, query domain.StructuredSearch) (s
 		query.Filter = saved
 	}
 	base := len(b.conditions)
-	top, e := b.structuredBranch(query.Filter)
+	top, indexed, e := b.albumFilter(query.Filter, expand && query.Browse.Order != "" && len(query.Or) == 0)
 	if e != nil {
 		return searchSQL{}, e
 	}
@@ -104,7 +104,7 @@ func structuredSearchConditions(userID string, query domain.StructuredSearch) (s
 		b.conditions = append(b.conditions, `asset."stackId" IS NULL`)
 	}
 	if expand {
-		if err := b.structuredVersions(base, query); err != nil {
+		if err := b.structuredVersions(base, query, indexed); err != nil {
 			return searchSQL{}, err
 		}
 	}

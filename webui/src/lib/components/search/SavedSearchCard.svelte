@@ -99,6 +99,7 @@
   data-testid="smart-album-card"
 >
   <a
+    data-sveltekit-preload-data={selecting ? 'off' : 'hover'}
     href={withAlbumScope(Route.savedSearches({ ruleId: preset.id }), page.shallow?.url ?? page.url)}
     aria-label={preset.name}
     class={list ? 'flex items-center gap-3 pe-12' : 'block rounded-xl'}

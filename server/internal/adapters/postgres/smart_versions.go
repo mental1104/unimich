@@ -76,7 +76,7 @@ func (b *searchSQL) includeVersions(base int, seed string) {
  WHERE `+eligible+` AND `+scope+` AND `+seed+`)))`)
 }
 
-func (b *searchSQL) structuredVersions(base int, q domain.StructuredSearch) error {
+func (b *searchSQL) structuredVersions(base int, q domain.StructuredSearch, indexed bool) error {
 	top, ok, changed := expandableBranch(q.Filter)
 	if !ok {
 		return nil
@@ -104,7 +104,11 @@ func (b *searchSQL) structuredVersions(base int, q domain.StructuredSearch) erro
 			seed += " AND (" + strings.Join(parts, " OR ") + ")"
 		}
 	}
-	b.includeVersions(base, seed)
+	if indexed && seed == "" {
+		b.albumMatches(base)
+	} else {
+		b.includeVersions(base, seed)
+	}
 	// 人物排除是查看者的隐私偏好，每个返回版本都必须满足。
 	for _, c := range q.Filter.Conditions {
 		if c.Field == "personIds" && c.Operator == "none" {
@@ -116,4 +120,63 @@ func (b *searchSQL) structuredVersions(base int, q domain.StructuredSearch) erro
 		}
 	}
 	return nil
+}
+
+// 目录与标签混合时，单个 OR 会使路径索引失效，按时间倒扫大量无关资产。
+// 只拆分有正向索引条件的相簿分组，保留组内的文件名、类型等全部条件。
+func (b *searchSQL) albumFilter(filter domain.SearchBranch, browse bool) (string, bool, error) {
+	if browse {
+		for i, c := range filter.Conditions {
+			if c.Field != "forkGroups" || c.Operator != "any" || c.Value.Kind != domain.SearchGroups {
+				continue
+			}
+			var paths, tags []domain.SearchBranch
+			for _, g := range c.Value.Groups {
+				path, tag := false, false
+				for _, item := range g.Conditions {
+					path = path || item.Field == "originalPath" && item.Operator == "startsWith"
+					tag = tag || item.Field == "tagIds" && (item.Operator == "any" || item.Operator == "all")
+				}
+				switch {
+				case path:
+					paths = append(paths, g)
+				case tag:
+					tags = append(tags, g)
+				}
+			}
+			if len(paths) == 0 || len(tags) == 0 || len(paths)+len(tags) != len(c.Value.Groups) {
+				continue
+			}
+			var parts []string
+			for _, groups := range [][]domain.SearchBranch{paths, tags} {
+				branch := filter
+				branch.Conditions = append([]domain.SearchCondition(nil), filter.Conditions...)
+				branch.Conditions[i].Value.Groups = groups
+				expr, err := b.structuredBranch(branch)
+				if err != nil {
+					return "", false, err
+				}
+				parts = append(parts, `SELECT asset.id FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id WHERE `+expr)
+			}
+			return "asset.id IN (" + strings.Join(parts, " UNION ALL ") + ")", true, nil
+		}
+	}
+	expr, err := b.structuredBranch(filter)
+	return expr, false, err
+}
+
+// 只算一次直接命中集。外层仍逐项执行权限、临时筛选和人物排除，IN 对重叠与版本去重。
+func (b *searchSQL) albumMatches(base int) {
+	scope := strings.Join(b.conditions[:base], " AND ")
+	direct := strings.Join(b.conditions[base:], " AND ")
+	b.conditions = append(b.conditions[:base], `asset.id IN (
+ WITH hits AS MATERIALIZED (
+ SELECT asset.id,asset."stackId",asset."ownerId",asset.visibility,asset.type,asset."deletedAt"
+ FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id WHERE `+scope+` AND `+direct+`)
+ SELECT id FROM hits UNION ALL
+ SELECT sibling.id FROM (SELECT DISTINCT "stackId","ownerId",visibility,type FROM hits
+ WHERE "stackId" IS NOT NULL AND "deletedAt" IS NULL AND visibility IN ('timeline','archive')) h
+ JOIN asset sibling ON sibling."stackId"=h."stackId"
+ AND sibling."ownerId"=h."ownerId" AND sibling.visibility=h.visibility AND sibling.type=h.type
+ AND sibling."deletedAt" IS NULL)`)
 }

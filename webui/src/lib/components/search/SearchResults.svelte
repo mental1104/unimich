@@ -457,8 +457,11 @@
     isLoading = true;
     const requestGeneration = generation;
 
+    const smartAlbum = embedded && !collection && !!scoped.terms.forkAlbumBrowse;
     const searchDto: SearchTerms = {
       page: nextPage,
+      // 智能相簿先显示首屏，后续沿用同一页长，避免页码偏移导致跳项。
+      ...(smartAlbum && { size: 24 }),
       withExif: true,
       ...scoped.terms,
     };
@@ -483,6 +486,8 @@
       if (unified && order === 'random') {
         delete unified.page;
         unified.size = 60;
+      } else if (unified && smartAlbum && searchDto.size) {
+        unified.size = searchDto.size;
       }
       const result = loadCollection
         ? await loadCollection.page(nextPage, searchAbort.signal)
@@ -528,7 +533,7 @@
         unifiedCursor = result.assets.nextCursor ?? undefined;
         nextPage = unifiedCursor ? 1 : 0;
         // 文字尚未翻完时不轮询；越过文字尾部后才等待后台结果，已显示照片不重排。
-        if (result.phase === 'text' && assets.items.length < 100 && unifiedCursor) {
+        if (result.phase === 'text' && assets.items.length < (unified?.size ?? 100) && unifiedCursor) {
           pollTimer = setTimeout(() => {
             pollTimer = undefined;
             handlePromiseError(loadNextPage());

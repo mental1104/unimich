@@ -1,3 +1,10 @@
+2026-12-19 | 普通与智能相册提前加载并缩短智能相册首屏等待
+- 来源 dev 3e5415a1d，集成至 f0e251968，沿用官方 v3.4.2，未同步上游。AlbumCardGroup、SavedSearchCard 悬停预载路由，AlbumsTableRow 按下预载，选择模式跳过。普通相册保留按月加载。SearchResults 智能相册默认每页 24 项，延续原页码或游标，统一搜索随机模式仍为 60。Go postgres/search_structured、smart_versions 对目录与标签正向混合规则拆分候选，复用直接命中集展开同组版本；外层保留授权、人物排除、临时筛选和排序。无 API、SDK、数据库结构、原片或原生端变化。
+- NAS 图库只读 EXPLAIN ANALYZE，单并发、未清缓存，六组目录/标签混合、评分、版本和伙伴范围同型 SQL，按拍摄时间和 ID 倒序。旧 LIMIT 251 为 3385ms（shared hit/read 172161/3451），仅改 25 仍 1468ms，新 25 为 65/58ms（9385/2676、11087/968），新 251 为 55ms，前 251 项顺序一致。含多取 1 项判下页，不含详情、缩略图及网络。未测生产并发、真实账号端到端或原生客户端，慢网络、超大月份与复杂规则无法保证 500ms。
+- Web 3.4.2 Chromium 单 worker 各三轮，320 项模拟图库，智能接口延迟 30ms + 每项 3ms，悬停 200ms 后点击至视口内至少 3 张图片解码。开发基线普通/智能中位 98/849ms，本地优化后 82/149ms，测试进程 CPU user/sys 6.86/1.61→6.52/1.57s、最大 RSS 309→309MB、块输入输出均 0。线上静态资源模拟 API 悬停后 95/165ms，直接点击 81/146ms。测量脚本和汇总见本机交付 20261219-album-start。
+- Go vet、隔离 PostgreSQL 17 定向 4 项、Web 构建、ESLint、Prettier 通过，Playwright 本地 62/63，saved-searches:682 共享提示文案断言在上线前原版复现。svelte-check 仍报未改的 search-manager、照片及视频测试 4 处错误。线上模拟接口定向 8 项及两组各 6 次计时通过。
+- Mac 内置盘隔离构建，复现 fastfilter API 二进制，linux/amd64 albumstart-1219-r1、Web ef3f59b5550b 已上线。核对配置与二进制摘要、1563 个文件、健康、匿名 401 及回退包。回收 1.18GB 镜像包、增量镜像、隔离目录与中间产物约 1.6GiB，构建器残留为零。若首屏或结果异常，恢复 albumstart1219/previous.yml 和 previous.tar.gz 并重建 API 容器，无数据回退。
+
 2026-12-19 | 相簿照片与视频筛选共用批量媒体判断
 - 来源 dev 3e5415a1d，Web 集成 2271d50db 的 15 个相簿排除相关文件并逐一核对摘要，沿用官方 v3.4.2，未同步上游。Go search_statistics、album_media 新增 POST /api/fork/albums/media，复用统计权限和过滤解析，每批至多 128 项、四路并发，分别用 EXISTS 判断两类媒体，按账号、条件和图库版本复用 15 分钟缓存。保留旧统计接口、组合规则及语义排名专用查询，无数据库结构、SDK、原片或原生端改动。
 - Web 相簿页、album-sort.query、search-preset.query 共用两种媒体结果，目录和规则参与缓存键，监听素材变更，指定分区至少 16 本时延迟 500ms 预取，封面、数量和排序独立复用。图库统计发布及客户端事件可能有延迟。复杂规则无匹配时仍可能慢，生产 89 条规则只读逐条执行 SQL，中位 74ms、最慢 2711ms，未验证真实登录端到端及原生客户端。

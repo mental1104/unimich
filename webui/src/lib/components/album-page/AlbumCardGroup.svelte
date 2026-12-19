@@ -136,6 +136,7 @@
               </div>
             {/if}
             <a
+              data-sveltekit-preload-data={selectionMode ? 'off' : 'hover'}
               href={withAlbumScope(Route.viewAlbum(album), page.shallow?.url ?? page.url)}
               class="block h-fit rounded-xl focus-visible:outline-2 focus-visible:outline-primary"
               aria-label={album.albumName || $t('unnamed_album')}

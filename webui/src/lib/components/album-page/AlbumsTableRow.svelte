@@ -12,7 +12,7 @@
   import { Checkbox, Icon, menuManager } from '@immich/ui';
   import { mdiShareVariantOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
-  import { goto } from '$app/navigation';
+  import { goto, preloadData } from '$app/navigation';
   import { page } from '$app/state';
 
   type Props = {
@@ -68,6 +68,10 @@
 </Portal>
 
 <tr
+  onpointerdown={(event) => {
+    if (!selectionMode && event.button === 0)
+      void preloadData(withAlbumScope(Route.viewAlbum(album), page.shallow?.url ?? page.url));
+  }}
   draggable={reorderable || (groupDrag && isAlbumEditor(album)) ? true : undefined}
   data-group-album-id={groupDrag && isAlbumEditor(album) ? album.id : undefined}
   data-order-id={reorderable ? album.id : undefined}
