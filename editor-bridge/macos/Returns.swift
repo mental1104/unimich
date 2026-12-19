@@ -73,7 +73,7 @@ struct ReturnQueue: Codable {
       }
       uploadSession = (site, key)
       versionStatus = "本次运行已授权，关闭自动叠放后清除。"
-      failedReturns.removeAll()
+      retryReturns()
     }
   }
 

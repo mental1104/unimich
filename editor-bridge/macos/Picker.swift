@@ -240,6 +240,13 @@ struct Filter: Encodable {
   var returns = ReturnQueue()
   var uploadSession: (site: String, key: String)?
   var returnTask: Task<Void, Never>?
+  @Published var annualErrors: [String: String] = [:]
+  func retryReturns() {
+    for path in failedReturns.keys where path.hasSuffix("/approved") {
+      AnnualQueue.shared.retry(URL(fileURLWithPath: path))
+    }
+    failedReturns.removeAll()
+  }
   var failedReturns: [String: ReturnQueue.Stamp] = [:]
   @Published var versionStatus = ""
   @Published var versionSource: String?
@@ -496,6 +503,7 @@ struct PickerWindow: View {
   @State private var expandedGroup: String?
   @State private var size = 192.0
   @State private var settings = false
+  @State private var annualShown = false
   @State private var environmentShown = false
   var finding: Bool { !albumQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
   var sections: [AlbumSection] { library.directory.Sections.compactMap { $0.matching(albumQuery) } }
@@ -704,7 +712,7 @@ struct PickerWindow: View {
           Link("查看原图版本", destination: page)
         }
         if !library.failedReturns.isEmpty {
-          Button("重试叠放") { library.failedReturns.removeAll() }
+          Button("重试叠放") { library.retryReturns() }
         }
       }
       Button { library.publishing = true } label: {
@@ -799,6 +807,9 @@ struct PickerWindow: View {
     HStack {
       if library.showingSources { Button("返回") { library.search() } }
       Text(title).font(.title2.bold()).lineLimit(1)
+      if library.lightroom {
+        Button { annualShown = true } label: { Label("年度审片", systemImage: "rectangle.split.2x1") }
+      }
       if let album = currentAlbum, !library.review && !library.showingSources {
         Text("相簿共 \(album.AssetCount) 项").foregroundStyle(.secondary)
       }
@@ -847,6 +858,7 @@ struct PickerWindow: View {
         footer
       }.padding(16)
     }.frame(minWidth:998,minHeight:560).tint(.mint)
+      .sheet(isPresented:$annualShown) { AnnualReview(library:library) }
       .sheet(isPresented:$environmentShown) { EditingEnvironment() }
       .sheet(isPresented:$library.publishing) { PublishPane(library:library) }
       .sheet(item:$library.preview,onDismiss:{ library.previewItems=[]; library.comparison=nil; library.pagingPreview=false }) { PreviewPane(library:library,asset:$0) }

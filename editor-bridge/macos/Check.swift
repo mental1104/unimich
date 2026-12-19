@@ -1,7 +1,7 @@
 import Foundation
 
 @main struct Check {
-  @MainActor static func main() throws {
+  @MainActor static func main() async throws {
     let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
     let batch = root.appendingPathComponent("2026-12-16/sample")
@@ -30,6 +30,49 @@ import Foundation
     try approved.write(to: approvalFile)
     let checked = try AnnualApproval.read(annual)
     precondition(checked.0.source == id && checked.1 == AnnualApproval.sha(approved))
+    let origin = "https://library.example"
+    let baseline = root.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: baseline, withIntermediateDirectories: true)
+    for dir in [annual, baseline] {
+      let data = try JSONEncoder().encode(["source": id, "edit": dir.lastPathComponent,
+        "site": AnnualApproval.sha(Data(origin.utf8)), "createdAt": "2026-01-01",
+        "style": dir == annual ? "自然" : "原始基准", "notes": "测试"])
+      try data.write(to: dir.appendingPathComponent("manifest.json"))
+      try Data(dir.lastPathComponent.utf8).write(to: dir.appendingPathComponent("done"))
+      try Data([1]).write(to: dir.appendingPathComponent("result.jpg"))
+    }
+    let wrongSite = try AnnualGroup.load(root, origin: "https://different.example")
+    precondition(wrongSite.isEmpty)
+    let groups = try AnnualGroup.load(root, origin: origin)
+    precondition(groups.count == 1 && groups[0].edits.count == 2 && groups[0].edits[0].baseline)
+    let result = groups[0].edits[1]
+    precondition(result.id == other && result.status == "待叠放")
+    try result.record("recommend")
+    let recommended = try AnnualGroup.load(root, origin: origin)
+    precondition(recommended.first?.preferred == other)
+    precondition((try? result.record("reject", reason: " ")) == nil)
+    try result.record("reject", reason: "失焦")
+    let rejected = try AnnualGroup.load(root, origin: origin)
+    precondition(rejected.first?.preferred == nil && rejected.first?.edits.last?.rejected == "失焦")
+    try result.record("restore")
+    let restored = try AnnualGroup.load(root, origin: origin)
+    precondition(restored.first?.preferred == other && restored.first?.edits.last?.events.count == 3)
+    let monitor = AnnualQueue.shared
+    await monitor.update(root)
+    precondition(monitor.pop()?.path == annual.path && monitor.pop() == nil)
+    try Data([1]).write(to: annual.appendingPathComponent("receipt.json"))
+    let second = baseline.appendingPathComponent("approved")
+    try Data([1]).write(to: second)
+    var received = false
+    for _ in 0..<40 {
+      try await Task.sleep(for: .milliseconds(125))
+      await monitor.update(root)
+      if monitor.pop()?.path == baseline.path { received = true; break }
+    }
+    precondition(received, "missing incremental approval event")
+    monitor.retry(approvalFile)
+    await monitor.update(root)
+    precondition(monitor.pop() == nil)
     let manifest = id + "\tMedia/" + id + "/a.jpg\n" + other + "\tMedia/" + other + "/b.mov\n"
     try Data(manifest.utf8).write(to: batch.appendingPathComponent("selection.tsv"))
     for file in [

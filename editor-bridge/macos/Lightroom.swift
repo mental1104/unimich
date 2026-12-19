@@ -177,17 +177,10 @@ enum LightroomBridge {
   }
 
   private func scanApproved(_ root: URL) async {
-    let directories = await Task.detached(priority: .utility) {
-      let manager = FileManager.default
-      let entries = (try? manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
-      return entries.filter { dir in
-        UUID(uuidString: dir.lastPathComponent) != nil &&
-          manager.fileExists(atPath: dir.appendingPathComponent("approved").path) &&
-          !manager.fileExists(atPath: dir.appendingPathComponent("receipt.json").path)
-      }
-    }.value
+    await AnnualQueue.shared.update(root)
     guard automaticVersions, !authorizing, !sending, !publishing else { return }
-    for dir in directories {
+    while let dir = AnnualQueue.shared.pop() {
+      guard !FileManager.default.fileExists(atPath: dir.appendingPathComponent("receipt.json").path) else { continue }
       let marker = dir.appendingPathComponent("approved")
       guard let stamp = ReturnQueue.Stamp(marker), failedReturns[marker.path] != stamp,
         dir.resolvingSymlinksInPath().path == dir.path else { continue }
@@ -199,9 +192,11 @@ enum LightroomBridge {
         versionSource = approval.source
         versionStatus = "正在核对年度成片"
         try await Publisher.stack(output, library: self, fromLightroom: true, approval: digest)
+        annualErrors.removeValue(forKey: dir.lastPathComponent)
         versionStatus = "已叠放 · Lightroom 年度成片"
       } catch {
         failedReturns[marker.path] = stamp
+        annualErrors[dir.lastPathComponent] = error.localizedDescription
         versionStatus = "年度成片待处理 · " + error.localizedDescription
       }
       return
