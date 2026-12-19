@@ -236,6 +236,10 @@ test('filters regular and smart albums by media and restores empty albums', asyn
   await expect(cards.filter({ hasText: 'Both' })).toHaveCount(1);
   await bar.getByText('all', { exact: true }).click();
   await expect(cards).toHaveCount(5);
+  // 媒体筛选不能让保留的卡片再播放拖动排序动画。
+  await bar.getByText('videos', { exact: true }).click();
+  await expect(cards).toHaveCount(3);
+  expect(await cards.evaluateAll((items) => items.flatMap((item) => item.getAnimations()).length)).toBe(0);
   expect(batches).toBe(1);
   expect(calls).toBe(1);
 });

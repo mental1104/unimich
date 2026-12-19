@@ -57,6 +57,15 @@
     coversOnly = false,
   }: Props = $props();
 
+  // 只有同一批卡片重新排序时才播放位移动画。增减卡片的筛选直接展示最终位置。
+  let previousIds = new Set<string>();
+  let animateOrder = $state(false);
+  $effect.pre(() => {
+    if (!compact) return;
+    animateOrder = previousIds.size === albums.length && albums.every(({ id }) => previousIds.has(id));
+    previousIds = new Set(albums.map(({ id }) => id));
+  });
+
   let isCollapsed = $derived(!!group && isAlbumGroupCollapsed($albumViewSettings, group.id));
   let iconRotation = $derived(isCollapsed ? 'rotate-0' : 'rotate-90');
   let contextMenuAnchor: HTMLDivElement | undefined = $state();
@@ -111,7 +120,7 @@
           data-order-id={onMove ? album.id : undefined}
           class="relative h-fit"
           class:cursor-grab={!!onMove}
-          animate:flip={{ duration: 400 }}
+          animate:flip={{ duration: !compact || animateOrder ? 400 : 0 }}
         >
           {#if 'preset' in album}{@render smartCard?.(album)}{:else}
             {const { Edit, Share, Download, Leave, Delete } = $derived(getAlbumActions($t, album))}

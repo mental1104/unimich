@@ -141,14 +141,16 @@
     }),
   );
   let media = $state<AssetTypeEnum>();
+  const mediaOptions = $derived(getAlbumMediaQuery(categoryAlbums, true));
+  const filterEnabled = $derived(!!media && !loadingDirectory && mediaOptions.enabled);
   const counts = createQuery(
-    () => getAlbumMediaQuery(categoryAlbums, !!media && !loadingDirectory),
+    () => ({ ...mediaOptions, enabled: filterEnabled }),
     () => queryClient,
   );
   // 进入大分区后提前准备媒体标记，连续切换分区时取消尚未开始的预取。
   $effect(() => {
     if (media || !categoryId || loadingDirectory || categoryAlbums.length < 16) return;
-    const options = getAlbumMediaQuery(categoryAlbums, true);
+    const options = mediaOptions;
     const timer = setTimeout(() => void queryClient.prefetchQuery(options), 500);
     return () => clearTimeout(timer);
   });
@@ -194,7 +196,12 @@
   });
   const checking = $derived(media && categoryAlbums.length > 0 && counts.isPending);
   const mediaFailed = $derived(media && (counts.isError || counts.data?.failed));
-  const mediaAlbums = $derived(media && !checking ? categoryAlbums.filter((a) => matchesMedia(a.id)) : categoryAlbums);
+  // 全部与照片可能命中完全相同的目录，复用原数组以免触发下游分组和排序。
+  const mediaAlbums = $derived.by(() => {
+    if (!media || checking) return categoryAlbums;
+    const result = categoryAlbums.filter((album) => matchesMedia(album.id));
+    return result.length === categoryAlbums.length ? categoryAlbums : result;
+  });
   const match = $derived(albumMatcher(tree.search, directory.data, $t('ungrouped'), $t('album_category_default')));
   const matchedAlbums = $derived(mediaAlbums.filter((album) => match(album)));
   const navigationGroups = $derived(
@@ -429,7 +436,7 @@
   );
   const selectedPresets = $derived(smartAlbums.filter((a) => selectedAlbumIds.includes(a.id)).map((a) => a.preset));
   const visibleSmart = $derived(
-    smartAlbums.filter((a) => mediaAlbums.includes(a) && (groupName === null || groupName === a.customGroupName)),
+    mediaAlbums.filter((a) => 'preset' in a).filter((a) => groupName === null || groupName === a.customGroupName),
   );
   let selectedAlbums = $derived(
     [...new Map([...ownedAlbums, ...sharedAlbums].map((album) => [album.id, album])).values()].filter((album) =>
@@ -553,7 +560,7 @@
             aria-pressed={media === option.value}
             onclick={() => {
               if (media !== option.value) {
-                selectedAlbumIds = [];
+                if (selectedAlbumIds.length > 0) selectedAlbumIds = [];
                 media = option.value;
               }
             }}>{option.label}</button
