@@ -307,6 +307,27 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 		}
 		fmt.Fprint(w, committed)
 	})
+	if runtime.GOOS == "darwin" {
+		mux.HandleFunc("POST /annual/{edit}", func(w http.ResponseWriter, r *http.Request) {
+			if !active.TryLock() {
+				http.Error(w, "正在处理上一批素材", 409)
+				return
+			}
+			defer active.Unlock()
+			var input struct{ Approval, Confirm string }
+			home, err := os.UserHomeDir()
+			if err != nil || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&input) != nil {
+				http.Error(w, "无效审片请求", 400)
+				return
+			}
+			receipt, err := client.PickerLightroom(r.Context(), filepath.Join(home, "Unimich Media", "Lightroom", "annual"), r.PathValue("edit"), input.Approval, input.Confirm)
+			if err != nil {
+				http.Error(w, "请核对审片记录、原片与工作台版本", 502)
+				return
+			}
+			json.NewEncoder(w).Encode(receipt)
+		})
+	}
 	mux.HandleFunc("POST /draft/{source}/{filename}", func(w http.ResponseWriter, r *http.Request) {
 		if !active.TryLock() {
 			http.Error(w, "正在处理上一批素材", 409)

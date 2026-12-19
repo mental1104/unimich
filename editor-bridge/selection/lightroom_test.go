@@ -71,6 +71,8 @@ func TestLightroomPublishRecovery(t *testing.T) {
 			w.WriteHeader(503)
 		case "GET " + row:
 			json.NewEncoder(w).Encode(versions[0])
+		case "GET /api/assets/" + source:
+			json.NewEncoder(w).Encode(assetInfo{ID: source, OriginalFileName: "photo.NEF", Checksum: base64.StdEncoding.EncodeToString(sum[:])})
 		case "GET /api/assets/" + version:
 			json.NewEncoder(w).Encode(assetInfo{ID: version, OriginalFileName: "result.jpg", Checksum: base64.StdEncoding.EncodeToString(sum[:])})
 		default:
@@ -97,7 +99,42 @@ func TestLightroomPublishRecovery(t *testing.T) {
 		t.Fatal("committed corrupt JPEG")
 	}
 	corrupt = false
+	read := func(name string) string {
+		b, e := os.ReadFile(filepath.Join(dir, name))
+		if e != nil {
+			t.Fatal(e)
+		}
+		return digest(b)
+	}
+	approve := func(sha string) string {
+		b, e := json.Marshal(map[string]string{"edit": edit, "source": source, "sourceSHA1": sha, "jpegSHA256": read("result.jpg"), "manifestSHA256": read("manifest.json"), "developSHA256": read("develop.json")})
+		if e != nil {
+			t.Fatal(e)
+		}
+		write("approved", b)
+		return digest(b)
+	}
+	picker := func(marker, confirm string, ok bool) {
+		p, e := (Client{server.URL, "read"}).PickerLightroom(t.Context(), filepath.Dir(dir), edit, marker, confirm)
+		if (e == nil) != ok || ok && p.Version != version {
+			t.Fatalf("picker %+v %v", p, e)
+		}
+	}
+	write("started", []byte(edit))
+	wrong := approve("0000000000000000000000000000000000000000")
+	picker(wrong, "", false)
+	marker := approve(fmt.Sprintf("%x", sum))
+	picker(wrong, "", false)
+	picker(marker, version, false)
+	picker(marker, "", true)
+	picker(marker, "", true)
+	if commits != 0 {
+		t.Fatal("picker committed without publisher")
+	}
 	run(false)
+	picker(marker, parent, false)
+	picker(marker, version, true)
+	picker(marker, "", true)
 	run(true)
 	run(true)
 	write("develop.json", []byte(`{"Exposure2012":2}`))

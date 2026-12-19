@@ -184,3 +184,9 @@ Affinity 3.3.3 实机已核对菜单复制和剪贴板确认框。脚本开关�
 - 在 Lightroom 输出完成且人工或自动审片通过后调用。保留整份目录，其中 request 记录选片器交接，manifest.json 记录站点、原片、编辑 UUID、Catalog、风格、导出参数与可选父版本，develop.json 记录实际调整，result.jpg 为最高 32 MiB 的成片，done 内容为编辑 UUID。调整恢复仍需原片与适配的 Lightroom 配置文件，目录不包含整个 Catalog。
 - 工具比对站点、请求、原片、完成标志，以编辑 UUID 和三份文件的 SHA-256 摘要绑定工作台备注。提交前逐字节比对工作台成片，提交后用资产 checksum 核对 JPEG。receipt.json 的 version 同时是新资产 ID。原有界面手动保存流程保持不变。
 - 超时后重跑同一命令，已有草稿或已提交版本会被复用。若仅有 draft-intent.json 且服务端未找到对应草稿，需核查站点与工作台历史并确认先前请求已终止、没有创建草稿，再将该意图文件移到归档目录重试。禁止用新 UUID 重试同一导出。更改内容需创建新编辑，父版本使用旧回执中的 version。不同机器不要同时发布同一编辑。
+
+### Mac 素材中心自动叠放已审片的年度成片
+
+将同一构建中的签名 Picker 与 editor-bridge 配对使用，在素材中心启用「自动叠放新版本」并授权。已通过 Lightroom 选片器完成拍摄原片导入和渲染的目录可在审片通过后原子写入 `~/Unimich Media/Lightroom/annual/<编辑 UUID>/approved`。内容为 JSON 对象，字段为原片 UUID `source`、编辑 UUID `edit`、原片十六进制 SHA-1 `sourceSHA1` 以及分别来自 result.jpg、develop.json、manifest.json 的小写十六进制 SHA-256 `jpegSHA256`、`developSHA256`、`manifestSHA256`。仅将能使用本人上传权限的受信任工作流放在此目录，勿开放给其他用户写入。未通过审片或仅用于恢复测试的版本不创建 approved。
+
+素材中心后台每轮最多处理一张，校验插件请求、started 与 done、站点、线上原片校验和与扩展名、三份文件摘要、远端草稿内容。签名应用用现有入库授权提交，再由选片器读回提交状态和成片资产校验和，成功后保留 receipt.json，跳过后续扫描。草稿不明时遵循前文恢复规则。授权或网络恢复后更新原 approved 修改时间重试。不要同时用命令行和界面提交同一编辑。

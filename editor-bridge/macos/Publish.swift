@@ -282,7 +282,7 @@ enum Publisher {
       row.id == version, row.assetId == source, row.committedAt != nil else { throw PublishError.failed }
   }
 
-  @MainActor static func stack(_ choice: Output, library: Library, key: String? = nil, fromLightroom: Bool = false) async throws {
+  @MainActor static func stack(_ choice: Output, library: Library, key: String? = nil, fromLightroom: Bool = false, approval: String? = nil) async throws {
     guard !choice.video, choice.sources.count == 1, let source = choice.sources.first,
       let size = try choice.file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
       size > 0, size <= 32 << 20 else { throw PublishError.tooLarge }
@@ -294,7 +294,22 @@ enum Publisher {
     let digest = SHA256.hash(data: Data((library.origin + "/" + source).utf8) + data)
     let cache = "editVersion." + digest.map { String(format: "%02x", $0) }.joined()
     let version: String
-    if let saved = UserDefaults.standard.string(forKey: cache) {
+    let dir = choice.file.deletingLastPathComponent()
+    let site = library.origin
+    func annual(_ marker: String, confirm: String) async throws -> String {
+      let body = try JSONEncoder().encode(["approval": marker, "confirm": confirm])
+      let response = try await library.request("annual/" + dir.lastPathComponent, body)
+      let result = try JSONDecoder().decode(AnnualApproval.Version.self, from: response)
+      guard result.source == source, result.origin == site, result.edit == dir.lastPathComponent,
+        UUID(uuidString: result.version) != nil, result.jpegSHA256 == AnnualApproval.sha(data),
+        confirm.isEmpty || result.version == confirm else { throw PublishError.invalid }
+      return result.version
+    }
+    if let approval {
+      guard fromLightroom else { throw PublishError.invalid }
+      version = try await annual(approval, confirm: "")
+      if FileManager.default.fileExists(atPath: dir.appendingPathComponent("receipt.json").path) { return }
+    } else if let saved = UserDefaults.standard.string(forKey: cache) {
       version = saved
       guard UUID(uuidString: saved) != nil else { throw PublishError.invalid }
       let status = try await library.request("version/" + source + "/" + saved)
@@ -305,7 +320,6 @@ enum Publisher {
       guard UUID(uuidString: version) != nil else { throw PublishError.failed }
       UserDefaults.standard.set(version, forKey: cache)
     }
-    let site = library.origin
     let credential: String?
     if let key { credential = key }
     else if let session = library.uploadSession, session.site == site { credential = session.key }
@@ -314,7 +328,12 @@ enum Publisher {
     }
     guard let credential, UploadKey.valid(credential) else { throw PublishError.credential }
     do {
+      if let approval {
+        guard library.automaticVersions, site == library.origin, try AnnualApproval.read(dir).1 == approval
+        else { throw PublishError.invalid }
+      }
       try await commit(site, source: source, version: version, key: credential)
+      if let approval { _ = try await annual(approval, confirm: version) }
     } catch PublishError.denied {
       library.uploadSession = nil
       throw PublishError.denied

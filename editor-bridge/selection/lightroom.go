@@ -6,6 +6,7 @@ import (
 	"crypto/sha1"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -30,7 +31,11 @@ type LightroomReceipt struct {
 func digest(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
 
 func readProjectFile(dir, name string, limit int64) ([]byte, error) {
-	f, e := os.Open(filepath.Join(dir, name))
+	path := filepath.Join(dir, name)
+	if info, e := os.Lstat(path); e != nil || !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("invalid project file: %s", name)
+	}
+	f, e := os.Open(path)
 	if e != nil {
 		return nil, e
 	}
@@ -95,10 +100,51 @@ func (s Client) lookup(ctx context.Context, path string, p LightroomReceipt, not
 
 // PublishLightroom 只提交通过工作台原字节校验的草稿，断线后用编辑 ID 找回，不重发未知结果的上传。
 func (s Client) PublishLightroom(ctx context.Context, publisher Client, dir string) (LightroomReceipt, error) {
-	p := LightroomReceipt{Origin: s.base}
 	if publisher.base != s.base {
-		return p, errors.New("different sites")
+		return LightroomReceipt{}, errors.New("different sites")
 	}
+	return s.publishLightroom(ctx, dir, &publisher, "", "")
+}
+
+// PickerLightroom 的首次调用只创建或找回草稿；上传凭据只在签名的 Mac 应用中使用。
+// 再次调用带回已提交的固定版本 ID，只核验，不补建草稿。
+func (s Client) PickerLightroom(ctx context.Context, root, edit, approval, confirm string) (LightroomReceipt, error) {
+	if !uuid.MatchString(edit) || len(approval) != 64 || confirm != "" && !uuid.MatchString(confirm) {
+		return LightroomReceipt{}, errors.New("invalid annual request")
+	}
+	dir := filepath.Join(root, edit)
+	if st, e := os.Lstat(dir); e != nil || !st.IsDir() {
+		return LightroomReceipt{}, errors.New("invalid edit directory")
+	}
+	return s.publishLightroom(ctx, dir, nil, approval, confirm)
+}
+
+func (s Client) checkApproval(dir string, p LightroomReceipt, approval, extension string) error {
+	b, e := readProjectFile(dir, "approved", 4096)
+	var a struct{ Source, Edit, SourceSHA1, JpegSHA256, DevelopSHA256, ManifestSHA256 string }
+	if e != nil || digest(b) != approval || json.Unmarshal(b, &a) != nil || a.Source != p.Source || a.Edit != p.Edit || a.JpegSHA256 != p.JPEG || a.ManifestSHA256 != p.Manifest || a.DevelopSHA256 != p.Develop {
+		return errors.New("approval mismatch")
+	}
+	started, e := readProjectFile(dir, "started", 64)
+	if e != nil || string(started) != p.Edit {
+		return errors.New("missing Lightroom start")
+	}
+	if _, e = os.Lstat(filepath.Join(dir, "error")); !os.IsNotExist(e) {
+		return errors.New("Lightroom error present")
+	}
+	asset, e := s.asset(p.Source)
+	if e != nil {
+		return e
+	}
+	sha, e := hex.DecodeString(a.SourceSHA1)
+	if e != nil || len(sha) != sha1.Size || base64.StdEncoding.EncodeToString(sha) != asset.Checksum || !strings.EqualFold(filepath.Ext(asset.OriginalFileName), "."+extension) {
+		return errors.New("source checksum or format mismatch")
+	}
+	return nil
+}
+
+func (s Client) publishLightroom(ctx context.Context, dir string, publisher *Client, approval, confirm string) (LightroomReceipt, error) {
+	p := LightroomReceipt{Origin: s.base}
 	if info, e := os.Stat(filepath.Join(dir, "done")); e != nil || !info.Mode().IsRegular() {
 		return p, errors.New("Lightroom export incomplete")
 	}
@@ -138,6 +184,11 @@ func (s Client) PublishLightroom(ctx context.Context, publisher Client, dir stri
 		return p, e
 	}
 	p.Source, p.Edit, p.JPEG, p.Manifest, p.Develop = data.Source, data.Edit, digest(img), digest(m), digest(d)
+	if publisher == nil {
+		if e = s.checkApproval(dir, p, approval, data.Extension); e != nil {
+			return p, e
+		}
+	}
 	var prev LightroomReceipt
 	b, e := os.ReadFile(filepath.Join(dir, "receipt.json"))
 	if e == nil {
@@ -159,6 +210,9 @@ func (s Client) PublishLightroom(ctx context.Context, publisher Client, dir stri
 	}
 	if p.Version != "" && v.ID != p.Version {
 		return p, errors.New("published version missing or changed")
+	}
+	if confirm != "" && (v.ID != confirm || v.CommittedAt == "") {
+		return p, errors.New("unconfirmed picker commit")
 	}
 	if v.ID == "" {
 		if e = seal(dir, "draft-intent.json", p); e != nil {
@@ -187,6 +241,9 @@ func (s Client) PublishLightroom(ctx context.Context, publisher Client, dir stri
 		body.Close()
 		if e != nil || !bytes.Equal(imageBytes, img) {
 			return p, errors.New("draft JPEG mismatch")
+		}
+		if publisher == nil {
+			return p, nil
 		}
 		req, e := http.NewRequestWithContext(ctx, "POST", s.base+"/api/"+path+"/commit", nil)
 		if e != nil {

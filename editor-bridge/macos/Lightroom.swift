@@ -7,6 +7,28 @@ struct LightroomFailure: LocalizedError {
   var errorDescription: String? { description }
 }
 
+struct AnnualApproval: Decodable {
+  let source, edit, jpegSHA256: String
+
+  struct Version: Decodable {
+    let source, edit, version, origin, jpegSHA256: String
+  }
+
+  static func sha(_ data: Data) -> String {
+    SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+  }
+
+  static func read(_ dir: URL) throws -> (AnnualApproval, String) {
+    let marker = dir.appendingPathComponent("approved")
+    guard let stamp = ReturnQueue.Stamp(marker), stamp.size <= 4096 else { throw PublishError.invalid }
+    let bytes = try Data(contentsOf: marker)
+    let a = try JSONDecoder().decode(Self.self, from: bytes)
+    guard a.edit == dir.lastPathComponent, UUID(uuidString: a.edit) != nil,
+      UUID(uuidString: a.source) != nil, a.jpegSHA256.count == 64 else { throw PublishError.invalid }
+    return (a, sha(bytes))
+  }
+}
+
 enum LightroomBridge {
   static func source(_ file: URL, site: String, registered: Set<String>) -> String? {
     let parts = file.deletingPathExtension().lastPathComponent.components(separatedBy: "_")
@@ -148,6 +170,39 @@ enum LightroomBridge {
       } catch {
         failedReturns[file.path] = stamp
         versionStatus = "待叠放 · Lightroom · " + error.localizedDescription
+      }
+      return
+    }
+    await scanApproved(root.appendingPathComponent("annual").resolvingSymlinksInPath())
+  }
+
+  private func scanApproved(_ root: URL) async {
+    let directories = await Task.detached(priority: .utility) {
+      let manager = FileManager.default
+      let entries = (try? manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+      return entries.filter { dir in
+        UUID(uuidString: dir.lastPathComponent) != nil &&
+          manager.fileExists(atPath: dir.appendingPathComponent("approved").path) &&
+          !manager.fileExists(atPath: dir.appendingPathComponent("receipt.json").path)
+      }
+    }.value
+    guard automaticVersions, !authorizing, !sending, !publishing else { return }
+    for dir in directories {
+      let marker = dir.appendingPathComponent("approved")
+      guard let stamp = ReturnQueue.Stamp(marker), failedReturns[marker.path] != stamp,
+        dir.resolvingSymlinksInPath().path == dir.path else { continue }
+      sending = true
+      defer { sending = false }
+      do {
+        let (approval, digest) = try AnnualApproval.read(dir)
+        let output = Output(lightroom: dir.appendingPathComponent("result.jpg"), source: approval.source)
+        versionSource = approval.source
+        versionStatus = "正在核对年度成片"
+        try await Publisher.stack(output, library: self, fromLightroom: true, approval: digest)
+        versionStatus = "已叠放 · Lightroom 年度成片"
+      } catch {
+        failedReturns[marker.path] = stamp
+        versionStatus = "年度成片待处理 · " + error.localizedDescription
       }
       return
     }

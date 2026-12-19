@@ -21,6 +21,15 @@ import Foundation
     for dir in [edits, exports] {
       try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     }
+    let annual = root.appendingPathComponent(other)
+    try FileManager.default.createDirectory(at: annual, withIntermediateDirectories: true)
+    let approvalFile = annual.appendingPathComponent("approved")
+    try Data(id.utf8).write(to: approvalFile)
+    precondition((try? AnnualApproval.read(annual)) == nil)
+    let approved = try JSONEncoder().encode(["source": id, "edit": other, "jpegSHA256": AnnualApproval.sha(Data())])
+    try approved.write(to: approvalFile)
+    let checked = try AnnualApproval.read(annual)
+    precondition(checked.0.source == id && checked.1 == AnnualApproval.sha(approved))
     let manifest = id + "\tMedia/" + id + "/a.jpg\n" + other + "\tMedia/" + other + "/b.mov\n"
     try Data(manifest.utf8).write(to: batch.appendingPathComponent("selection.tsv"))
     for file in [

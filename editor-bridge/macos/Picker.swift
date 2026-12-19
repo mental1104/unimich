@@ -96,6 +96,7 @@ struct Filter: Encodable {
     }
     request.setValue(target, forHTTPHeaderField: "X-Unimich-Target")
     if lightroom && preferRAW { request.setValue("1", forHTTPHeaderField: "X-Unimich-Prefer-RAW") }
+    if path.hasPrefix("annual/") { request.timeoutInterval = 600 }
     if path.hasPrefix("draft/") {
       if fromLightroom { request.setValue("lightroom", forHTTPHeaderField: "X-Unimich-Editor") }
       request.timeoutInterval = 200
