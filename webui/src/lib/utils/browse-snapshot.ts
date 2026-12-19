@@ -5,7 +5,7 @@ import { toastManager } from '@immich/ui';
 import { t } from 'svelte-i18n';
 import { get } from 'svelte/store';
 
-export type BrowseScope = 'albums' | `album:${string}` | `person:${string}`;
+export type BrowseScope = 'map' | 'albums' | `album:${string}` | `person:${string}`;
 type Snapshot = Record<string, string>;
 type Entry = { loaded?: boolean; values: Snapshot; pending?: Promise<void> | undefined; revision: number };
 const cache = new Map<string, Entry>();
@@ -43,15 +43,15 @@ function enqueue(entry: Entry, url: string, patch: Snapshot, settled?: (saved: b
 }
 
 export function snapshotFor(user: string, scope: string) {
+  // 地图只同步城市门槛，评分等筛选仍由各浏览器单独记忆。
+  const localOnly = (key: string) =>
+    (scope === 'albums' && key !== 'categoryOrder') || (scope === 'map' && key !== 'cityMinimum');
   const entry = cache.get(user + '.' + scope);
   if (!entry) return;
   return {
-    read: (key: string) =>
-      scope === 'albums' && key !== 'categoryOrder'
-        ? undefined
-        : (entry.values[key] ?? (entry.loaded ? null : undefined)),
+    read: (key: string) => (localOnly(key) ? undefined : (entry.values[key] ?? (entry.loaded ? null : undefined))),
     save(key: string, value: string) {
-      if (scope === 'albums' && key !== 'categoryOrder') return;
+      if (localOnly(key)) return;
       entry.values[key] = value;
       void enqueue(entry, endpoint(user, scope as BrowseScope), { [key]: value });
     },
@@ -60,7 +60,7 @@ export function snapshotFor(user: string, scope: string) {
 
 // 页面加载时按 ID 读取，不遍历人物或相簿列表。旧浏览器只可补齐尚未创建的快照。
 export async function loadSnapshot(user: string, scope: BrowseScope) {
-  if (scope !== 'albums' && !/^(album:(smart:)?|person:)[a-zA-Z0-9_-]+$/.test(scope)) return;
+  if (scope !== 'map' && scope !== 'albums' && !/^(album:(smart:)?|person:)[a-zA-Z0-9_-]+$/.test(scope)) return;
   const key = user + '.' + scope;
   const entry: Entry = cache.get(key) ?? { values: {}, revision: 0 };
   cache.set(key, entry);
@@ -75,15 +75,17 @@ export async function loadSnapshot(user: string, scope: BrowseScope) {
     const prefix = 'immich.browse.' + key + '.';
     if (Object.keys(values).length === 0) {
       const fields =
-        scope === 'albums'
-          ? ['categoryOrder']
-          : scope.startsWith('person:')
-            ? ['sort', 'ratings']
-            : ['sort', 'ratings', 'media', 'albumFilter'];
+        scope === 'map'
+          ? ['cityMinimum']
+          : scope === 'albums'
+            ? ['categoryOrder']
+            : scope.startsWith('person:')
+              ? ['sort', 'ratings']
+              : ['sort', 'ratings', 'media', 'albumFilter'];
       const legacy: Snapshot = {};
       for (const field of fields) {
         const value = localStorage.getItem(prefix + field);
-        if (value) legacy[field] = value;
+        if (value && (scope !== 'map' || ['1', '10', '20', '50', '100'].includes(value))) legacy[field] = value;
       }
       if (Object.keys(legacy).length > 0) {
         entry.values = legacy;

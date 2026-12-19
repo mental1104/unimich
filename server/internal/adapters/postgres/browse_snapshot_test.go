@@ -27,6 +27,15 @@ func TestBrowseSnapshotJSONB(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	save("map", "cityMinimum", "20", true)
+	save("map", "cityMinimum", "100", false)
+	save("map", "cityMinimum", "50", true)
+	if got, err := s.BrowseSnapshot(ctx, "u", "map"); err != nil || got["cityMinimum"] != "100" {
+		t.Fatal(got, err)
+	}
+	if got, err := s.BrowseSnapshot(ctx, "other", "map"); err != nil || len(got) != 0 {
+		t.Fatal(got, err)
+	}
 	const org = "album-organization"
 	if _, err = pool.Exec(ctx, `INSERT INTO user_metadata VALUES('u','fork-keep-pending:old','true')`); err != nil {
 		t.Fatal(err)

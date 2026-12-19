@@ -39,6 +39,9 @@ func validPeopleHeading(value string) bool {
 }
 
 func validBrowseOption(scope, key, value string) bool {
+	if scope == "map" {
+		return key == "cityMinimum" && (value == "1" || value == "10" || value == "20" || value == "50" || value == "100")
+	}
 	if scope == "album-organization" {
 		kind, id, ok := strings.Cut(key, ":")
 		if !ok || id == "" || len(id) > 1024 || strings.TrimSpace(id) != id || strings.ContainsRune(id, 0) {
@@ -116,7 +119,7 @@ func (s *Identity) BrowseSnapshot(ctx context.Context, actor domain.Actor, scope
 	if err := s.Authorize(actor, "userPreference.read", false); err != nil {
 		return nil, err
 	}
-	if scope != "album-order" && scope != "albums" && scope != "people" && scope != "people-timeline" && scope != "people-ignored" && scope != "album-organization" && scope != "smart-hidden" && scope != "people-graph" && scope != "people-headings" && !browseScope.MatchString(scope) {
+	if scope != "map" && scope != "album-order" && scope != "albums" && scope != "people" && scope != "people-timeline" && scope != "people-ignored" && scope != "album-organization" && scope != "smart-hidden" && scope != "people-graph" && scope != "people-headings" && !browseScope.MatchString(scope) {
 		return nil, fault(domain.Invalid, "Invalid scope")
 	}
 	return s.store.BrowseSnapshot(ctx, actor.User.ID, scope)
@@ -126,7 +129,7 @@ func (s *Identity) SaveBrowseSnapshot(ctx context.Context, actor domain.Actor, s
 	if err := s.Authorize(actor, "userPreference.update", false); err != nil {
 		return err
 	}
-	if (scope != "album-order" && scope != "albums" && scope != "people" && scope != "people-timeline" && scope != "people-ignored" && scope != "album-organization" && scope != "smart-hidden" && scope != "people-graph" && scope != "people-headings" && !browseScope.MatchString(scope)) || len(patch) == 0 {
+	if (scope != "map" && scope != "album-order" && scope != "albums" && scope != "people" && scope != "people-timeline" && scope != "people-ignored" && scope != "album-organization" && scope != "smart-hidden" && scope != "people-graph" && scope != "people-headings" && !browseScope.MatchString(scope)) || len(patch) == 0 {
 		return fault(domain.Invalid, "Invalid snapshot")
 	}
 	for k, v := range patch {

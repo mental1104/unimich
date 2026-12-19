@@ -1,7 +1,9 @@
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
+import { Mock } from '#test/medium/mocks/mock.ts';
 import { AssetTypeEnum } from '@immich/sdk';
+import type { Route as RequestRoute } from '@playwright/test';
 
 test.beforeEach(async ({ api, page }) => {
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
@@ -183,4 +185,71 @@ test('city minimum remembers the last choice across modes and page loads', async
   await page.goto(Route.map());
   await expect(minimum).toHaveValue('1');
   await expect(rows).toHaveCount(4);
+});
+
+test('syncs city minimum across browsers without syncing ratings', async ({ page, api, data, browser, baseURL }) => {
+  const key = 'immich.browse.' + data.user.id + '.map.';
+  const writes: { initial: boolean; body: Record<string, string> }[] = [];
+  let saved: Record<string, string> = {};
+  const endpoint = '**/api/fork/browse-preferences/map?*';
+  const respond = (route: RequestRoute) => {
+    const request = route.request();
+    const query = new URL(request.url()).searchParams;
+    expect(query.get('userId')).toBe(data.user.id);
+    if (request.method() === 'GET') return route.fulfill({ json: saved });
+    const initial = query.get('initial') === 'true';
+    const body = request.postDataJSON();
+    writes.push({ initial, body });
+    if (!initial || !saved.cityMinimum) saved = { ...saved, ...body };
+    return route.fulfill({ status: 204 });
+  };
+  api.on({ getMapMarkers: () => ({ json: [] }) });
+  await page.route(endpoint, respond);
+  await page.goto(Route.map());
+  await page.getByRole('combobox', { name: 'map_city_minimum' }).waitFor();
+  await page.evaluate((prefix) => {
+    localStorage.setItem(prefix + 'cityMinimum', '20');
+    localStorage.setItem(prefix + 'ratings', '5');
+  }, key);
+  const selector = { name: 'map_city_minimum' };
+  await page.goto(Route.map());
+  const first = page.getByRole('combobox', selector);
+  await expect(first).toHaveValue('20');
+  await expect.poll(() => writes).toEqual([{ initial: true, body: { cityMinimum: '20' } }]);
+  await first.selectOption('50');
+  await expect.poll(() => saved.cityMinimum).toBe('50');
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 1440, height: 960 },
+    serviceWorkers: 'block',
+  });
+  try {
+    await context.addInitScript(() => {
+      if (location.protocol.startsWith('http')) localStorage.setItem('lang', 'dev');
+    });
+    const secondPage = await context.newPage();
+    const mock = new Mock(context);
+    const teardown = await mock.setup({ page: secondPage, baseURL });
+    mock.api.on({ getForkLocalizedNames: () => ({ json: [] }), getMapMarkers: () => ({ json: [] }) });
+    await secondPage.route(endpoint, respond);
+    await secondPage.goto(Route.map());
+    const second = secondPage.getByRole('combobox', selector);
+    await expect(second).toHaveValue('50');
+    await second.selectOption('100');
+    await expect.poll(() => saved.cityMinimum).toBe('100');
+    await teardown({ passed: true });
+  } finally {
+    await context.close();
+  }
+  await page.goto(Route.map());
+  await expect(first).toHaveValue('100');
+  expect(api.getMapMarkers.calls.at(-1)?.params?.ratings).toBe('5');
+  await page.getByRole('group', { name: 'rating' }).getByText('all', { exact: true }).click();
+  await expect.poll(() => api.getMapMarkers.calls.at(-1)?.params?.ratings).toBe('5,4,3,2,1,0');
+  await page.unroute(endpoint, respond);
+  expect(writes).toEqual([
+    { initial: true, body: { cityMinimum: '20' } },
+    { initial: false, body: { cityMinimum: '50' } },
+    { initial: false, body: { cityMinimum: '100' } },
+  ]);
 });

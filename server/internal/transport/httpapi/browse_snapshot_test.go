@@ -18,7 +18,7 @@ type browseRecorder struct {
 }
 
 func (s *browseRecorder) MergeBrowseSnapshot(_ context.Context, user, scope string, p map[string]string, initial bool) error {
-	s.key = user + scope + p["sort"]
+	s.key = user + scope + p["sort"] + p["cityMinimum"]
 	return nil
 }
 func (s *browseRecorder) BrowseSnapshot(_ context.Context, user, scope string) (map[string]string, error) {
@@ -89,6 +89,26 @@ func TestBrowseSnapshot(t *testing.T) {
 		if _, err := call("PATCH", hidden, invalid[0], invalid[1]); err == nil {
 			t.Fatal(invalid)
 		}
+	}
+	store.key = ""
+	for _, value := range []string{"1", "10", "20", "50", "100"} {
+		if code, err := call("PATCH", "map", id, `{"cityMinimum":"`+value+`"}`); err != nil || code != 204 || store.key != id+"map"+value {
+			t.Fatal(code, err, store.key)
+		}
+	}
+	if code, err := call("GET", "map", id, ""); err != nil || code != 200 {
+		t.Fatal(code, err)
+	}
+	for _, body := range []string{`{"cityMinimum":"0"}`, `{"cityMinimum":"11"}`, `{"ratings":"all"}`, `{"cityMinimum":"50","sort":"latest"}`} {
+		if _, err := call("PATCH", "map", id, body); err == nil {
+			t.Fatal(body)
+		}
+	}
+	if _, err := call("PATCH", "map", "other", `{"cityMinimum":"20"}`); err == nil {
+		t.Fatal("cross-account update")
+	}
+	if _, err := call("GET", "map", "other", ""); err == nil {
+		t.Fatal("cross-account read")
 	}
 	store.key = ""
 	actor.Key = &domain.APIKey{Permissions: []string{"userPreference.read"}}
