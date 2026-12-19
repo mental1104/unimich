@@ -1,3 +1,9 @@
+2026-12-19 | iOS 原片核查尊重服务端回收站
+- 基于 dev 2ede2f0df，沿用官方 v3.4.2，未同步上游。保留 Fork 原生备份与恢复队列。PhotoBackupContinuityChecker 利用既有 iCloud 关联和服务端详情拦截已移入回收站的候选，原片核查、展示别名和恢复任务不再仅因字节可能不同放行。复用待核查状态，不写成功回执。GallerySyncStatusView 增加仅 DEBUG 的待核查场景。
+- 仅影响 iOS/iPadOS，API、SDK、数据库不变。无 iCloud 关联、已永久清除或预检后才删除的项目不在本次保护范围。若正常新项目受阻，回退本次客户端提交，旧版可能重传。本次代码不修改既有图库记录。
+- Xcode 27.2，Unimich 0.7.1 (5)。iPhone 17 / iOS 27.2 模拟器 5 组 69 项通过，包括单候选、歧义、版本变化与恢复任务 4 种回收站断言。iPhone 17 和 iPad Pro 11 英寸 M5 模拟器用合成队列展示待核查，沿用上传失败分组。独立 ./unimich ios check 在 AlbumModels.swift 缺失 SQLiteLibraryIndexStore，未改动的 2ede2f0df 基线复现相同输出。未验证真实照片自动重传全流程、iPad 真机与官方客户端。
+- Release 基于 dev 52c50de5b 加同一补丁，复用仓库构建调度和设备签名，iPhone 15 Pro 原位安装，首次启动遭系统拒绝，复核有效描述文件后重试成功，进程与新安装路径一致。未更改签名身份。模拟器与真机构建分别使用约 3.2 GiB 和 2.4 GiB 临时缓存，随隔离工作区回收，保留测试摘要、截图及签名包。
+
 2026-12-19 | 智能相簿在本机执行规则并离线读取封面与分页
 - 基于 dev 2ede2f0df，保留官方 Immich v3.4.2 和 Remmich 86410ce84 基线，未同步上游。仅修改原生 Swift 客户端和相关测试。无服务端、SDK、鉴权、接口或数据库结构变化，保留现有完整快照兼容。
 - LocalSmartAlbumFilter、LocalSearchIndex、SmartAlbumView 按账号在本机执行分组、标签、媒体类型、设备、时间、地理、路径、文件名、尺寸及 Apple 截屏规则，按拍摄时间和 ID 分页，每页 100 条并校验索引代际。无法完整表达的规则只读同步阶段发布的结果，不降级为无条件查询。旧索引缺失标签由 AlbumIndexController 与 LocalSearchController 在自动同步时补齐，副本写完后再原子替换，未改变照片详情同步时间。

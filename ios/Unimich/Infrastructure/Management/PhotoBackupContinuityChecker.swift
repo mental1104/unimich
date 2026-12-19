@@ -156,6 +156,7 @@ import OSLog
                                        validateContext: @MainActor () throws -> Void) async throws -> PhotoBackupPreflightPlan
     {
         var allowed = Set<PhotoBackupSource>(), review = Set<PhotoBackupSource>()
+        var cloudIDs: [PhotoBackupSource: String] = [:]
         var uploadMetadata: [PhotoBackupSource: LocalMediaMobileMetadata] = [:]
         for offset in stride(from: 0, to: jobs.count, by: 64) {
             try check(validateContext)
@@ -176,11 +177,25 @@ import OSLog
                       !snapshot.resources.contains(where: { MediaDownloadOrigin.marker(in: $0.originalFilename) })
                 else { review.insert(source); continue }
                 allowed.insert(source)
+                if case let .resolved(cloud) = snapshot.cloudIdentity { cloudIDs[source] = cloud }
                 if snapshot.supportsCurrentMetadataMatch, let value = try snapshot.mobileMetadata() {
                     uploadMetadata[source] = value
                 }
             }
             progress(offset + batch.count, jobs.count)
+        }
+        if !cloudIDs.isEmpty {
+            let clouds = Set(cloudIDs.values)
+            let records = try await client.localMediaMetadata(cloudIDs: clouds)
+            try check(validateContext)
+            let candidates = try await Self.makeServerCandidates(records, clouds: clouds)
+            for (source, cloud) in cloudIDs {
+                if try await hasTrashedCandidate(candidates[cloud] ?? [], client: client, validateContext: validateContext) {
+                    allowed.remove(source)
+                    uploadMetadata.removeValue(forKey: source)
+                    review.insert(source)
+                }
+            }
         }
         var plan = PhotoBackupPreflightPlan(allowed: allowed, existing: [], review: review, uploadMetadata: uploadMetadata)
         plan.downloadOrigins = try await client.downloadOriginsSnapshot()
@@ -250,6 +265,7 @@ import OSLog
                     continue
                 }
                 try check(validateContext)
+                if remote.isTrashed == true { review.insert(source); continue }
                 guard remote.isOffline == false, remote.checksum == hint.association.checksum,
                       LocalMediaAssociation.verified(remote: remote, requestedID: hint.association.remoteID, ownerID: scope.userID,
                                                      local: snapshot.identity, source: .exactCloudIdentity, prefersCurrentPhotos: true) != nil
@@ -477,45 +493,37 @@ import OSLog
                 }
                 continue
             }
-            // 官方与自有来源可能保留不同版本；只要求当前公开元组唯一匹配，重复当前候选仍由resolve拒绝。
-            guard let cloud, let values = candidates[cloud],
-                  case let .candidate(candidate) = try LocalMediaMatch.resolve(expected: snapshot.identity, snapshot: snapshot, candidates: values)
-            else {
-                if try permitsOriginalVerification(job, snapshot: snapshot, verificationIDs: verificationIDs) {
-                    allowed.insert(source)
-                } else {
-                    review.insert(source)
+            // 同一 iCloud 项目的导出字节可能变化。原片核查前也要尊重回收站，不能仅按摘要判重。
+            guard let cloud, let values = candidates[cloud] else { throw PhotoBackupContinuityError.incompleteResponse }
+            var checkedID: UUID?
+            if case let .candidate(candidate) = try LocalMediaMatch.resolve(expected: snapshot.identity, snapshot: snapshot, candidates: values) {
+                checkedID = candidate.assetID
+                do {
+                    let remote = try await client.localMediaAsset(candidate.assetID.uuidString)
+                    try check(validateContext)
+                    if remote.isTrashed == true { review.insert(source); continue }
+                    if let association = LocalMediaAssociation.verified(remote: remote, requestedID: candidate.assetID, ownerID: scope.userID,
+                                                                        local: snapshot.identity, source: candidate.source, expectedChecksum: candidate.downloadServerChecksum)
+                    {
+                        existing.insert(source); matches[candidate.assetID] = cloud
+                        if checkpointsEnabled {
+                            pending.append(job)
+                            pendingAssociations.append(association)
+                        }
+                        await Task.yield()
+                        continue
+                    }
+                } catch LocalMediaCandidateError.inaccessible {
+                    try check(validateContext)
                 }
-                continue
             }
-            let remote: LocalMediaRemoteAsset
-            do { remote = try await client.localMediaAsset(candidate.assetID.uuidString) }
-            catch LocalMediaCandidateError.inaccessible {
-                try check(validateContext)
-                if try permitsOriginalVerification(job, snapshot: snapshot, verificationIDs: verificationIDs) {
-                    allowed.insert(source)
-                } else {
-                    review.insert(source)
-                }
-                continue
+            if try permitsOriginalVerification(job, snapshot: snapshot, verificationIDs: verificationIDs),
+               try await !hasTrashedCandidate(values.filter { $0.assetID != checkedID }, client: client, validateContext: validateContext)
+            {
+                allowed.insert(source)
+            } else {
+                review.insert(source)
             }
-            try check(validateContext)
-            guard let association = LocalMediaAssociation.verified(remote: remote, requestedID: candidate.assetID, ownerID: scope.userID,
-                                                                   local: snapshot.identity, source: candidate.source, expectedChecksum: candidate.downloadServerChecksum)
-            else {
-                if try permitsOriginalVerification(job, snapshot: snapshot, verificationIDs: verificationIDs) {
-                    allowed.insert(source)
-                } else {
-                    review.insert(source)
-                }
-                continue
-            }
-            existing.insert(source); matches[candidate.assetID] = cloud
-            if checkpointsEnabled {
-                pending.append(job)
-                pendingAssociations.append(association)
-            }
-            await Task.yield()
         }
         if !pending.isEmpty {
             try await checkpointed.formUnion(checkpoint(pending, matches: matches, snapshots: snapshots, associations: pendingAssociations,
@@ -559,6 +567,22 @@ import OSLog
         }
         Self.logger.info("Preflight finished matched=\(existing.count) allowed=\(allowed.count) review=\(review.count)")
         return plan
+    }
+
+    private func hasTrashedCandidate(_ candidates: [LocalMediaRemoteCandidate], client: any PhotoBackupContinuityQuerying,
+                                     validateContext: @MainActor () throws -> Void) async throws -> Bool
+    {
+        for id in Set(candidates.map(\.assetID)) {
+            try check(validateContext)
+            do {
+                let remote = try await client.localMediaAsset(id.uuidString)
+                try check(validateContext)
+                if remote.isTrashed == true { return true }
+            } catch LocalMediaCandidateError.inaccessible {
+                try check(validateContext)
+            }
+        }
+        return false
     }
 
     /// Explicit original-byte verification is separate from ID matching and automatic recovery.

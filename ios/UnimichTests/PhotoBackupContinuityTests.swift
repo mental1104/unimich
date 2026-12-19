@@ -6,6 +6,31 @@ import Testing
 /// 接续链路使用真实SQLite、生产Importer/Checker/Worker；只替换Photos观察与只读网络端口，禁止访问生产媒体。
 @Suite("Backup continuity before original export")
 struct PhotoBackupContinuityTests {
+    @Test(arguments: ["single", "ambiguous", "version", "recovery"])
+    @MainActor func trashBlocksOriginalVerification(_ mode: String) async throws {
+        let root = continuityRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let photos = ContinuityPhotos(), client = ContinuityQueries()
+        let id = addServerContinuityCandidate("known", photos: photos, client: client)
+        client.assets[id.uuidString] = try .init(id: id, ownerId: #require(UUID(uuidString: continuityScope().userID)), type: "IMAGE",
+                                                 isTrashed: true, isOffline: false, isEdited: false,
+                                                 checksum: continuityChecksum, updatedAt: Date(timeIntervalSince1970: 300))
+        if mode == "ambiguous" {
+            client.records.append(.init(assetID: UUID(), value: client.records[0].value))
+        }
+        if mode == "version" {
+            photos.values["known"] = continuitySnapshot("known", created: 201, cloud: true)
+        }
+        let source = continuitySource("known", modified: 200)
+        let job = PhotoBackupJob(source: source)
+        let store = SQLiteLibraryIndexStore(databaseURL: root.appending(path: "index.sqlite"))
+        let checker = PhotoBackupContinuityChecker(store: store, metadata: photos, originalVerificationIDs: [job.id])
+        let plan = try await checker.plan(jobs: [job], scope: continuityScope(), client: client,
+                                          verificationIDs: mode == "recovery" ? [job.id] : [], progress: { _, _ in }, validateContext: {})
+        #expect(plan.review == [source] && plan.allowed.isEmpty && plan.existing.isEmpty)
+        #expect(plan.uploadMetadata.isEmpty && client.savedMatches.isEmpty && client.assetReads.contains(id.uuidString))
+    }
+
     /// 明确核查不能被旧身份/历史短路；仍拒绝缺失源和不属于本轮的授权。
     @Test @MainActor func explicitOriginalCheckRequiresCurrentBytesInsteadOfIdentityMatch() async throws {
         let root = continuityRoot()

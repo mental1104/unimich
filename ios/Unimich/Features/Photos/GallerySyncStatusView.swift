@@ -733,6 +733,7 @@ private struct GalleryIndexSummary: View {
             if longQueue {
                 return .running
             }
+            if arguments.contains("-gallery-uploads-review") { return .review }
             return backup.queue.failed > 0 ? .failed : .waiting
         }
 
@@ -773,6 +774,9 @@ private struct GalleryIndexSummary: View {
                     } else if longQueue {
                         try? jobs[0].begin()
                         try? jobs[0].exported()
+                    } else if arguments.contains("-gallery-uploads-review") {
+                        jobs = [jobs[0]]
+                        jobs[0].fail(.historyNeedsReview)
                     } else {
                         jobs[1].fail(.network)
                     }
