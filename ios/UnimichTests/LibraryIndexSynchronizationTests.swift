@@ -823,6 +823,11 @@ struct LibraryIndexSynchronizationTests {
             LibraryIndexController.automaticCacheDelay(externalPower: power, thermal: thermal, visibleDemand: demand,
                                                        idleSeconds: idle, afterBatch: afterBatch, foregroundSeconds: foreground)
         }
+        #expect(LibraryIndexController.automaticCacheDelay(externalPower: false, thermal: .nominal, visibleDemand: 0,
+                                                          idleSeconds: 60, afterBatch: true, foregroundSeconds: 60,
+                                                          thumbnailsOnly: true) == .milliseconds(250))
+        #expect(LibraryIndexController.automaticCacheDelay(externalPower: true, thermal: .nominal, visibleDemand: 1,
+                                                          idleSeconds: 60, afterBatch: true, thumbnailsOnly: true) == .seconds(2))
         #expect(delay() == .seconds(1))
         #expect(delay(power: true) == .milliseconds(250))
         #expect(delay(power: true, thermal: .fair) == .seconds(2))
@@ -901,6 +906,32 @@ struct LibraryIndexSynchronizationTests {
         #expect(result.cachedCount == 3)
         #expect(result.cachedBytes == 3)
         #expect(result.processedCount == 0)
+
+        let details = AssetDetailFixtureSource()
+        let paired = LibraryThumbnailCache(store: store, rootURL: fixture.cacheURL, assetDetails: details)
+        let images = try await paired.warmPages(database: store, scope: Self.scope, generation: generation, total: 3,
+                                                endpoint: #require(URL(string: "https://example.invalid/api")), accessToken: "synthetic",
+                                                resumeAfter: "removed-anchor", thumbnailsOnly: true,
+                                                automaticPacing: { _ in }, checkpoint: { _ in }, progress: { _ in })
+        #expect(images.thumbnailCachedCount == 3)
+        #expect(images.metadataCachedCount == 0)
+        #expect(images.cachedCount == 0)
+        #expect(await details.requestedIDs.isEmpty)
+
+        // 模拟一条已有回执但文件丢失，限定为不存在的本机路径，不能访问网络。
+        let missing = try #require(assets.last)
+        try FileManager.default.removeItem(at: root.appending(path: "thumbnail").appending(path:
+            LibraryThumbnailCache.displayThumbnailFilename(assetID: missing.id, updatedAt: missing.updatedAt)))
+        let checkpoints = ThumbnailCheckpoints()
+        let failed = try await paired.warmPages(database: store, scope: Self.scope, generation: generation, total: 3,
+                                                endpoint: fixture.cacheURL, accessToken: "synthetic", resumeAfter: nil,
+                                                thumbnailsOnly: true, automaticPacing: { _ in },
+                                                checkpoint: { await checkpoints.append($0) }, progress: { _ in })
+        #expect(failed.thumbnailCachedCount == 2)
+        #expect(failed.failures.count == 1)
+        #expect(failed.processedCount == 1)
+        #expect(await checkpoints.ids == ["a", nil])
+        #expect(await details.requestedIDs.isEmpty)
     }
 
     @Test func thumbnailWarmingCompletesOnlyAfterMetadataIsCached() async throws {
@@ -1317,6 +1348,11 @@ private actor IndexProgressRecorder {
     func append(_ progress: LibraryIndexProgress) {
         values.append(progress)
     }
+}
+
+private actor ThumbnailCheckpoints {
+    private(set) var ids: [String?] = []
+    func append(_ id: String?) { ids.append(id) }
 }
 
 private actor ThumbnailWarmProgressRecorder {

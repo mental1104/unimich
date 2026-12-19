@@ -1,3 +1,10 @@
+2026-12-19 | iOS 全库缩略图先行同步与手动加载原图
+- 基于 dev 6dad3cc42，沿用官方 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。保留 Fork 智能相簿本机查询、封面优先和离线编辑，不改 API、SDK、数据库结构和原片。
+- LibraryIndexController、LibraryThumbnailCache 和 AccountCachePreferences 让普通自动及手动同步先按已接受索引逐页核对缩略图文件和版本，再补元数据。两轮断点按账号和资产 ID 分开，增量换代后继续定位，末尾绕回，锚点丢失时从头校验。单项失败不阻止推进，缺失项仍计失败并可重试。LibraryTransferJournal 和 LibraryTransferQueue 独立回收已提交的图片回执，保留详情回执。仍遵循暂停、低电量和热状态约束，显式重建沿用暂存后替换。
+- 仅缩略图轮调整四项批次之间的 nominal 等待。无可见请求、静置 60 秒时电池从 3 秒调为 250 毫秒，接电从 250 毫秒调为 50 毫秒。此为调度间隔对照，非网络实测加速比。新增文件分批登记到当前账号。AssetViewerView、ZoomableStillImageView 和 AnimatedSVGAssetView 取消静置、缩放和选中 SVG 自动请求原图，保留详情手动加载、预览、视频、实况和导出。
+- iOS 0.7.1 (5) 在 iPhone 17e 模拟器通过 LibraryIndexSynchronizationTests、LibraryIndexStoreTests、LibraryTransferJournalTests 和 ViewerPhotoLoadingTests 共 76 项。另用隔离调试入口和合成 HTTP 响应在 iOS 27.2 iPhone 17e、iPad Pro 13 M5 模拟器验证，每台首轮 105/105，复扫新增 0，冷启动智能相簿 100+5 项且拦截到 0 次 HTTP。未使用真实图库或真实后台传输测吞吐。
+- 内置盘复用设备缓存，Release 构建与严格签名检查通过，交付目录 20261219-thumbnail-sync-3956。模拟器临时工作区及约 2.8 GiB 缓存已移除。iPhone 15 Pro 设备不可用，原位安装返回 CoreDevice 4016，真机离线覆盖、长时间后台恢复、SVG 播放未验证。若出现回归，回退本次提交并重装，保留本地文件，旧版可从头核对。
+
 2026-12-19 | iOS 相簿目录、五列智能相簿与离线星级和喜欢
 - 基于 dev 3dc1a0453，沿用官方 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。保留 Fork 分区、智能规则、相簿镜像去重和原生照片库边界。仅修改 Swift、测试和文档，复用既有 GET、PUT 与 SQLite 表，未改服务器、SDK、鉴权或数据库结构。
 - ForkAlbumDirectory、SmartAlbumCatalog、LibraryMutationClient、AlbumIndexController 和 AlbumsView 在同步时保存用户混排顺序与文件夹顺序，按组展示小标题并独立折叠。指定封面优先，空缺时从本地结果选首项，不写回服务器。LibraryIndexController、SQLiteLibraryIndexStore 与 LibraryThumbnailCache 按接受版本对应的存储代次批量读取并在同步阶段补图，保留暂停、资源与账号校验。照片本机不可读且无缓存时只能显示预览或离线提示。

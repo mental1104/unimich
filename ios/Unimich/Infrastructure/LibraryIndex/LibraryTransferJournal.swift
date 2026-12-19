@@ -294,13 +294,14 @@ nonisolated struct LibraryTransferJournal: Codable, Equatable, Sendable {
         return removed
     }
 
-    mutating func remove(lane: String? = nil, assetID: String? = nil) -> [Job] {
+    mutating func remove(lane: String? = nil, assetID: String? = nil, thumbnailsOnly: Bool = false) -> [Job] {
         let removed = jobs.filter {
-            (lane == nil || $0.kind.lane == lane) && (assetID == nil || $0.assetID == assetID)
+            (!thumbnailsOnly || $0.kind == .thumbnail)
+                && (lane == nil || $0.kind.lane == lane) && (assetID == nil || $0.assetID == assetID)
         }
         let ids = Set(removed.map(\.id))
         jobs.removeAll { ids.contains($0.id) }
-        if assetID == nil {
+        if assetID == nil, !thumbnailsOnly {
             if let lane {
                 passes[lane] = nil
             } else {

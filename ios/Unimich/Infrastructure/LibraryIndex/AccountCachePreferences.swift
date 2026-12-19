@@ -51,6 +51,8 @@ nonisolated struct AccountCachePreferences: Codable, Equatable, Sendable {
     static func remove(from defaults: UserDefaults, namespace: String) {
         defaults.removeObject(forKey: key(namespace))
         defaults.removeObject(forKey: "library-thumbnail-retention-v1-\(namespace)")
+        defaults.removeObject(forKey: "library-cache-cursor-\(namespace)")
+        defaults.removeObject(forKey: "library-thumbnail-cursor-\(namespace)")
     }
 
     private static func key(_ namespace: String) -> String {

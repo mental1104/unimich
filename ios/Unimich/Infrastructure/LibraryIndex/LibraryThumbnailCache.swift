@@ -144,6 +144,8 @@ actor LibraryThumbnailCache {
 
     typealias AutomaticPacing = @MainActor @Sendable (_ afterBatch: Bool) async throws -> Void
 
+    typealias ThumbnailPublication = @MainActor @Sendable ([AvailableThumbnail]) -> Void
+
     /// assets为当前索引资产，scope隔离账户，endpoint/accessToken为已验证下载通道，progress报告已完成图/元数据对。
     /// 返回本轮统计；旧展示语义的文件不算完成，但不会隐式删除旧文件或修改原片。
     func warm(
@@ -153,6 +155,8 @@ actor LibraryThumbnailCache {
         accessToken: String,
         automaticPacing: AutomaticPacing? = nil,
         page: TimelineIndexOpeningWindow? = nil,
+        thumbnailsOnly: Bool = false,
+        publish: ThumbnailPublication? = nil,
         progress: (@Sendable (WarmProgress) async -> Void)? = nil
     ) async throws -> WarmProgress {
         try Task.checkCancellation()
@@ -181,12 +185,13 @@ actor LibraryThumbnailCache {
         }
         try Task.checkCancellation()
         let pending = Self.newestFirstForWarming(assets.filter {
-            !thumbnailIDs.contains($0.id) || !metadataIDs.contains($0.id)
+            !thumbnailIDs.contains($0.id) || (!thumbnailsOnly && !metadataIDs.contains($0.id))
         })
         let existingBytes = currentExisting.reduce(Int64(0)) { $0 + $1.byteCount }
         var processedCount = 0
         var successfulBytes: Int64 = 0
         var failures: [ThumbnailFailure] = []
+        var newlyStored: [LibraryIndexDerivativeRecord] = []
         var lastProgressAt = Date.distantPast
         // 每秒上报进度只需累计新入库的 ID，避免反复扫描整个图库。
         var cachedCount = thumbnailIDs.intersection(metadataIDs).count
@@ -228,20 +233,21 @@ actor LibraryThumbnailCache {
                 var readyIDs: Set<String>?
                 if let transfers, !remaining.isEmpty {
                     let window = remaining
+                    let readyMetadata = thumbnailsOnly ? eligibleIDs : metadataIDs
                     if processedCount - lastPrefetchedCount >= refillInterval || inFlight == 0 {
                         await transfers.prefetchCache(window, scope: scope, endpoint: endpoint,
-                                                      thumbnailIDs: thumbnailIDs, metadataIDs: metadataIDs)
+                                                      thumbnailIDs: thumbnailIDs, metadataIDs: readyMetadata)
                         lastPrefetchedCount = processedCount
                     }
                     let readiness = try await transfers.readyCacheAssets(window, owner: owner,
-                                                                         thumbnailIDs: thumbnailIDs, metadataIDs: metadataIDs)
+                                                                         thumbnailIDs: thumbnailIDs, metadataIDs: readyMetadata)
                     readyIDs = readiness.ids
                     receiptRevision = readiness.revision
                 }
                 while inFlight < 2, let index = remaining.firstIndex(where: { readyIDs?.contains($0.id) ?? true }) {
                     let asset = remaining.remove(at: index)
                     let needsThumbnail = !thumbnailIDs.contains(asset.id)
-                    let needsMetadata = !metadataIDs.contains(asset.id)
+                    let needsMetadata = !thumbnailsOnly && !metadataIDs.contains(asset.id)
                     group.addTask(priority: .utility) {
                         try await Self.cache(asset, needsThumbnail: needsThumbnail, needsMetadata: needsMetadata,
                                              endpoint: endpoint, accessToken: accessToken, directory: directory,
@@ -265,6 +271,7 @@ actor LibraryThumbnailCache {
                     if thumbnailIDs.insert(record.assetID).inserted, metadataIDs.contains(record.assetID) {
                         cachedCount += 1
                     }
+                    if publish != nil { newlyStored.append(record) }
                     successfulBytes += record.byteCount
                 }
                 if let detail = result.assetDetail {
@@ -280,9 +287,9 @@ actor LibraryThumbnailCache {
                     }
                 }
                 if let id = result.thumbnailRecord?.assetID ?? result.assetDetail?.id,
-                   thumbnailIDs.contains(id), detailSource == nil || metadataIDs.contains(id)
+                   thumbnailIDs.contains(id), thumbnailsOnly || detailSource == nil || metadataIDs.contains(id)
                 {
-                    await transfers?.finishCacheAsset(id, namespace: scope.cacheNamespace)
+                    await transfers?.finishCacheAsset(id, namespace: scope.cacheNamespace, thumbnailsOnly: thumbnailsOnly)
                 }
                 failures.append(contentsOf: result.failures)
                 processedCount += 1
@@ -295,6 +302,10 @@ actor LibraryThumbnailCache {
                 }
                 let now = Date()
                 guard processedCount == pending.count || now.timeIntervalSince(lastProgressAt) >= 1 else { continue }
+                if let publish, !newlyStored.isEmpty {
+                    await publish(Self.projectIndexedThumbnails(records: newlyStored, scope: scope, rootURL: rootURL))
+                    newlyStored.removeAll(keepingCapacity: true)
+                }
                 currentProgress = .init(
                     processedCount: processedCount,
                     pendingCount: pending.count,
@@ -316,7 +327,8 @@ actor LibraryThumbnailCache {
     /// 断点只决定起读位置，不能作为完成证明。到达末尾再核对起点之前的页。
     func warmPages(database: SQLiteLibraryIndexStore, scope: MediaAccountScope, generation: Int64,
                    total: Int, endpoint: URL, accessToken: String, resumeAfter: String?,
-                   automaticPacing: @escaping AutomaticPacing,
+                   thumbnailsOnly: Bool = false, automaticPacing: @escaping AutomaticPacing,
+                   publish: ThumbnailPublication? = nil,
                    checkpoint: @Sendable (String?) async -> Void,
                    progress: @escaping @Sendable (WarmProgress) async -> Void) async throws -> WarmProgress
     {
@@ -339,7 +351,7 @@ actor LibraryThumbnailCache {
             }
             let assets = Array(page.assets.prefix(total - scanned))
             let result = try await warm(assets: assets, scope: scope, endpoint: endpoint, accessToken: accessToken,
-                                        automaticPacing: automaticPacing, page: page)
+                                        automaticPacing: automaticPacing, page: page, thumbnailsOnly: thumbnailsOnly, publish: publish)
             { [processed, scanned, paired, thumbnails, details, bytes] partial in
                 guard partial.processedCount > 0, partial.processedCount < partial.pendingCount else { return }
                 await progress(.init(processedCount: processed + partial.processedCount,
@@ -357,9 +369,8 @@ actor LibraryThumbnailCache {
             bytes += result.cachedBytes
             failures.append(contentsOf: result.failures)
             cursor = assets.last?.id
-            if !wrapped, failures.isEmpty {
-                await checkpoint(cursor)
-            }
+            // 断点只记录遍历位置。失败项留在缺口中，绕回时重试，避免单项错误阻塞后续页。
+            await checkpoint(cursor)
             if scanned == total || Date().timeIntervalSince(lastProgress) >= 1 {
                 await progress(.init(processedCount: processed, pendingCount: processed + total - scanned,
                                      cachedCount: paired, thumbnailCachedCount: thumbnails, metadataCachedCount: details,

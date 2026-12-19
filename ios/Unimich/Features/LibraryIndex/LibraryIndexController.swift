@@ -1055,6 +1055,7 @@ final class LibraryIndexController {
             preferences.removeObject(forKey: "library-transfer-cache-intent-\(scope.cacheNamespace)")
             preferences.removeObject(forKey: "library-transfer-place-intent-\(scope.cacheNamespace)")
             preferences.removeObject(forKey: "library-cache-cursor-\(scope.cacheNamespace)")
+            preferences.removeObject(forKey: "library-thumbnail-cursor-\(scope.cacheNamespace)")
             try? await thumbnailCache.clearThumbnails(scope: scope)
             await locations?.reloadProgress()
             try? await store.setLastCacheSyncAt(nil, scope: scope)
@@ -1896,12 +1897,15 @@ final class LibraryIndexController {
     /// 每批最多四项。未知电源按电池处理，轻微升温时即使接电也降速。
     nonisolated static func automaticCacheDelay(externalPower: Bool, thermal: ProcessInfo.ThermalState,
                                                 visibleDemand: Int, idleSeconds: TimeInterval, afterBatch: Bool,
-                                                foregroundSeconds: TimeInterval = 0) -> Duration
+                                                foregroundSeconds: TimeInterval = 0, thumbnailsOnly: Bool = false) -> Duration
     {
         if shouldYieldToBrowsing(thermal: thermal, visibleDemand: visibleDemand, idleSeconds: idleSeconds) {
             return .seconds(2)
         }
         guard afterBatch else { return .zero }
+        if thumbnailsOnly, thermal == .nominal {
+            return externalPower ? .milliseconds(50) : .milliseconds(250)
+        }
         // 首批预热与近期滑动沿用原节奏。前台长时间静置且未接电时降低远端补齐频率。
         if !externalPower, min(foregroundSeconds, idleSeconds) >= 30 {
             return thermal == .nominal ? .seconds(3) : .seconds(5)
@@ -1910,7 +1914,7 @@ final class LibraryIndexController {
         return externalPower ? .milliseconds(250) : .seconds(1)
     }
 
-    private func waitForAutomaticCache(run: UInt64, afterBatch: Bool) async throws {
+    private func waitForAutomaticCache(run: UInt64, afterBatch: Bool, thumbnailsOnly: Bool = false) async throws {
         var needsInterval = afterBatch
         while true {
             try Task.checkCancellation()
@@ -1929,7 +1933,7 @@ final class LibraryIndexController {
             let delay = Self.automaticCacheDelay(externalPower: power == .charging || power == .full,
                                                  thermal: conditions.thermalState, visibleDemand: media?.thumbnailEngine.visibleDemand ?? 0,
                                                  idleSeconds: CACurrentMediaTime() - (media?.lastTimelineMovement ?? -.infinity),
-                                                 afterBatch: needsInterval, foregroundSeconds: foregroundSeconds)
+                                                 afterBatch: needsInterval, foregroundSeconds: foregroundSeconds, thumbnailsOnly: thumbnailsOnly)
             guard delay > .zero else { return }
             try await Task.sleep(for: delay)
             needsInterval = false
@@ -2022,16 +2026,51 @@ final class LibraryIndexController {
                     )
                 }
                 let finalProgress: LibraryThumbnailCache.WarmProgress
-                let paged = !manual && !rebuild && timelineWindows[.photos] != nil
-                if paged, let generation = timelineWindows[.photos]?.generation {
-                    let key = "library-cache-cursor-\(scope.cacheNamespace)"
-                    let saved = preferences.dictionary(forKey: key)
-                    let cursor = (saved?["generation"] as? NSNumber)?.int64Value == generation ? saved?["id"] as? String : nil
-                    finalProgress = try await cache.warmPages(database: store, scope: scope, generation: generation,
-                                                              total: indexedAssetCount, endpoint: endpoint, accessToken: accessToken,
-                                                              resumeAfter: cursor, automaticPacing: pacing, checkpoint: { [weak self] id in
-                                                                  await self?.checkpointCache(id, key: key, generation: generation, run: currentWarmingRunID)
-                                                              }, progress: progress)
+                let state = try await store.syncState(scope: scope)
+                let paged = !rebuild && state.acceptedGeneration != nil && state.indexedAssetCount > 0
+                if paged, let generation = state.acceptedGeneration {
+                    // 两轮各自保存资产 ID。增量换代后按当前排序定位，锚点消失时从头核对。
+                    let imageKey = "library-thumbnail-cursor-\(scope.cacheNamespace)"
+                    let publish: LibraryThumbnailCache.ThumbnailPublication = { [weak self] files in
+                        guard let self, warmingRunID == currentWarmingRunID, self.scope == scope, !Task.isCancelled else { return }
+                        media?.registerWarmedThumbnails(files, replacing: false)
+                    }
+                    let images = try await cache.warmPages(
+                        database: store, scope: scope, generation: generation, total: state.indexedAssetCount,
+                        endpoint: endpoint, accessToken: accessToken, resumeAfter: preferences.string(forKey: imageKey),
+                        thumbnailsOnly: true, automaticPacing: { [weak self] afterBatch in
+                            guard let self else { throw CancellationError() }
+                            if automatic {
+                                try await waitForAutomaticCache(run: currentWarmingRunID, afterBatch: afterBatch, thumbnailsOnly: true)
+                            }
+                        }, publish: publish, checkpoint: { [weak self] id in
+                            await self?.checkpointCache(id, key: imageKey, run: currentWarmingRunID)
+                        }, progress: progress
+                    )
+                    guard currentWarmingRunID == warmingRunID, !Task.isCancelled, self.scope == scope else { return }
+                    if images.cachedCount == state.indexedAssetCount {
+                        finalProgress = images
+                    } else {
+                        let key = "library-cache-cursor-\(scope.cacheNamespace)"
+                        let cursor = preferences.string(forKey: key) ?? (preferences.dictionary(forKey: key)?["id"] as? String)
+                        finalProgress = try await cache.warmPages(
+                            database: store, scope: scope, generation: generation, total: state.indexedAssetCount,
+                            endpoint: endpoint, accessToken: accessToken, resumeAfter: cursor,
+                            automaticPacing: { afterBatch in
+                                if automatic { try await pacing(afterBatch) }
+                            }, publish: publish, checkpoint: { [weak self] id in
+                                await self?.checkpointCache(id, key: key, run: currentWarmingRunID)
+                            }, progress: { partial in
+                                await progress(.init(processedCount: images.processedCount + partial.processedCount,
+                                                     pendingCount: images.processedCount + partial.pendingCount,
+                                                     cachedCount: max(images.cachedCount, partial.cachedCount),
+                                                     thumbnailCachedCount: max(images.thumbnailCachedCount, partial.thumbnailCachedCount),
+                                                     metadataCachedCount: max(images.metadataCachedCount, partial.metadataCachedCount),
+                                                     cachedBytes: max(images.cachedBytes, partial.cachedBytes),
+                                                     eligibleCount: partial.eligibleCount, failures: partial.failures))
+                            }
+                        )
+                    }
                 } else {
                     guard let snapshot = try await store.snapshot(scope: scope) else {
                         guard currentWarmingRunID == warmingRunID, !Task.isCancelled else { return }
@@ -2107,7 +2146,7 @@ final class LibraryIndexController {
                     )
                     thumbnailWarmingFailedAt = Date()
                 }
-                if !paged, let media {
+                if !automatic, let media {
                     let thumbnails = try await cache.availableThumbnails(scope: scope)
                     guard currentWarmingRunID == warmingRunID, !Task.isCancelled, self.scope == scope else { return }
                     media.registerWarmedThumbnails(thumbnails)
@@ -2158,10 +2197,10 @@ final class LibraryIndexController {
         }
     }
 
-    private func checkpointCache(_ id: String?, key: String, generation: Int64, run: UInt64) {
+    private func checkpointCache(_ id: String?, key: String, run: UInt64) {
         guard warmingRunID == run, !Task.isCancelled else { return }
         if let id {
-            preferences.set(["generation": generation, "id": id], forKey: key)
+            preferences.set(id, forKey: key)
         } else {
             preferences.removeObject(forKey: key)
         }

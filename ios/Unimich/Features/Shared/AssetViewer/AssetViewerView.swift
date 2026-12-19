@@ -92,6 +92,7 @@ struct AssetViewerView: View {
     @State private var infoScrollDismissalBlocked = false
     @State private var originalCacheAssetIDs: Set<String> = []
     @State private var fullResolutionRequestIDs: [String: Int] = [:]
+    @State private var loadedSVG: String?
     @State private var fullResolutionLoadErrors: [String: String] = [:]
     @State private var livePhotoMotionByteCounts: [String: Int] = [:]
     @State private var neighborLoadTask: Task<Void, Never>?
@@ -700,15 +701,6 @@ struct AssetViewerView: View {
     /// 将播放准备与其余加载修饰符分开推断，保留原任务的顺序与取消身份。
     private var viewerLoading: some View {
         viewerPlaybackLoading
-            .viewerOriginalUpgrade(
-                asset: session.selectedAsset,
-                settled: scenePhase == .active && !openingIsActive && !isDismissing
-                    && !isDismissalInteractionActive && pagerPhase == .idle,
-                zoomed: zoomedAssetID == session.selectedAssetID
-            ) { assetID in
-                guard session.selectedAssetID == assetID, fullResolutionRequestIDs[assetID] == nil else { return }
-                requestFullResolution(for: assetID)
-            }
             .onChange(of: media.videoNetworkRevision) { _, _ in
                 videoPlaybackSession?.videoNetworkConditionsChanged(using: media)
             }
@@ -789,7 +781,8 @@ struct AssetViewerView: View {
     private var viewerObservation: some View {
         viewerLoading
             .onChange(of: session.selectedAssetID) { previousID, newAssetID in
-                // 回滑也要重新等待，已解码的图片仍由页面保留，退出时统一清理缓存。
+                // 切页即撤销原图请求，回滑不自动重新下载。
+                loadedSVG = nil
                 fullResolutionRequestIDs.removeValue(forKey: previousID)
                 viewerRefresh.cancel()
                 captureReview.clearSelection()
@@ -1254,7 +1247,10 @@ struct AssetViewerView: View {
         showsBackground: Bool,
         usesInsetStage: Bool
     ) -> some View {
-        ZStack {
+        let isSVG = selectedAssetDetail.map {
+            $0.id == asset.id && ($0.originalFileName as NSString).pathExtension.lowercased() == "svg"
+        } ?? false
+        return ZStack {
             AssetViewerFitPage(
                 asset: asset,
                 media: media,
@@ -1271,7 +1267,7 @@ struct AssetViewerView: View {
                     width: Int(max(1, requestSize.width * displayScale)),
                     height: Int(max(1, requestSize.height * displayScale))
                 ),
-                fullResolutionRequestID: fullResolutionRequestIDs[asset.id],
+                fullResolutionRequestID: isSVG ? nil : fullResolutionRequestIDs[asset.id],
                 review: reviewOverlay(for: asset),
                 videoPosterLoaded: { image in
                     if asset.id == session.selectedAssetID,
@@ -1345,11 +1341,16 @@ struct AssetViewerView: View {
                 toggleChrome: mediaTapped
             )
 
-            if asset.id == session.selectedAssetID, !isDismissing,
-               let detail = selectedAssetDetail, detail.id == asset.id,
-               (detail.originalFileName as NSString).pathExtension.lowercased() == "svg"
-            {
-                AnimatedSVGAssetView(asset: asset, media: media)
+            if isSVG, asset.id == session.selectedAssetID, !isDismissing, let request = fullResolutionRequestIDs[asset.id] {
+                AnimatedSVGAssetView(asset: asset, media: media) { success in
+                    guard fullResolutionRequestIDs[asset.id] == request else { return }
+                    if success {
+                        loadedSVG = asset.id
+                    } else {
+                        fullResolutionLoadErrors[asset.id] = L10n.string("Animation could not be loaded.")
+                    }
+                }
+                    .id(request)
                     .frame(width: mediaRect.width, height: mediaRect.height)
                     .position(x: mediaRect.midX, y: mediaRect.midY)
             }
@@ -3180,7 +3181,7 @@ struct AssetViewerView: View {
         for asset: TimelineAssetSummary
     ) -> AssetViewerFullResolutionState? {
         guard asset.mediaKind != .video else { return nil }
-        if renderedImageMetadataByAssetID[asset.id]?.source == .original {
+        if loadedSVG == asset.id || renderedImageMetadataByAssetID[asset.id]?.source == .original {
             return .loaded
         }
         if let error = fullResolutionLoadErrors[asset.id] {

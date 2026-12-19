@@ -933,21 +933,3 @@ private final class ViewerZoomScrollView: UIScrollView {
         }
     }
 }
-
-extension View {
-    /// 只给停稳的照片排队。切页、开始滑动或进入后台会取消等待，放大则立即升级。
-    func viewerOriginalUpgrade(asset: TimelineAssetSummary?, settled: Bool, zoomed: Bool,
-                               request: @escaping @MainActor (String) -> Void) -> some View
-    {
-        let photo = settled && asset?.mediaKind != .video ? asset : nil
-        let key = photo.map { "\($0.id)|\($0.thumbnailRevision.timeIntervalSinceReferenceDate)|\(zoomed)" }
-        return task(id: key) { @MainActor in
-            guard let photo else { return }
-            if !zoomed {
-                do { try await Task.sleep(for: .milliseconds(1200)) } catch { return }
-            }
-            guard !Task.isCancelled else { return }
-            request(photo.id)
-        }
-    }
-}

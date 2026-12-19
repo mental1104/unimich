@@ -565,9 +565,9 @@ actor LibraryTransferQueue {
         try? persist()
     }
 
-    func finishCacheAsset(_ assetID: String, namespace: String) {
+    func finishCacheAsset(_ assetID: String, namespace: String, thumbnailsOnly: Bool = false) {
         guard journal.owner?.namespace == namespace else { return }
-        discard(journal.remove(lane: "cache", assetID: assetID), committed: true)
+        discard(journal.remove(lane: "cache", assetID: assetID, thumbnailsOnly: thumbnailsOnly), committed: true)
         try? persist()
     }
 

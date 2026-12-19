@@ -6,6 +6,7 @@ import WebKit
 struct AnimatedSVGAssetView: View {
     let asset: TimelineAssetSummary
     let media: MediaLibraryController
+    let completion: (Bool) -> Void
     @Environment(\.scenePhase) private var scenePhase
     @State private var data: Data?
     @State private var failed = false
@@ -41,6 +42,11 @@ struct AnimatedSVGAssetView: View {
             failed = false
             guard scenePhase == .active else { return }
             let owner = media.management.generation
+            defer {
+                if !Task.isCancelled, owner == media.management.generation {
+                    completion(data != nil)
+                }
+            }
             do {
                 let bytes = try await media.viewerSVGData(for: asset)
                 try Task.checkCancellation()

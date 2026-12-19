@@ -159,6 +159,17 @@ struct LibraryTransferJournalTests {
         #expect(try LibraryTransferJournal.load(from: root.appending(path: "journal.json")).jobs.isEmpty)
     }
 
+    @Test func thumbnailPassReleasesOnlyTheCommittedImage() throws {
+        let owner = owner()
+        var journal = LibraryTransferJournal()
+        _ = journal.activate(owner)
+        let metadata = try journal.job(url: endpoint.appending(path: "assets/one"), kind: .metadata, owner: owner)
+        let image = try journal.job(url: endpoint.appending(path: "assets/one/thumbnail"), kind: .thumbnail, owner: owner)
+        let other = try journal.job(url: endpoint.appending(path: "assets/two/thumbnail"), kind: .thumbnail, owner: owner)
+        #expect(journal.remove(lane: "cache", assetID: "one", thumbnailsOnly: true).map(\.id) == [image.id])
+        #expect(Set(journal.jobs.map(\.id)) == Set([metadata.id, other.id]))
+    }
+
     @Test func committingOneCachePairDoesNotDiscardOtherReplayBodies() throws {
         let owner = owner()
         var journal = LibraryTransferJournal()
