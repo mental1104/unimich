@@ -533,7 +533,7 @@ test('people graph keeps portrait headings in sync with custom list groups', asy
   await page.goto(Route.peopleGraph());
   const open = async () => {
     await page.locator('[data-node="' + a.id + '"]').click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'album_heading_set' }).click();
+    await page.getByRole('menuitem', { name: 'people_heading_set' }).click();
   };
   const input = page.getByPlaceholder('people_heading_placeholder');
   const save = page.getByRole('button', { name: 'save', exact: true });
@@ -544,7 +544,7 @@ test('people graph keeps portrait headings in sync with custom list groups', asy
   expect(headings[a.id]).toBe('Family');
   await open();
   await expect(input).toHaveValue('Family');
-  await page.getByRole('button', { name: 'album_heading_clear' }).click();
+  await page.getByRole('button', { name: 'people_heading_clear' }).click();
   await expect(input).toBeHidden();
   expect(headings[a.id]).toBe('');
   await open();

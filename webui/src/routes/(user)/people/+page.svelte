@@ -241,7 +241,7 @@
       if (data !== scope) return;
       headingOrder = next;
     } catch (error) {
-      handleError(error, $t('album_heading_order_failed'));
+      handleError(error, $t('people_heading_order_failed'));
     } finally {
       savingHeadings = false;
       await tick();
@@ -534,7 +534,7 @@
             </select>
           {/if}
           <Button size="small" disabled={selected.length === 0 || savingHeadings} onclick={() => editHeading()}
-            >{$t('album_heading_set')} ({selected.length})</Button
+            >{$t('people_heading_set')} ({selected.length})</Button
           >
         {/if}<Button size="small" variant="ghost" disabled={savingHeadings} onclick={cancelSelection}
           >{$t('cancel')}</Button
@@ -545,7 +545,7 @@
           variant="outline"
           disabled={(data.custom && !data.headings) || savingHeadings}
           onclick={() => (selecting = true)}
-          >{$t(data.custom ? 'album_heading_set' : 'select_people') +
+          >{$t(data.custom ? 'people_heading_set' : 'select_people') +
             (data.custom ? ' · ' + $t('ignore_people') : '')}</Button
         >
         {#if groupedCount > 0 && total > 0}<Button
@@ -627,7 +627,7 @@
                   class="flex min-h-9 max-w-full touch-none items-center gap-1 rounded-md pe-2 text-start select-none hover:bg-subtle hover:text-immich-primary focus-visible:outline-2 focus-visible:outline-primary active:cursor-grabbing enabled:cursor-grab disabled:cursor-wait dark:hover:text-immich-dark-primary"
                   disabled={savingHeadings}
                   aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                  title={$t('album_heading_reorder')}
+                  title={$t('people_heading_reorder')}
                   ><span class="shrink-0 text-gray-500 dark:text-gray-300"
                     ><Icon icon={mdiDragVertical} size="20" /></span
                   >{title}</button
@@ -639,7 +639,7 @@
                 variant="ghost"
                 icon={mdiPencilOutline}
                 disabled={savingHeadings}
-                aria-label={$t('album_heading_edit')}
+                aria-label={$t('people_heading_edit')}
                 onclick={() => editHeading(title)}
               />{/if}
             <span class="min-w-4 grow border-t border-gray-200 dark:border-zinc-700"></span>

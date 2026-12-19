@@ -32,7 +32,7 @@
   import { movePersonFirst } from '#lib/queries/people-preferences.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
-  import { getPersonActions, handleUpdatePersonName } from '#lib/services/person.service.ts';
+  import { getPersonActions, groupPerson, handleUpdatePersonName } from '#lib/services/person.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { websocketEvents } from '#lib/stores/websocket.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
@@ -59,6 +59,7 @@
     mdiArrowCollapseUp,
     mdiArrowLeft,
     mdiDotsVertical,
+    mdiFolderAccountOutline,
     mdiPencilOutline,
   } from '@mdi/js';
   import { DateTime } from 'luxon';
@@ -406,6 +407,25 @@
     shortcuts: { key: 'm' },
   };
 
+  const Group: ActionItem = {
+    title: $t('people_heading_set'),
+    icon: mdiFolderAccountOutline,
+    onAction: () => {
+      const id = personId;
+      return groupPerson(id, () => personId === id);
+    },
+  };
+  const personActions = $derived([
+    SelectFeaturePhoto,
+    Edit,
+    Group,
+    TimelineAction,
+    HidePerson,
+    ShowPerson,
+    Merge,
+    Favorite,
+    Unfavorite,
+  ]);
   const personActionsEnabled = $derived(!assetViewerManager.isViewing && !assetMultiSelectManager.selectionActive);
 </script>
 
@@ -416,12 +436,7 @@
   onAssetsArchive={updateAssetCount}
   onAssetsUnarchive={updateAssetCount}
 />
-<CommandPaletteDefaultProvider
-  name={$t('person')}
-  actions={personActionsEnabled
-    ? [SelectFeaturePhoto, Edit, TimelineAction, HidePerson, ShowPerson, Merge, Favorite, Unfavorite]
-    : []}
-/>
+<CommandPaletteDefaultProvider name={$t('person')} actions={personActionsEnabled ? personActions : []} />
 
 <main
   class="relative z-0 h-dvh overflow-hidden px-2 pt-(--navbar-height) md:px-6 md:pt-(--navbar-height-md)"
@@ -645,10 +660,7 @@
             }}
           />
           <ActionButton action={Access} />
-          <ContextMenuButton
-            items={[SelectFeaturePhoto, Edit, TimelineAction, HidePerson, ShowPerson, Merge, Favorite, Unfavorite]}
-            aria-label={$t('open')}
-          />
+          <ContextMenuButton items={personActions} aria-label={$t('open')} />
         {/snippet}
       </ControlAppBar>
     {/if}

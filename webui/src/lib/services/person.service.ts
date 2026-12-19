@@ -1,8 +1,14 @@
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
+import AlbumHeadingModal from '#lib/modals/AlbumHeadingModal.svelte';
 import PersonEditAccessModal from '#lib/modals/PersonEditAccessModal.svelte';
 import PersonEditModal from '#lib/modals/PersonEditModal.svelte';
-import { isPersonExcluded, togglePersonTimeline } from '#lib/queries/people-preferences.ts';
+import {
+  isPersonExcluded,
+  loadPeopleHeadings,
+  savePeopleHeadings,
+  togglePersonTimeline,
+} from '#lib/queries/people-preferences.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import {
@@ -179,3 +185,38 @@ const handleSetFeaturedPhoto = async (person: PersonResponseDto, featureFaceAsse
     handleError(error, $t('errors.unable_to_set_feature_photo'));
   }
 };
+
+export async function groupPerson(
+  id: string,
+  isCurrent: () => boolean,
+  onSaved?: (titles: Record<string, string>) => void,
+) {
+  const user = authManager.user.id;
+  const snapshot = await loadPeopleHeadings().catch(() => undefined);
+  if (!snapshot) {
+    toastManager.danger((await getFormatter())('errors.something_went_wrong'));
+    return;
+  }
+  if (user !== authManager.user.id || !isCurrent()) return;
+  const { titles: headings, order } = snapshot;
+  const existing = new Set(Object.values(headings).filter(Boolean));
+  const choices = [...new Set([...order.filter((name) => existing.has(name)), ...existing])];
+  await modalManager.show(AlbumHeadingModal, {
+    label: '',
+    keys: [id],
+    editing: false,
+    headings,
+    choices,
+    savePeople: async (value: string) => {
+      if (user !== authManager.user.id || !isCurrent()) throw new Error('Person changed');
+      const updated = { ...headings, [id]: value };
+      const remaining = new Set(Object.values(updated));
+      const next = order.filter((name) => remaining.has(name));
+      await savePeopleHeadings(user, {
+        [id]: value,
+        ...(next.length !== order.length && { headingOrder: JSON.stringify(next) }),
+      });
+      onSaved?.(updated);
+    },
+  });
+}

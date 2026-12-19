@@ -51,7 +51,15 @@
 
 <Modal
   size="small"
-  title={$t(editing ? 'album_heading_edit' : 'album_heading_set')}
+  title={$t(
+    savePeople
+      ? editing
+        ? 'people_heading_edit'
+        : 'people_heading_set'
+      : editing
+        ? 'album_heading_edit'
+        : 'album_heading_set',
+  )}
   onClose={() => {
     if (!busy) onClose();
   }}
@@ -76,7 +84,7 @@
           {$t(savePeople ? 'people_heading_hint' : 'album_heading_hint')}
         </p>
       </div>
-      <Field label={$t('album_heading_name')}>
+      <Field label={$t(savePeople ? 'people_heading_name' : 'album_heading_name')}>
         <Input
           required
           maxlength={60}
@@ -104,7 +112,7 @@
       <div class="flex flex-wrap items-center justify-end gap-2">
         {#if canClear}<div class="me-auto">
             <Button size="small" variant="ghost" disabled={busy || tooMany} onclick={() => save('')}
-              >{$t('album_heading_clear')}</Button
+              >{$t(savePeople ? 'people_heading_clear' : 'album_heading_clear')}</Button
             >
           </div>{/if}
         <Button variant="ghost" disabled={busy} onclick={() => onClose()}>{$t('cancel')}</Button>

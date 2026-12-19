@@ -2,19 +2,13 @@
   import OnEvents from '#lib/components/OnEvents.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import AlbumHeadingModal from '#lib/modals/AlbumHeadingModal.svelte';
-  import {
-    graphPreferences,
-    loadPeopleHeadings,
-    savePeopleHeadings,
-    setIgnoredPeople,
-  } from '#lib/queries/people-preferences.ts';
+  import { graphPreferences, loadPeopleHeadings, setIgnoredPeople } from '#lib/queries/people-preferences.ts';
   import { Route } from '#lib/route.ts';
-  import { getPersonActions } from '#lib/services/person.service.ts';
+  import { getPersonActions, groupPerson } from '#lib/services/person.service.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import type { PersonResponseDto } from '@immich/sdk';
-  import { Button, Field, Switch, modalManager, toastManager } from '@immich/ui';
+  import { Button, Field, Switch, toastManager } from '@immich/ui';
   import { mdiAccountMultipleCheckOutline, mdiAccountOff, mdiFolderAccountOutline } from '@mdi/js';
   import { onMount, tick } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -76,35 +70,6 @@
     if (updated.isHidden) removePerson(updated.id);
     else people = new SvelteMap(people).set(updated.id, updated);
   }
-  async function groupPerson(id: string) {
-    const user = authManager.user.id;
-    const snapshot = await loadPeopleHeadings();
-    if (!snapshot) {
-      toastManager.danger($t('errors.something_went_wrong'));
-      return;
-    }
-    if (user !== authManager.user.id || !people.has(id)) return;
-    const { titles: headings, order } = snapshot;
-    const existing = new Set(Object.values(headings).filter(Boolean));
-    const choices = [...new Set([...order.filter((name) => existing.has(name)), ...existing])];
-    await modalManager.show(AlbumHeadingModal, {
-      label: '',
-      keys: [id],
-      editing: false,
-      headings,
-      choices,
-      savePeople: async (value: string) => {
-        const updated = { ...headings, [id]: value };
-        const remaining = new Set(Object.values(updated));
-        const next = order.filter((name) => remaining.has(name));
-        await savePeopleHeadings(user, {
-          [id]: value,
-          ...(next.length !== order.length && { headingOrder: JSON.stringify(next) }),
-        });
-        titles = updated;
-      },
-    });
-  }
   function menu(event: MouseEvent, id: string) {
     const entry = people.get(id);
     if (!entry) return;
@@ -130,9 +95,16 @@
         ),
     };
     const group = {
-      title: $t('album_heading_set'),
+      title: $t('people_heading_set'),
       icon: mdiFolderAccountOutline,
-      onAction: () => groupPerson(id),
+      onAction: () =>
+        groupPerson(
+          id,
+          () => people.has(id),
+          (updated) => {
+            titles = updated;
+          },
+        ),
     };
     return showPersonMenu(event, [Edit, merge, group, ignore, HidePerson], $t('show_person_options'));
   }

@@ -339,7 +339,7 @@ test('custom is the list default and headings survive switching, editing and cle
   await page.goto(Route.people() + '?view=list');
   const sort = page.getByRole('combobox', { name: 'people', exact: true });
   const cards = page.locator('[data-order-id]');
-  const set = page.getByRole('button', { name: 'album_heading_set' });
+  const set = page.getByRole('button', { name: 'people_heading_set' });
   await expect(sort).toHaveValue('custom');
   await sort.selectOption('recent');
   await expect(cards.first()).toHaveAttribute('draggable', 'false');
@@ -363,13 +363,13 @@ test('custom is the list default and headings survive switching, editing and cle
   await sort.selectOption('custom');
   await expect(heading).toHaveText(['Family', 'ungrouped']);
   expect(modes).toEqual(['grouped', 'recent', 'grouped', 'recent', 'grouped']);
-  const edit = page.getByRole('button', { name: 'album_heading_edit' });
+  const edit = page.getByRole('button', { name: 'people_heading_edit' });
   await edit.click();
   await input.fill('Friends');
   await save.click();
   await expect(heading).toHaveText(['Friends', 'ungrouped']);
   await edit.click();
-  await page.getByRole('button', { name: 'album_heading_clear' }).click();
+  await page.getByRole('button', { name: 'people_heading_clear' }).click();
   await expect(heading).toHaveCount(0);
   expect(headings).toEqual({ [people[0].id]: '', [people[2].id]: '' });
   expect(api.updatePerson).not.toHaveBeenCalled();
@@ -397,8 +397,8 @@ test('clearing a heading reloads the boundary and leaves no missing people', asy
   const cards = page.locator('[data-order-id]');
   await expect(cards.first()).toHaveAttribute('data-order-id', people[84].id);
   await expect(page.locator('h3')).toHaveText(['Family', 'ungrouped']);
-  await page.getByRole('button', { name: 'album_heading_edit' }).click();
-  await page.getByRole('button', { name: 'album_heading_clear' }).click();
+  await page.getByRole('button', { name: 'people_heading_edit' }).click();
+  await page.getByRole('button', { name: 'people_heading_clear' }).click();
   await expect(page.locator('h3')).toHaveCount(0);
   await cards.last().scrollIntoViewIfNeeded();
   await expect(cards).toHaveCount(85);
@@ -454,12 +454,12 @@ test('reorders whole headings by pointer and keyboard without moving ungrouped o
   await handles.last().press('Alt+ArrowUp');
   await expect(handles).toHaveText(['North', 'South']);
   await expect.poll(cards).toEqual([a.id, c.id, b.id, d.id]);
-  await page.getByRole('button', { name: 'album_heading_edit' }).first().click();
+  await page.getByRole('button', { name: 'people_heading_edit' }).first().click();
   await page.getByPlaceholder('people_heading_placeholder').fill('Family');
   await page.getByRole('button', { name: 'save', exact: true }).click();
   await expect(handles).toHaveText(['Family', 'South']);
   expect(JSON.parse(headings.headingOrder)).toEqual(['Family', 'Hidden', 'South']);
-  await page.getByRole('button', { name: 'album_heading_set' }).click();
+  await page.getByRole('button', { name: 'people_heading_set' }).click();
   await expect(handles).toHaveCount(0);
 });
 
@@ -663,7 +663,7 @@ test('moving selected portraits to an existing heading keeps the selection on fa
     route.fulfill({ json: { people, total: 4, hidden: 0, hasNextPage: false } }),
   );
   await page.goto(Route.people() + '?peopleSort=custom');
-  const start = page.getByRole('button', { name: 'album_heading_set' });
+  const start = page.getByRole('button', { name: 'people_heading_set' });
   const move = page.getByRole('combobox', { name: 'move_to', exact: true });
   const select = (id: string) => page.locator('[data-order-id="' + id + '"] button[aria-pressed]');
   const members = (title: string) => page.locator('[data-order-target="group:' + title + '"] [data-order-id]');
@@ -721,7 +721,7 @@ test('ignore and restore are independent of hidden people and photo exclusion', 
   await expect(cards).toHaveCount(3);
   await expect(page.getByText('show_and_hide_people')).toHaveCount(0);
   const select = page.getByRole('button', { name: 'select_people', exact: true });
-  await page.getByRole('button', { name: /album_heading_set/ }).click();
+  await page.getByRole('button', { name: /people_heading_set/ }).click();
   await cards.nth(0).locator('[aria-pressed]').click();
   await cards.nth(1).locator('[aria-pressed]').click();
   await page.getByRole('button', { name: 'ignore_people (2)' }).click();
@@ -811,14 +811,14 @@ test('grouped directory keeps headings together and pages only ungrouped portrai
   await page.goto(Route.people() + '?peopleSort=custom');
   const ungrouped = page.locator('[data-order-target="group:"] [data-order-id]');
   await expect(ungrouped).toHaveCount(100);
-  await page.getByRole('button', { name: 'album_heading_set' }).click();
+  await page.getByRole('button', { name: 'people_heading_set' }).click();
   await ungrouped.first().locator('[aria-pressed]').click();
   await page.getByRole('combobox', { name: 'people_page_jump' }).first().selectOption('6');
   await expect(ungrouped.first()).toHaveAttribute('data-order-id', people[513].id);
   await expect(ungrouped.first()).toBeInViewport();
   await expect(ungrouped.last()).toHaveAttribute('data-order-id', people[612].id);
   await ungrouped.first().locator('[aria-pressed]').click();
-  await expect(page.getByRole('button', { name: 'album_heading_set (2)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'people_heading_set (2)' })).toBeVisible();
   await expect(page.locator('[data-order-target="group:A"] [data-order-id]')).toHaveCount(6);
   await expect(page.locator('[data-order-target="group:B"] [data-order-id]')).toHaveCount(7);
   await page.getByRole('button', { name: 'people_page_previous' }).first().click();
@@ -893,4 +893,43 @@ test('people graph keeps face rings on visible faces in photo details and fades 
   await page.goto(Route.viewAsset({ id: photo.id }));
   await app.viewer.waitForAsset(photo);
   await expect(rings).toHaveCount(0);
+});
+
+test('person detail sets and clears only the current person’s group', async ({ page, api, data }) => {
+  const person = factory.person({ name: 'Alex' });
+  const other = factory.person({ name: 'Sam' });
+  data.addPeople([person, other]);
+  api.on({
+    getClusterGroupUsers: () => ({ json: [] }),
+    getForkLocalizedNames: () => ({ json: [] }),
+    getPerson: () => ({ json: person }),
+    getPersonStatistics: () => ({ json: { assets: 0 } }),
+  });
+  const headings: Record<string, string> = { [other.id]: 'Family', headingOrder: '["Family"]' };
+  const writes: Record<string, string>[] = [];
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (route) => {
+    if (route.request().method() === 'PATCH') {
+      const patch = route.request().postDataJSON();
+      writes.push(patch);
+      Object.assign(headings, patch);
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: headings });
+  });
+  await page.goto(Route.viewPerson(person));
+  const open = async () => {
+    await page.getByRole('button', { name: 'open', exact: true }).click();
+    await page.getByText('people_heading_set', { exact: true }).click();
+  };
+  const input = page.getByPlaceholder('people_heading_placeholder');
+  await open();
+  await page.getByRole('button', { name: 'Family', exact: true }).click();
+  await page.getByRole('button', { name: 'save', exact: true }).click();
+  await expect(input).toBeHidden();
+  await open();
+  await expect(input).toHaveValue('Family');
+  await page.getByRole('button', { name: 'people_heading_clear' }).click();
+  await expect(input).toBeHidden();
+  expect(writes).toEqual([{ [person.id]: 'Family' }, { [person.id]: '' }]);
+  await expect(page).toHaveURL(Route.viewPerson(person));
 });
